@@ -196,8 +196,8 @@ class Isolated:
         self.env = dict(os.environ)
         self.env.update({k: v for k, v in saved.items() if k in ("LAB_ACCOUNT_PASSWORD", "BUILD_NETWORK")})
         self.env.update({
-            "EDGE_SUBNET": "172.30.60.0/24", "FRONT_SUBNET": "172.30.61.0/24", "CORE_SUBNET": "172.30.62.0/24",
-            "LABNET_SUBNET": "172.30.63.0/24", "APP_PORT": "", "DASHBOARD_PORT": "", "BIND_ADDRESS": "127.0.0.1",
+            "EDGE_SUBNET": "172.30.70.0/24", "FRONT_SUBNET": "172.30.71.0/24", "CORE_SUBNET": "172.30.72.0/24",
+            "LABNET_SUBNET": "172.30.73.0/24", "APP_PORT": "", "DASHBOARD_PORT": "", "BIND_ADDRESS": "127.0.0.1",
         })
         for key in ("WEB_SECRET_KEY", "ACADEMY_SECRET_KEY", "SERVICE_KEY", "OBSERVER_TOKEN", "ACADEMY_TOKEN",
                     "LAB_CONTROL_TOKEN", "DB_ADMIN_PASSWORD", "DB_APP_PASSWORD"):

@@ -61,7 +61,7 @@ SSTI-08, CI-01, CI-04, CI-05 Advanced.
 ```
 
 Subnets are pinned (`.env`): edge `172.30.50.0/24`, front `.51`, core `.52`, labnet `.53`. The isolated test
-project uses `172.30.56–59.0/24`.
+project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172.30.70–73.0/24`.
 
 ## Secrets and keys (all generated into `.env` by `./nexaflow up`)
 

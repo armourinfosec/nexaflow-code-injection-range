@@ -14,9 +14,10 @@ command injection), so they can run side by side.
 
 ## `all predefined address pools have been fully subnetted` or `Pool overlaps with other one`
 
-Docker could not create a network. The range pins its subnets (`172.30.50–53.0/24`, tests `172.30.56–59.0/24`)
-for hosts whose VPN routes cover all of IPv4. If they collide with a network on your machine, change
-`EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET` and `LABNET_SUBNET` in `.env`, then `./nexaflow down && ./nexaflow up`.
+Docker could not create a network. The range pins its subnets (`172.30.50–53.0/24`; tests `172.30.56–59.0/24`;
+self-test `172.30.70–73.0/24`) for hosts whose VPN routes cover all of IPv4. If they collide with a network on
+your machine, change `EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET` and `LABNET_SUBNET` in `.env`, then
+`./nexaflow down && ./nexaflow up`.
 
 ## The build fails while downloading packages
 
