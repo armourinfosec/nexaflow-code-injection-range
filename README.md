@@ -138,8 +138,8 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
-- the launcher's address-switch tests (11): no address binds 127.0.0.1, bad addresses are refused before
-  anything starts, and `.env` is never changed;
+- the launcher's own tests (30): no address binds 127.0.0.1, bad addresses are refused before anything
+  starts, `.env` is never changed, and the summary below counts every runner's results correctly;
 - the regression suites of the four worker images: 45 Python, 44 PHP, 38 Java and 31 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
@@ -149,6 +149,10 @@ This runs every suite against a separate, throwaway copy of the range and remove
   it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
   working), probe isolation from inside the Python, Node.js, PHP and Java runtimes, and check that NexaFlow
   shows no training wording.
+
+The run ends with a table of each suite's passed, failed and skipped tests and one line such as
+`TOTAL: 633 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and
 `python3 main.py --screenshot out.png` saves a picture of the Academy's Labs page.

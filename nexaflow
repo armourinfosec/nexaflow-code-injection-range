@@ -296,48 +296,64 @@ case "$cmd" in
     # The disposable copy always runs on loopback with random ports, whatever BIND_ADDRESS says.
     export EDGE_SUBNET=172.30.56.0/24 FRONT_SUBNET=172.30.57.0/24 CORE_SUBNET=172.30.58.0/24 \
            LABNET_SUBNET=172.30.59.0/24 APP_PORT="" DASHBOARD_PORT="" BIND_ADDRESS="$LOOPBACK"
-    trap 'echo "== Removing the test environment"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
-    status=0
-    declare -A results=()
-    run_suite() {  # run_suite <name> <command...>
-      local name="$1"; shift
+    # Every suite's output is shown and kept in a log; tools/test_counts.py reads each runner's passed,
+    # failed and skipped counts from it and decides the verdict: a crash, unreadable counts, a failure
+    # or a skipped test all keep the run from passing.
+    TEST_RUN_DIR="$(mktemp -d "${TMPDIR:-/tmp}/nexaflow-test.XXXXXX")"
+    RESULTS="$TEST_RUN_DIR/results.tsv"
+    : > "$RESULTS"
+    trap 'echo "== Removing the test environment"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true; rm -rf "$TEST_RUN_DIR"' EXIT
+    suite_no=0
+    run_suite() {  # run_suite <name> <runner: pytest|unittest|php|junit|node|isolation> <command...>
+      local name="$1" runner="$2" log code
+      shift 2
+      suite_no=$((suite_no + 1))
+      log="$TEST_RUN_DIR/suite-$(printf '%02d' "$suite_no").log"
       echo
       echo "== ${name}"
-      if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
+      set +e
+      "$@" 2>&1 | tee "$log"
+      code=${PIPESTATUS[0]}
+      set -e
+      printf '%s\t%s\t%s\t%s\n' "$name" "$runner" "$code" "$log" >> "$RESULTS"
     }
-    run_suite "Launcher address switch (up [address])" \
+    not_run() {  # not_run <name> <runner>: a suite that could not start counts as a failure
+      printf '%s\t%s\tnot-run\t\n' "$1" "$2" >> "$RESULTS"
+    }
+    run_suite "Launcher address switch and test summary" unittest \
       python3 -m unittest discover -s tests/launcher
-    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01)" \
+    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01)" pytest \
       run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
-    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03)" \
+    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03)" php \
       run_isolated_image nexaflow-codeinj-range/worker-php:1.0 php tests/run.php
-    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04)" \
+    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04)" junit \
       run_isolated_image nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
-    run_suite "Node worker regression (CI-02, CI-05)" \
+    run_suite "Node worker regression (CI-02, CI-05)" node \
       run_isolated_image nexaflow-codeinj-range/worker-node:1.0 -e NF_TEST_STATE_DIR=/srv/worker -e NF_EXPECT_ISOLATED=1 \
         node --test --test-concurrency=1 'test/*.test.js'
-    run_suite "Validator" \
+    run_suite "Validator" pytest \
       docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
         nexaflow-codeinj-range/validator:1.0 python -m pytest -q -p no:cacheprovider /srv/validator/tests
-    run_suite "Academy" \
+    run_suite "Academy" pytest \
       docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
         nexaflow-codeinj-range/academy:1.0 sh -c 'cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
     echo
     echo "== Starting the disposable test copy of the range ($ISO_PROJECT)"
     if iso up -d --wait --wait-timeout 300; then
-      run_suite "Host-side isolation inspection" python3 tools/verify_isolation.py --project "$ISO_PROJECT"
-      run_suite "NexaFlow application" iso --profile test run --rm web-tests
-      run_suite "End-to-end labs, isolation and branding" iso --profile test run --rm e2e "$@"
+      run_suite "Host-side isolation inspection" isolation python3 tools/verify_isolation.py --project "$ISO_PROJECT"
+      run_suite "NexaFlow application" pytest iso --profile test run --rm -T web-tests
+      run_suite "End-to-end labs, isolation and branding" pytest iso --profile test run --rm -T e2e "$@"
     else
       echo "The test copy of the range did not become healthy." >&2
       iso ps >&2 || true
-      status=1
-      results["Start the test copy"]="FAILED"
+      not_run "Host-side isolation inspection" isolation
+      not_run "NexaFlow application" pytest
+      not_run "End-to-end labs, isolation and branding" pytest
     fi
     echo
     echo "== Summary"
-    for name in "${!results[@]}"; do printf '  %-8s %s\n' "${results[$name]}" "$name"; done | sort -k2
-    if [ $status -eq 0 ]; then echo "ALL TEST SUITES PASSED"; else echo "SOME TESTS FAILED" >&2; fi
+    status=0
+    python3 tools/test_counts.py summary "$RESULTS" || status=1
     exit $status
     ;;
   *)

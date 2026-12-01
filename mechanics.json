@@ -442,10 +442,10 @@
    "source": "services/db/init/02-seed.sql"
   },
   {
-   "name": "launcher address tests passing",
+   "name": "launcher tests passing",
    "group": "tests",
-   "value": 11,
-   "source": "./nexaflow test (tests/launcher)",
+   "value": 30,
+   "source": "./nexaflow test (tests/launcher: address switch, summary counting)",
    "unit": "tests"
   },
   {
@@ -510,6 +510,20 @@
    "value": 260,
    "source": "tools/verify_isolation.py",
    "unit": "checks"
+  },
+  {
+   "name": "full test run total passed",
+   "group": "tests",
+   "value": 633,
+   "unit": "tests",
+   "source": "./nexaflow test summary (tools/test_counts.py)"
+  },
+  {
+   "name": "full test run skipped",
+   "group": "tests",
+   "value": 0,
+   "unit": "tests",
+   "source": "./nexaflow test summary (tools/test_counts.py)"
   },
   {
    "name": "self-test steps passing",

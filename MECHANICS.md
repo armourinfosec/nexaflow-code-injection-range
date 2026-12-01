@@ -70,7 +70,7 @@ here is estimated.
 
 | Suite | Count | Source |
 |---|---|---|
-| Launcher address switch (`./nexaflow up [address]`) | 11 | `tests/launcher` |
+| Launcher (address switch, test summary counting) | 30 | `tests/launcher` |
 | Python worker (SSTI-01, 03, 04, 08, CI-01) | 45 | `services/worker-python/tests` |
 | PHP worker (SSTI-02, 07, CI-03) | 44 | `services/worker-php/tests` |
 | Java worker (SSTI-05, 06, CI-04) | 38 | `services/worker-java/src/test` |
@@ -80,4 +80,5 @@ here is estimated.
 | NexaFlow application | 52 | `services/web/tests` |
 | End-to-end (13 labs on both builds, isolation, business, branding, Academy) | 80 | `tests/e2e` |
 | Host-side isolation inspection | 260 checks across 19 containers | `tools/verify_isolation.py` |
+| **Total in `./nexaflow test`** | **633 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |
