@@ -359,3 +359,17 @@ ol.flow li { margin-bottom: 6px; }
 .check-activity li { margin-bottom: 4px; }
 .acct-labs code { margin-right: 4px; }
 .filters-bar .controls select.input { max-width: 220px; }
+
+/* Top bar on one row at desktop widths. The brand, the nav and the status area keep their natural width,
+   nothing inside them wraps, and the spacing tightens a little, so the bar stays a single 67 px row at
+   1280 px whether the font stack resolves to Roboto, Arial metrics or DejaVu Sans. Below 981 px the shared
+   rules above let the bar wrap and stack as before. */
+@media (min-width: 981px) {
+  .topbar { gap: 16px; padding-left: 18px; padding-right: 18px; }
+  .topbar .brand, .topbar .top-links { flex: none; }
+  .topbar .brand span { white-space: nowrap; }
+  .topbar .top-links { gap: 2px; }
+  .topbar .top-links a { padding: 6px 8px; }
+  .topbar .env { flex-wrap: nowrap; gap: 8px; }
+  .topbar .env .pill, .topbar .env > a { white-space: nowrap; }
+}

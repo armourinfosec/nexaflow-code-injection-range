@@ -155,8 +155,9 @@ def _inject_env_pills():
              "text": "NexaFlow: " + ("online" if env.get("web") else "unreachable"),
              "title": "NexaFlow business application (the target)"},
             {"state": "ok" if online == total and total else ("warn" if online else "bad"),
-             "text": f"Lab workers: {online}/{total} online",
-             "title": "Isolated worker containers that evaluate templates and expressions"},
+             "text": f"{online}/{total} workers",
+             "title": f"Lab workers: {online}/{total} online (isolated worker containers that evaluate "
+                      "templates and expressions)"},
         ]
     return {"env_pills": pills}
 
