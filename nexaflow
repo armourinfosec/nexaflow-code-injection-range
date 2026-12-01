@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # NexaFlow Code Injection Range: helper commands.
 #
-#   ./nexaflow up                 build images and start the range (127.0.0.1 only)
+#   ./nexaflow up [address]       build images and start the range: on 127.0.0.1, or on one of this
+#                                 machine's IPv4 addresses (e.g. ./nexaflow up 192.168.1.7) for a trusted lab network
 #   ./nexaflow stop               stop containers but keep them and their data
 #   ./nexaflow down               stop and REMOVE containers, networks, volumes and range images
 #   ./nexaflow status             show container status and URLs
@@ -11,6 +12,7 @@
 #
 # INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. Templates and expressions injected through NexaFlow
 # run only inside the isolated lab worker containers, never on this computer.
+# The address given to `up` is for that run only: it is never written to .env or any other file.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -42,6 +44,58 @@ lab_worker() {
 }
 
 random_hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+LOOPBACK="127.0.0.1"
+BIND_HELP="see: ip -4 -o addr show"
+
+# This machine's IPv4 addresses, one per line.
+local_ipv4s() {
+  if command -v ip >/dev/null 2>&1; then
+    ip -4 -o addr show 2>/dev/null | awk '{print $4}' | cut -d/ -f1
+  elif command -v ifconfig >/dev/null 2>&1; then
+    ifconfig 2>/dev/null | awk '/inet /{a=$2; sub(/^addr:/, "", a); print a}'
+  fi
+}
+
+# The address `up` publishes on: no address, 127.0.0.1 or localhost means loopback; anything else must be an
+# IPv4 address of one of this machine's interfaces. Prints the address, or a one-line reason and returns 2.
+resolve_address() {
+  local a="${1:-}" o
+  case "$a" in
+    ""|127.0.0.1|localhost) echo "$LOOPBACK"; return 0 ;;
+    0.0.0.0)
+      echo "nexaflow: 0.0.0.0 would publish the range on every interface; give this machine's one LAN address instead ($BIND_HELP)." >&2
+      return 2 ;;
+  esac
+  if ! [[ "$a" =~ ^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
+    echo "nexaflow: '$a' is not a plain IPv4 address (host names are not accepted); give one of this machine's IPv4 addresses ($BIND_HELP)." >&2
+    return 2
+  fi
+  for o in "${BASH_REMATCH[@]:1:4}"; do
+    if [ "$o" -gt 255 ]; then
+      echo "nexaflow: '$a' is not an IPv4 address (each part must be 0-255); give one of this machine's IPv4 addresses ($BIND_HELP)." >&2
+      return 2
+    fi
+  done
+  if ! local_ipv4s | grep -qxF "$a"; then
+    echo "nexaflow: $a is not an address of this machine; give one of its own IPv4 addresses ($BIND_HELP)." >&2
+    return 2
+  fi
+  echo "$a"
+}
+
+# host:port the running gateway publishes a container port on ("" when the range is not running).
+running_endpoint() { compose port gateway "$1" 2>/dev/null | head -n 1 || true; }
+
+# Commands that touch the running range keep it on the address it is running on (read from the running
+# gateway, never from a file).
+use_running_address() {
+  local ep
+  ep="$(running_endpoint 8080)"
+  if [ -n "$ep" ]; then export BIND_ADDRESS="${ep%:*}"; else export BIND_ADDRESS="$LOOPBACK"; fi
+}
+
+is_loopback() { case "${1:-}" in 127.*|localhost|::1) return 0 ;; *) return 1 ;; esac; }
 
 ensure_env() {
   if [ ! -f .env ]; then
@@ -92,7 +146,8 @@ check_ports() {
 }
 
 wait_ready() {
-  local app="http://127.0.0.1:${APP_PORT:-8580}" academy="http://127.0.0.1:${DASHBOARD_PORT:-8590}"
+  local host="${BIND_ADDRESS:-$LOOPBACK}"
+  local app="http://${host}:${APP_PORT:-8580}" academy="http://${host}:${DASHBOARD_PORT:-8590}"
   printf 'Waiting for NexaFlow and the Academy'
   for _ in $(seq 1 120); do
     if curl -fsS -o /dev/null "${app}/healthz" 2>/dev/null && curl -fsS -o /dev/null "${academy}/healthz" 2>/dev/null; then
@@ -108,17 +163,39 @@ wait_ready() {
 }
 
 print_urls() {
+  local app academy
+  app="$(running_endpoint 8080)"
+  academy="$(running_endpoint 8090)"
+  if [ -z "$app" ]; then
+    echo
+    echo "  The range is not running. Start it with: ./nexaflow up"
+    echo
+    return 0
+  fi
+  if is_loopback "${app%:*}"; then
+    echo
+    echo "  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: keep it on 127.0.0.1, never expose it. !!"
+  else
+    print_exposure_warning "${app%:*}"
+  fi
   cat <<EOF
 
-  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: keep it on 127.0.0.1, never expose it. !!
-
-  NexaFlow (business application):   http://127.0.0.1:${APP_PORT:-8580}
-  Code Injection Range (training):   http://127.0.0.1:${DASHBOARD_PORT:-8590}
+  NexaFlow (business application):   http://${app}
+  Code Injection Range (training):   http://${academy}
   Accounts: marcus.lindqvist, tom.becker, leo.martins, priya.raman, aisha.khan,
             elena.rossi, dana.okafor   password: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
   Reset a lab:                        ./nexaflow reset <lab-id>   (or: ./nexaflow reset all)
   Stop and remove everything:         ./nexaflow down
 
+EOF
+}
+
+print_exposure_warning() {
+  cat <<EOF
+
+  !! WARNING: this INTENTIONALLY VULNERABLE range is now reachable by every machine that can reach $1.
+  !! Anyone who can open it can run code inside its lab containers. Use it only on a trusted, isolated
+  !! lab network. Run ./nexaflow up (no address) to put it back on 127.0.0.1.
 EOF
 }
 
@@ -139,6 +216,7 @@ wait_healthy() {  # wait_healthy <compose args...> -- <service...>
 
 do_reset() {
   local target="${1:-all}"
+  use_running_address
   if [ "$target" = "all" ]; then
     compose up -d --force-recreate --no-deps "${WORKERS[@]}"
     wait_healthy -- "${WORKERS[@]}"
@@ -177,8 +255,12 @@ cmd="${1:-help}"
 shift || true
 case "$cmd" in
   up)
+    # Validate the address before building or starting anything.
+    if [ $# -gt 1 ]; then echo "nexaflow: up takes at most one address." >&2; exit 2; fi
+    address="$(resolve_address "${1:-}")" || exit 2
     check_docker
     ensure_env
+    export BIND_ADDRESS="$address"      # after .env is read, so it wins; never written to a file
     check_ports
     compose build
     compose up -d --remove-orphans
@@ -190,14 +272,17 @@ case "$cmd" in
     echo "Environment removed (containers, networks, volumes and range images)."
     ;;
   stop)
+    use_running_address
     compose --profile "*" stop
     ;;
   status)
     ensure_env >/dev/null
+    use_running_address
     compose ps
     print_urls
     ;;
   logs)
+    use_running_address
     compose logs -f "$@"
     ;;
   reset)
@@ -208,8 +293,9 @@ case "$cmd" in
     check_docker
     ensure_env
     compose --profile "*" build
+    # The disposable copy always runs on loopback with random ports, whatever BIND_ADDRESS says.
     export EDGE_SUBNET=172.30.56.0/24 FRONT_SUBNET=172.30.57.0/24 CORE_SUBNET=172.30.58.0/24 \
-           LABNET_SUBNET=172.30.59.0/24 APP_PORT="" DASHBOARD_PORT=""
+           LABNET_SUBNET=172.30.59.0/24 APP_PORT="" DASHBOARD_PORT="" BIND_ADDRESS="$LOOPBACK"
     trap 'echo "== Removing the test environment"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
     status=0
     declare -A results=()
@@ -219,6 +305,8 @@ case "$cmd" in
       echo "== ${name}"
       if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
     }
+    run_suite "Launcher address switch (up [address])" \
+      python3 -m unittest discover -s tests/launcher
     run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01)" \
       run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
     run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03)" \
@@ -253,6 +341,6 @@ case "$cmd" in
     exit $status
     ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     ;;
 esac

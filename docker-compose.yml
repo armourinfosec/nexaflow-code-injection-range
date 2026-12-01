@@ -2,12 +2,13 @@
 #
 # INTENTIONALLY VULNERABLE SECURITY TRAINING ENVIRONMENT. Run it on your own machine only.
 #
-#   ./nexaflow up     build and start   NexaFlow   http://127.0.0.1:8580
-#                                       Academy    http://127.0.0.1:8590
-#   ./nexaflow down   stop and remove containers, networks, volumes and images
+#   ./nexaflow up [address]   build and start   NexaFlow   http://127.0.0.1:8580
+#                                                Academy    http://127.0.0.1:8590
+#   ./nexaflow down            stop and remove containers, networks, volumes and images
 #
 # Isolation model (docs/execution-isolation.md, docs/security-model.md):
-#   * Only `gateway` publishes ports, and only on 127.0.0.1 (BIND_ADDRESS).
+#   * Only `gateway` publishes ports: on 127.0.0.1 by default, or on the one address given to
+#     `./nexaflow up <address>` for that run (BIND_ADDRESS).
 #   * User-supplied templates and expressions are evaluated only inside the 13 lab workers
 #     (render-*, rules-*, calc-reports, automation-runner): one container per lab, uid 10001,
 #     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
@@ -207,7 +208,7 @@ services:
       ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
       VALIDATOR_URL: http://validator:7100
       LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
-      PUBLIC_APP_URL: http://127.0.0.1:${APP_PORT:-8580}
+      PUBLIC_APP_URL: http://${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8580}
       DATABASE_PATH: /data/academy.db
     volumes:
       - academy-data:/data

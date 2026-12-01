@@ -12,9 +12,9 @@
 # NexaFlow Code Injection Range
 
 > ⚠️ **Intentionally vulnerable security training environment.** NexaFlow contains deliberate server-side
-> template injection and code injection flaws. Run it only on your own machine. It binds to `127.0.0.1` and
-> must never be exposed on a shared or public network. Injected templates and code run only inside isolated,
-> unprivileged lab containers, never on the host and never inside the NexaFlow application itself.
+> template injection and code injection flaws. Run it only on your own machine. It binds to `127.0.0.1` by
+> default and must never be exposed on a shared or public network. Injected templates and code run only inside
+> isolated, unprivileged lab containers, never on the host and never inside the NexaFlow application itself.
 
 This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
@@ -42,6 +42,21 @@ internet access while the images build.
 
 Other commands: `./nexaflow stop | status | logs [service] | reset [lab-id|all] | test`.
 `python3 main.py` does the same as `up` and opens the Academy.
+
+### Reaching it from another machine (trusted lab network only)
+
+The range runs on `127.0.0.1` by default. To use it from another machine on a **trusted, isolated lab
+network**, give `up` one of this machine's own IPv4 addresses:
+
+```bash
+./nexaflow up 192.168.1.7    # NexaFlow on http://192.168.1.7:8580, the Academy on http://192.168.1.7:8590
+./nexaflow up                # back to 127.0.0.1
+```
+
+> ⚠️ On that address the intentionally vulnerable range is reachable by **every machine that can reach it**,
+> and anyone who can open it can run code inside its lab containers. Use it only on a trusted, isolated lab
+> network, never on a shared or public one. The address applies to that run only and is never written to
+> `.env`. `0.0.0.0`, host names and addresses that are not on this machine are refused.
 
 Accounts (synthetic; password `NexaFlow!2026`, set as `LAB_ACCOUNT_PASSWORD` in `.env`):
 
@@ -123,6 +138,8 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
+- the launcher's address-switch tests (11): no address binds 127.0.0.1, bad addresses are refused before
+  anything starts, and `.env` is never changed;
 - the regression suites of the four worker images: 45 Python, 44 PHP, 38 Java and 31 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;

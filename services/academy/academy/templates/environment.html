@@ -60,7 +60,7 @@
       <li>All capabilities dropped, <code>no-new-privileges</code>, CPU, memory and process limits.</li>
       <li>Workers sit on an internal Docker network with an isolated gateway: no internet, no host services, no cloud metadata, no external DNS, and no route to the database.</li>
       <li>Every evaluation runs in a child process with CPU, memory and wall-clock limits.</li>
-      <li>Only the gateway publishes ports, on <code>127.0.0.1</code>.</li>
+      <li>Only the gateway publishes ports: on <code>127.0.0.1</code> by default, or on the one address given to <code>./nexaflow up &lt;address&gt;</code> for that run.</li>
     </ul>
   </section>
   <section class="card card-pad">

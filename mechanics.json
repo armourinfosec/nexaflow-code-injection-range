@@ -442,6 +442,13 @@
    "source": "services/db/init/02-seed.sql"
   },
   {
+   "name": "launcher address tests passing",
+   "group": "tests",
+   "value": 11,
+   "source": "./nexaflow test (tests/launcher)",
+   "unit": "tests"
+  },
+  {
    "name": "python worker tests passing",
    "group": "tests",
    "value": 45,
@@ -510,6 +517,12 @@
    "value": 6,
    "source": "main.py --self-test",
    "unit": "steps"
+  },
+  {
+   "name": "default bind address",
+   "group": "isolation",
+   "value": "127.0.0.1",
+   "source": "docker-compose.yml, nexaflow (up without an address)"
   }
  ]
 }

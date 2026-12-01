@@ -54,7 +54,7 @@ here is estimated.
 | Worker limits | 0.5 CPU; 192 MB memory (PHP 160 MB, Java 384 MB); 64 processes (Java 128); 256 open files | `docker-compose.yml` |
 | Worker storage | tmpfs only: `/srv/worker` 16 MB, `/tmp` 16 MB; no volumes, no bind mounts, no Docker socket | `docker-compose.yml` |
 | Lab network | internal, isolated gateway: no internet, no host, no cloud metadata, no external DNS, no database | `docker-compose.yml`, `tests/e2e/test_isolation.py` |
-| Published ports | 2, both on the gateway, on 127.0.0.1 only: NexaFlow 8580, Academy 8590 | `docker-compose.yml` |
+| Published ports | 2, both on the gateway: NexaFlow 8580, Academy 8590, on 127.0.0.1 (or the one address given to `./nexaflow up <address>` for that run) | `docker-compose.yml`, `nexaflow` |
 | Docker Engine | 28 or newer | `nexaflow` |
 | Memory in use when idle | 952 MiB across 19 containers (limits total about 3 GB) | `docker stats` on the build host |
 
@@ -70,6 +70,7 @@ here is estimated.
 
 | Suite | Count | Source |
 |---|---|---|
+| Launcher address switch (`./nexaflow up [address]`) | 11 | `tests/launcher` |
 | Python worker (SSTI-01, 03, 04, 08, CI-01) | 45 | `services/worker-python/tests` |
 | PHP worker (SSTI-02, 07, CI-03) | 44 | `services/worker-php/tests` |
 | Java worker (SSTI-05, 06, CI-04) | 38 | `services/worker-java/src/test` |

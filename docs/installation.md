@@ -36,12 +36,36 @@ starting page. The seven published accounts share the password in `.env` (`LAB_A
 
 `python3 main.py` does the same and opens the Academy in your browser.
 
+## Reaching the range from another machine
+
+The range binds to `127.0.0.1` by default. On a **trusted, isolated lab network** you can start it on one of
+this machine's own IPv4 addresses instead (list them with `ip -4 -o addr show`):
+
+```bash
+./nexaflow up 192.168.1.7    # NexaFlow http://192.168.1.7:8580, Academy http://192.168.1.7:8590
+./nexaflow up                # back to 127.0.0.1
+```
+
+> **Warning.** On that address the intentionally vulnerable range is reachable by every machine that can
+> reach it, and anyone who can open it can run code inside its lab containers. Use it only on a trusted,
+> isolated lab network.
+
+* The address is for that run only. The launcher passes it to Docker Compose as `BIND_ADDRESS` after reading
+  `.env` and never writes it to `.env` or any other file; `.env.example` and the compose default stay
+  `127.0.0.1`.
+* Only the gateway publishes ports, on that address only (not on `127.0.0.1` at the same time). The Academy's
+  links to NexaFlow (*Open NexaFlow*, *Launch lab*) use the same address, and every lab works the same way.
+* `status`, `logs`, `stop` and `reset` read the address from the running gateway, so a reset keeps the range
+  on it. `test` always uses its own loopback copy.
+* `0.0.0.0`, host names, malformed addresses and addresses that are not on this machine are refused with a
+  one-line reason (exit code 2) before anything is built or started.
+
 ## Everyday commands
 
 | Command | What it does |
 |---|---|
-| `./nexaflow up` | Build (cached) and start everything; prints the URLs and accounts. |
-| `./nexaflow status` | Container status and URLs. |
+| `./nexaflow up [address]` | Build (cached) and start everything on `127.0.0.1` (or on the given address of this machine); prints the URLs and accounts. |
+| `./nexaflow status` | Container status and the URLs the range is actually running on. |
 | `./nexaflow logs [service]` | Follow logs, for example `./nexaflow logs render-invoice`. |
 | `./nexaflow reset <lab-id>` | Recreate the lab's worker, rotate its secrets and restore its NexaFlow data. |
 | `./nexaflow reset all` | The same for all 13 labs, plus a full restore of the NexaFlow data. |
@@ -55,7 +79,7 @@ Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the
 
 | Variable | Default | Notes |
 |---|---|---|
-| `BIND_ADDRESS` | `127.0.0.1` | **Keep it.** Any other value publishes remote code execution (inside containers) to your network. The launcher warns. |
+| `BIND_ADDRESS` | `127.0.0.1` | **Keep it.** Read only by plain `docker compose`; any other value publishes remote code execution (inside containers) to your network. `./nexaflow up` uses `127.0.0.1`, or the address you give it for that run, and never changes this line. |
 | `APP_PORT`, `DASHBOARD_PORT` | `8580`, `8590` | Host ports of NexaFlow and the Academy |
 | `EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET`, `LABNET_SUBNET` | `172.30.50–53.0/24` | Pinned because Docker's automatic allocator fails on hosts with VPN routes that cover all of IPv4. Change them if they collide. |
 | `BUILD_NETWORK` | `host` | Network used only during image builds. Use `default` if your Docker forbids host networking for builds. |
@@ -68,9 +92,10 @@ Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the
 ./nexaflow test
 ```
 
-builds everything, runs the worker, validator and Academy unit suites in containers with no network, then
-starts a second copy of the range (`nexaflow-codeinj-test`, subnets `172.30.56–59.0/24`, random localhost
-ports, its own volumes) and runs the host-side isolation inspection, the NexaFlow application suite and the
+builds everything, runs the launcher's address-switch tests on the host and the worker, validator and Academy
+unit suites in containers with no network, then starts a second copy of the range (`nexaflow-codeinj-test`,
+subnets `172.30.56–59.0/24`, random localhost ports, its own volumes) and runs the host-side isolation
+inspection, the NexaFlow application suite and the
 end-to-end suite. The test copy is removed afterwards; a running range and its progress are untouched.
 
 ## Uninstall
