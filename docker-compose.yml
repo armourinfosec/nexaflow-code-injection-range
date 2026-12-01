@@ -1,0 +1,404 @@
+# NexaFlow Code Injection Range
+#
+# INTENTIONALLY VULNERABLE SECURITY TRAINING ENVIRONMENT. Run it on your own machine only.
+#
+#   ./nexaflow up     build and start   NexaFlow   http://127.0.0.1:8580
+#                                       Academy    http://127.0.0.1:8590
+#   ./nexaflow down   stop and remove containers, networks, volumes and images
+#
+# Isolation model (docs/execution-isolation.md, docs/security-model.md):
+#   * Only `gateway` publishes ports, and only on 127.0.0.1 (BIND_ADDRESS).
+#   * User-supplied templates and expressions are evaluated only inside the 13 lab workers
+#     (render-*, rules-*, calc-reports, automation-runner): one container per lab, uid 10001,
+#     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
+#     tmpfs only, no volumes, no bind mounts, no Docker socket.
+#   * Workers sit only on `labnet`: internal, with an isolated gateway (Docker Engine 28+), so they
+#     cannot reach the internet, the host, cloud metadata or external DNS. The database is not on it.
+name: nexaflow-codeinj-range
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  init: true
+
+x-service-keys: &service-keys
+  SERVICE_KEY: ${SERVICE_KEY:-nexaflow-local-service-key}
+  OBSERVER_TOKEN: ${OBSERVER_TOKEN:-nexaflow-local-observer-token}
+  LAB_CONTROL_TOKEN: ${LAB_CONTROL_TOKEN:-nexaflow-local-control-token}
+
+x-web-env: &web-env
+  <<: *service-keys
+  DATABASE_URL: postgresql://nexaflow_app:${DB_APP_PASSWORD:-nexaflow-local-db-password}@db:5432/nexaflow
+  WEB_SECRET_KEY: ${WEB_SECRET_KEY:-nexaflow-local-web-secret}
+  LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
+  VALIDATOR_URL: http://validator:7100
+  WORKER_URL_TEMPLATE: "http://{name}:8700"
+
+x-worker-keys: &worker-keys
+  WORKER_KEY_RENDER_INVOICE: ${WORKER_KEY_RENDER_INVOICE:-nexaflow-local-wk-render-invoice}
+  WORKER_KEY_RENDER_MAIL: ${WORKER_KEY_RENDER_MAIL:-nexaflow-local-wk-render-mail}
+  WORKER_KEY_RENDER_REPORTS: ${WORKER_KEY_RENDER_REPORTS:-nexaflow-local-wk-render-reports}
+  WORKER_KEY_RENDER_NOTIFY: ${WORKER_KEY_RENDER_NOTIFY:-nexaflow-local-wk-render-notify}
+  WORKER_KEY_RENDER_DOCS: ${WORKER_KEY_RENDER_DOCS:-nexaflow-local-wk-render-docs}
+  WORKER_KEY_RENDER_CONTRACTS: ${WORKER_KEY_RENDER_CONTRACTS:-nexaflow-local-wk-render-contracts}
+  WORKER_KEY_RENDER_CAMPAIGNS: ${WORKER_KEY_RENDER_CAMPAIGNS:-nexaflow-local-wk-render-campaigns}
+  WORKER_KEY_RENDER_SUPPORT: ${WORKER_KEY_RENDER_SUPPORT:-nexaflow-local-wk-render-support}
+  WORKER_KEY_RULES_PRICING: ${WORKER_KEY_RULES_PRICING:-nexaflow-local-wk-rules-pricing}
+  WORKER_KEY_RULES_FORMS: ${WORKER_KEY_RULES_FORMS:-nexaflow-local-wk-rules-forms}
+  WORKER_KEY_CALC_REPORTS: ${WORKER_KEY_CALC_REPORTS:-nexaflow-local-wk-calc-reports}
+  WORKER_KEY_RULES_APPROVALS: ${WORKER_KEY_RULES_APPROVALS:-nexaflow-local-wk-rules-approvals}
+  WORKER_KEY_AUTOMATION_RUNNER: ${WORKER_KEY_AUTOMATION_RUNNER:-nexaflow-local-wk-automation-runner}
+
+# One isolated execution environment per lab.
+x-worker: &worker
+  <<: *hardening
+  user: "10001:10001"
+  pids_limit: 64
+  cpus: 0.5
+  mem_limit: 192m
+  memswap_limit: 192m
+  ulimits:
+    nofile: { soft: 256, hard: 256 }
+    core: 0
+  tmpfs:
+    - /srv/worker:size=16m,uid=10001,gid=10001,mode=0700
+    - /tmp:size=16m,uid=10001,gid=10001,mode=1777
+  networks: [labnet]
+
+x-python-worker: &python-worker
+  <<: *worker
+  image: nexaflow-codeinj-range/worker-python:1.0
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8700/healthz', timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+
+x-php-worker: &php-worker
+  <<: *worker
+  image: nexaflow-codeinj-range/worker-php:1.0
+  mem_limit: 160m
+  memswap_limit: 160m
+  healthcheck:
+    test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8700/healthz') === false ? 1 : 0);"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+
+x-java-worker: &java-worker
+  <<: *worker
+  image: nexaflow-codeinj-range/worker-java:1.0
+  pids_limit: 128
+  mem_limit: 384m
+  memswap_limit: 384m
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8700 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+
+x-node-worker: &node-worker
+  <<: *worker
+  image: nexaflow-codeinj-range/worker-node:1.0
+  healthcheck:
+    test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8700/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    interval: 10s
+    timeout: 5s
+    retries: 6
+
+services:
+  # ------------------------------------------------------------------ the only published service
+  gateway:
+    <<: *hardening
+    build: { context: ., dockerfile: services/gateway/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/gateway:1.0
+    user: "101:101"
+    tmpfs:
+      - /tmp:size=16m,uid=101,gid=101,mode=0700
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT-8580}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${DASHBOARD_PORT-8590}:8090"
+    networks: [edge, front]
+    pids_limit: 32
+    mem_limit: 64m
+    depends_on:
+      web: { condition: service_healthy }
+      academy: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ NexaFlow business application
+  web:
+    <<: *hardening
+    build: { context: ., dockerfile: services/web/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/web:1.0
+    hostname: nexaflow-web
+    user: "10001:10001"
+    environment:
+      <<: *web-env
+    tmpfs:
+      - /tmp:size=32m,uid=10001,gid=10001,mode=1777
+    networks: [front, core, labnet]
+    pids_limit: 128
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    depends_on:
+      db: { condition: service_healthy }
+
+  jobs:
+    <<: *hardening
+    image: nexaflow-codeinj-range/web:1.0
+    pull_policy: never
+    hostname: nexaflow-jobs
+    user: "10001:10001"
+    command: ["python", "-m", "nexaflow.jobs"]
+    environment:
+      <<: *web-env
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=1777
+    networks: [core, labnet]
+    pids_limit: 64
+    mem_limit: 256m
+    depends_on:
+      web: { condition: service_healthy }
+
+  db:
+    <<: *hardening
+    build: { context: ., dockerfile: services/db/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/db:16
+    hostname: nexaflow-db
+    user: "999:999"
+    environment:
+      POSTGRES_DB: nexaflow
+      POSTGRES_USER: nexaflow_admin
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:-nexaflow-local-db-admin}
+      NEXAFLOW_APP_PASSWORD: ${DB_APP_PASSWORD:-nexaflow-local-db-password}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    tmpfs:
+      - /var/run/postgresql:size=4m,uid=999,gid=999,mode=2775
+      - /tmp:size=64m,uid=999,gid=999,mode=1777
+    networks: [core]
+    pids_limit: 128
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexaflow_admin -d nexaflow -h 127.0.0.1 && test -f /var/lib/postgresql/data/pgdata/nexaflow-ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  # ------------------------------------------------------------------ training side
+  academy:
+    <<: *hardening
+    build: { context: ., dockerfile: services/academy/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/academy:1.0
+    hostname: nexaflow-academy
+    user: "10001:10001"
+    environment:
+      SECRET_KEY: ${ACADEMY_SECRET_KEY:-nexaflow-local-academy-secret}
+      ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
+      VALIDATOR_URL: http://validator:7100
+      LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
+      PUBLIC_APP_URL: http://127.0.0.1:${APP_PORT:-8580}
+      DATABASE_PATH: /data/academy.db
+    volumes:
+      - academy-data:/data
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=1777
+    networks: [front, core]
+    pids_limit: 64
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      validator: { condition: service_healthy }
+
+  validator:
+    <<: *hardening
+    build: { context: ., dockerfile: services/validator/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/validator:1.0
+    hostname: nexaflow-validator
+    user: "10001:10001"
+    environment:
+      <<: [*service-keys, *worker-keys]
+      ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
+      WEB_INTERNAL_URL: http://web:9000
+      WORKER_URL_TEMPLATE: "http://{name}:8700"
+      DATABASE_PATH: /data/validator.db
+    volumes:
+      - validator-data:/data
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=1777
+    networks: [core, labnet]
+    pids_limit: 64
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7100/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      web: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ lab workers (one per lab)
+  render-invoice:      # SSTI-01 ssti-basic-invoice-note          Jinja2
+    <<: *python-worker
+    build: { context: ., dockerfile: services/worker-python/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    hostname: render-invoice
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_INVOICE:-nexaflow-local-wk-render-invoice}", WORKER_NAME: render-invoice, LAB_MODULE: invoice_note, WORKER_STATE_DIR: /srv/worker }
+
+  render-mail:         # SSTI-02 ssti-basic-email-preview         Twig
+    <<: *php-worker
+    build: { context: ., dockerfile: services/worker-php/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    hostname: render-mail
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_MAIL:-nexaflow-local-wk-render-mail}", WORKER_NAME: render-mail, LAB_MODULE: EmailPreview, WORKER_STATE_DIR: /srv/worker }
+
+  render-reports:      # SSTI-03 ssti-context-report-layout       Django Templates
+    <<: *python-worker
+    pull_policy: never
+    hostname: render-reports
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_REPORTS:-nexaflow-local-wk-render-reports}", WORKER_NAME: render-reports, LAB_MODULE: report_layout, WORKER_STATE_DIR: /srv/worker }
+
+  render-notify:       # SSTI-04 ssti-blind-workflow-notification Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: render-notify
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_NOTIFY:-nexaflow-local-wk-render-notify}", WORKER_NAME: render-notify, LAB_MODULE: workflow_notification, WORKER_STATE_DIR: /srv/worker }
+
+  render-docs:         # SSTI-05 ssti-blind-document-export       FreeMarker
+    <<: *java-worker
+    build: { context: ., dockerfile: services/worker-java/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    hostname: render-docs
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_DOCS:-nexaflow-local-wk-render-docs}", WORKER_NAME: render-docs, LAB_MODULE: DocumentExport, WORKER_STATE_DIR: /srv/worker }
+
+  render-contracts:    # SSTI-06 ssti-adv-contract-layout         FreeMarker
+    <<: *java-worker
+    pull_policy: never
+    hostname: render-contracts
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_CONTRACTS:-nexaflow-local-wk-render-contracts}", WORKER_NAME: render-contracts, LAB_MODULE: ContractLayout, WORKER_STATE_DIR: /srv/worker }
+
+  render-campaigns:    # SSTI-07 ssti-adv-sandboxed-campaign      Twig sandbox
+    <<: *php-worker
+    pull_policy: never
+    hostname: render-campaigns
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_CAMPAIGNS:-nexaflow-local-wk-render-campaigns}", WORKER_NAME: render-campaigns, LAB_MODULE: CampaignPreview, WORKER_STATE_DIR: /srv/worker }
+
+  render-support:      # SSTI-08 ssti-adv-support-macros          Jinja2 + denylist
+    <<: *python-worker
+    pull_policy: never
+    hostname: render-support
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RENDER_SUPPORT:-nexaflow-local-wk-render-support}", WORKER_NAME: render-support, LAB_MODULE: support_macro, WORKER_STATE_DIR: /srv/worker }
+
+  rules-pricing:       # CI-01   ci-python-pricing-rule           Python eval
+    <<: *python-worker
+    pull_policy: never
+    hostname: rules-pricing
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RULES_PRICING:-nexaflow-local-wk-rules-pricing}", WORKER_NAME: rules-pricing, LAB_MODULE: pricing_rule, WORKER_STATE_DIR: /srv/worker }
+
+  rules-forms:         # CI-02   ci-js-validation-rule            Node new Function
+    <<: *node-worker
+    build: { context: ., dockerfile: services/worker-node/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    hostname: rules-forms
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RULES_FORMS:-nexaflow-local-wk-rules-forms}", WORKER_NAME: rules-forms, LAB_MODULE: validation_rule, WORKER_STATE_DIR: /srv/worker }
+
+  calc-reports:        # CI-03   ci-php-report-formula            PHP eval
+    <<: *php-worker
+    pull_policy: never
+    hostname: calc-reports
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_CALC_REPORTS:-nexaflow-local-wk-calc-reports}", WORKER_NAME: calc-reports, LAB_MODULE: ReportFormula, WORKER_STATE_DIR: /srv/worker }
+
+  rules-approvals:     # CI-04   ci-java-approval-condition       SpEL
+    <<: *java-worker
+    pull_policy: never
+    hostname: rules-approvals
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_RULES_APPROVALS:-nexaflow-local-wk-rules-approvals}", WORKER_NAME: rules-approvals, LAB_MODULE: ApprovalCondition, WORKER_STATE_DIR: /srv/worker }
+
+  automation-runner:   # CI-05   ci-js-automation-script          Node vm
+    <<: *node-worker
+    pull_policy: never
+    hostname: automation-runner
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_AUTOMATION_RUNNER:-nexaflow-local-wk-automation-runner}", WORKER_NAME: automation-runner, LAB_MODULE: automation_script, WORKER_STATE_DIR: /srv/worker }
+
+  # ------------------------------------------------------------------ tests (profile "test")
+  web-tests:
+    <<: *hardening
+    profiles: [test]
+    restart: "no"
+    image: nexaflow-codeinj-range/web:1.0
+    pull_policy: never
+    user: "10001:10001"
+    command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/srv/web/tests"]
+    environment:
+      <<: *web-env
+      DB_ADMIN_URL: postgresql://nexaflow_admin:${DB_ADMIN_PASSWORD:-nexaflow-local-db-admin}@db:5432/postgres
+    tmpfs:
+      - /tmp:size=32m,uid=10001,gid=10001,mode=1777
+    networks: [core]
+
+  e2e:
+    profiles: [test]
+    build: { context: ., dockerfile: tests/e2e/Dockerfile, network: "${BUILD_NETWORK:-host}" }
+    image: nexaflow-codeinj-range/e2e:1.0
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    user: "10001:10001"
+    tmpfs:
+      - /tmp:size=32m,uid=10001,gid=10001,mode=1777
+    environment:
+      <<: [*service-keys, *worker-keys]
+      APP_URL: http://gateway:8080
+      ACADEMY_URL: http://gateway:8090
+      VALIDATOR_URL: http://validator:7100
+      ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
+      LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:-nexaflow-local-db-password}
+    networks: [front, core, labnet]
+
+networks:
+  # Publishing network: only the gateway is attached.
+  edge:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.50.0/24}
+  # Gateway <-> NexaFlow and Academy.
+  front:
+    internal: true
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${FRONT_SUBNET:-172.30.51.0/24}
+  # NexaFlow, jobs, database, academy and validator. No worker is attached.
+  core:
+    internal: true
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${CORE_SUBNET:-172.30.52.0/24}
+  # Lab workers: no internet, and an isolated gateway so containers cannot reach the host
+  # or services listening on it (requires Docker Engine 28+).
+  labnet:
+    internal: true
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+    ipam:
+      config:
+        - subnet: ${LABNET_SUBNET:-172.30.53.0/24}
+
+volumes:
+  db-data:
+  academy-data:
+  validator-data:

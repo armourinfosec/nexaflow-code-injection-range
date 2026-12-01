@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}{{ a.name if a else 'New automation' }}{% endblock %}
+{% block header %}{% call page_head(a.name if a else 'New automation', crumbs=[("Automation", url_for('admin.automations'))], sub=("Runs on " ~ a.trigger_event ~ " · created by " ~ (a.creator or 'System')) if a else "Runs a script when a business event happens.") %}{% if a %}{{ a.status|status }}{% endif %}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    {% if lint %}<div id="lint-result">{{ alert(lint[0], lint[1]) }}</div>{% endif %}
+    {% if a and a.status == 'pending_approval' %}<div class="alert alert-warning">Waiting for administrator approval{% if can('automation.approve') %}. Review the script below before approving it{% endif %}.</div>{% endif %}
+    <section class="card"><form class="form" method="post" action="{{ url_for('admin.automation_save', automation_id=a.id) if a else url_for('admin.automation_create') }}" id="automation-form">{{ csrf() }}
+      {% if not a %}<div class="form-row"><label>Name<input name="name" maxlength="120" required></label><label>Trigger<select name="trigger_event">{% for t in triggers %}<option>{{ t }}</option>{% endfor %}</select></label></div><label>Description<input name="description" maxlength="300"></label>{% endif %}
+      <label>Script<textarea name="script" rows="14" class="code">{{ script }}</textarea></label>
+      {% if can('automation.edit') %}<div class="form-actions">{% if a %}<button class="btn" formaction="{{ url_for('admin.automation_validate', automation_id=a.id) }}">{{ icon('check') }} Validate</button>{% endif %}<button class="btn btn-primary">{{ 'Save script' if a else 'Create draft' }}</button></div>{% endif %}
+    </form></section>
+    {% if a %}
+    <section class="card flush"><div class="card-head pad"><h2>Run history</h2></div><table class="table compact" id="runs"><thead><tr><th>Run</th><th>Event</th><th>Reference</th><th>Started</th><th class="num">Duration</th><th>Status</th></tr></thead><tbody>
+    {% for r in runs %}<tr data-run-id="{{ r.id }}"><td><a href="{{ url_for('admin.automation_run', automation_id=a.id, run_id=r.id) }}">#{{ r.id }}</a></td><td><span class="code-chip">{{ r.trigger_event }}</span></td><td>{{ r.trigger_ref }}</td><td class="nowrap">{{ r.started_at|datetime(true) }}</td><td class="num">{{ (r.duration_ms ~ ' ms') if r.duration_ms is not none else '–' }}</td><td class="status">{{ r.status|status }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No runs yet.</td></tr>{% endfor %}
+    </tbody></table></section>
+    {% endif %}
+  </div>
+  <div class="stack">
+    {% if a %}<section class="card"><div class="card-head"><h2>Lifecycle</h2></div><dl class="kv tight"><dt>Status</dt><dd>{{ a.status|status }}</dd><dt>Created by</dt><dd>{{ a.creator or '–' }}</dd><dt>Approved by</dt><dd>{{ a.approver or '–' }}</dd><dt>Approved</dt><dd>{{ a.approved_at|datetime }}</dd></dl>
+      <div class="inline-actions mt">
+        {% if can('automation.edit') and a.status in ('draft', 'paused') %}<form method="post" action="{{ url_for('admin.automation_request', automation_id=a.id) }}">{{ csrf() }}<button class="btn">Request activation</button></form>{% endif %}
+        {% if can('automation.approve') and a.status == 'pending_approval' %}<form method="post" action="{{ url_for('admin.automation_approve', automation_id=a.id) }}">{{ csrf() }}<button class="btn btn-primary">Approve and activate</button></form>{% endif %}
+        {% if can('automation.edit') and a.status == 'active' %}<form method="post" action="{{ url_for('admin.automation_pause', automation_id=a.id) }}">{{ csrf() }}<button class="btn">{{ icon('pause') }} Pause</button></form>{% endif %}
+      </div></section>{% endif %}
+    <aside class="help"><h3>Script reference</h3><ul>
+      <li><code>record</code>: the event's data, e.g. <code>record.invoice_number</code>, <code>record.amount</code>, <code>record.customer</code></li>
+      <li><code>log(message)</code> writes to the run log</li>
+      <li><code>actions.notify(team, template)</code>, <code>actions.tag(name)</code>, <code>actions.set(field, value)</code></li></ul>
+      <p class="muted small">Scripts run in an isolated runtime with a one-second time limit.</p></aside>
+  </div>
+</div>
+{% endblock %}

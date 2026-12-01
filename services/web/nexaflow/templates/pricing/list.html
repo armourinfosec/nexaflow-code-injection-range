@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, icon %}
+{% block title %}Pricing rules{% endblock %}
+{% block header %}{% call page_head("Pricing rules", sub="Discount formulas applied to quotes, in priority order.") %}{% if can('pricing.edit') %}<a class="btn btn-primary" href="{{ url_for('pricing.new') }}">{{ icon('plus') }} New rule</a>{% endif %}{% endcall %}{% endblock %}
+{% block content %}
+<section class="card flush"><div class="table-scroll"><table class="table"><thead><tr><th>Priority</th><th>Rule</th><th>Applies to</th><th>Formula</th><th>Valid</th><th>Status</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="muted">{{ r.priority }}</td><td><a href="{{ url_for('pricing.rule', rule_id=r.id) }}">{{ r.name }}</a><div class="muted small">Edited {{ r.updated_at|ago }} by {{ r.editor or 'System' }}</div></td><td>{{ r.scope|capitalize }}{% if r.scope_value %}: {{ r.scope_value }}{% endif %}</td><td class="mono small truncate wide">{{ r.formula }}</td><td class="nowrap small">{{ r.valid_from|date }} – {{ r.valid_to|date if r.valid_to else 'open' }}</td><td>{{ ('active' if r.enabled else 'paused')|status }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

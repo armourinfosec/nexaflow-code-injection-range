@@ -1,0 +1,85 @@
+id: ssti-blind-workflow-notification
+number: 4
+code: SSTI-04
+title: "Approval notifications: blind boolean extraction"
+category: blind
+difficulty: intermediate
+summary: >-
+  Workflow designers write the e-mail an approver receives when a purchase request reaches their step.
+  "Send test" renders the template and hands it to the mail relay; NexaFlow only reports whether the
+  test was sent or skipped because the message came out empty. The template is evaluated, and the
+  sent/skipped status leaks the result of any condition you write.
+objective: >-
+  Use the sent / skipped status as a boolean oracle to recover the 8-character password of the outbound
+  mail relay, then submit it on this page.
+application:
+  feature: "Workflows: approval notification templates"
+  route: /workflows/[workflowId]/notifications/[notificationId]
+  endpoint: POST /workflows/<workflowId>/notifications/<notificationId>/test
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [subject]
+  accounts: [priya.raman]
+  start_path: /workflows/1/notifications/1
+execution:
+  worker: render-notify
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment, tenant settings object in the context"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Detect template evaluation when the rendered output is never shown."
+  - "Turn conditional output into a boolean oracle and extract a value one character at a time."
+  - "Automate the extraction with an intercepting proxy or a short script."
+  - "Explain why hiding output does not mitigate template injection."
+prerequisites:
+  - "SSTI-01 (basic template injection)."
+  - "Jinja2 {% if %} conditions."
+  - "An intercepting proxy with a repeat or intruder feature helps (up to 288 requests)."
+completion:
+  type: submitted-secret
+  operation: notification.test
+  condition: >-
+    You submit the current mail relay password on this page after at least one test notification was
+    rendered by the vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks
+    that NexaFlow relayed at least one vulnerable test send.
+  submit: secret
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the notification worker."
+    - "Notification templates and their delivery history are restored."
+  web_datasets: [notifications]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/workflow_notification.py::secure_test
+  summary: >-
+    Templates are rendered in Jinja2's ImmutableSandboxedEnvironment with plain dictionaries. The tenant
+    entry holds only its name and support address: the mailer owns the relay credentials and never
+    passes them to a template, so there is nothing to extract.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/workflow_notification.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/workflow_notification.py#secure
+source_to_sink:
+  - "Priya edits the notification body on Workflows > Purchase request approval > Notifications and clicks Send test (POST /workflows/<workflowId>/notifications/<notificationId>/test)."
+  - "NexaFlow sends subject, body, recipients and a sample request to render-notify as notification.test."
+  - "vulnerable_test() renders both with an unsandboxed Environment and a context holding the TenantSettings object, whose mail_relay carries host, username and password."
+  - "Only the delivery status leaves the worker: sent when the rendered body has text, skipped when it is empty."
+root_cause: >-
+  User-authored templates are rendered with an object that holds a credential. The rendered text is
+  hidden, but conditions are still evaluated, and the observable status depends on them.
+remediation:
+  - "Keep secrets out of rendering contexts: the component that sends mail owns its credentials."
+  - "Render user-authored templates in the engine's sandbox with plain data."
+  - "Treat any observable difference (status, timing, errors) as an output channel."
+hints:
+  - "A body that renders to nothing is skipped; a body with any text is sent. Can you control which one happens?"
+  - "{% if 7*7 == 49 %}x{% endif %} is sent and {% if 7*7 == 50 %}x{% endif %} is skipped. You have a yes/no question."
+  - "The documented merge fields include tenant.name and tenant.support_email; the same tenant object also knows how to reach the mail relay (tenant.mail_relay)."
+  - "Ask one character at a time: {% if tenant.mail_relay.password[0] == 'a' %}x{% endif %}. Characters are lowercase letters and digits."
+regression_test: services/worker-python/tests/test_workflow_notification.py
+walkthrough: walkthrough.md

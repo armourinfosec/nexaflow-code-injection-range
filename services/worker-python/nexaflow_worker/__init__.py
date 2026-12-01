@@ -1,0 +1,14 @@
+"""NexaFlow rendering and rules worker (Python).
+
+A worker holds exactly one lab module (``LAB_MODULE``). The supervisor (HTTP server, control API and
+state) never evaluates user input itself: every template render or rule evaluation runs in a freshly
+forked executor process with resource limits and a wall-clock budget (see ``executor.py``).
+"""
+
+LAB_MODULES = (
+    "invoice_note",
+    "report_layout",
+    "workflow_notification",
+    "support_macro",
+    "pricing_rule",
+)

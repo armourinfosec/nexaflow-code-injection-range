@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Search{% endblock %}
+{% block header %}{{ page_head("Search results", sub=("Results for “" ~ q ~ "”") if q else "Type at least two characters in the search box.") }}{% endblock %}
+{% block content %}
+{% set found = namespace(any=false) %}
+{% for group, rows in results.items() if rows %}{% set found.any = true %}
+<section class="card flush"><div class="card-head pad"><h2>{{ group }}</h2><span class="muted small">{{ rows|length }} found</span></div>
+<table class="table"><tbody>{% for title, sub, href in rows %}<tr><td><a href="{{ href }}">{{ title }}</a></td><td class="muted">{{ sub }}</td></tr>{% endfor %}</tbody></table></section>
+{% endfor %}
+{% if q and not found.any %}<div class="card"><div class="empty"><strong>No matches</strong><span>Try an invoice number, customer name or ticket reference.</span></div></div>{% endif %}
+{% endblock %}

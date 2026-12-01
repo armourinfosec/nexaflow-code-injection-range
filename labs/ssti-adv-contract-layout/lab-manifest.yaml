@@ -1,0 +1,94 @@
+id: ssti-adv-contract-layout
+number: 6
+code: SSTI-06
+title: "Contract layouts: FreeMarker object instantiation"
+category: advanced
+difficulty: advanced
+summary: >-
+  Document designers maintain the layouts NexaFlow uses for contracts (master services agreements,
+  statements of work, NDAs) and preview them against a sample customer. The layouts are FreeMarker
+  templates, and the rendering service runs them with the engine fully open: the ?new built-in may
+  instantiate any class and ?api reaches the Java API of the data. A designer account is enough to leave
+  the template language and run Java on the contract rendering service.
+objective: >-
+  Make the layout preview display the contract rendering service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service. The token is not in the template data, so the template
+  language alone cannot reach it.
+application:
+  feature: "Admin → Templates: contract layouts (preview)"
+  route: /admin/templates/[layoutId]
+  endpoint: POST /admin/templates/<layoutId>/preview
+  method: POST
+  vulnerable_parameter: source
+  other_parameters: []
+  accounts: [tom.becker]
+  start_path: /admin/templates/1
+execution:
+  worker: render-contracts
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: new_builtin_class_resolver = UNRESTRICTED_RESOLVER, api_builtin_enabled = true, DefaultObjectWrapper"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Fingerprint FreeMarker from its behaviour (${7*7}, ${.version}, its error messages)."
+  - "Use engine-specific built-ins (?new, ?api) to move from template evaluation to Java code execution."
+  - "Understand why letting authors edit templates means treating them as code authors."
+  - "Configure FreeMarker safely: class resolver, ?api, object wrapper."
+prerequisites:
+  - "SSTI-01 and SSTI-02 (detecting template evaluation, identifying an engine)."
+  - "Reading Java class and method names (java.io.File, java.util.Scanner)."
+completion:
+  type: node-token
+  operation: layout.preview
+  submit: none
+  condition: >-
+    A layout preview from the vulnerable build contains this reset's node token for render-contracts, and
+    the token is not part of the layout you sent.
+  evidence: >-
+    NexaFlow relays every preview (your layout and the HTML it received) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the rendering service, so it can only
+    appear if your layout made Java read it.
+reset:
+  procedure:
+    - "Wipe the render-contracts workspace, write a new node token and restart the layout executor; the mode is kept."
+    - "Restore the document layouts to their seeded state."
+    - "Clear the lab's observations."
+  web_datasets: [document_layouts]
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/ContractLayout.java::previewSecure
+  summary: >-
+    Authoring stays (designers still write FreeMarker), but the engine is restricted: the ?new built-in
+    resolves no class at all (ALLOWS_NOTHING_RESOLVER), ?api is disabled, and a SimpleObjectWrapper exposes
+    only maps, lists, strings, numbers, booleans and dates, so no Java object, method or class is reachable
+    from a layout. Errors are reported generically with a line number.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/ContractLayout.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/ContractLayout.java#secure
+source_to_sink:
+  - "The designer edits a layout on Admin → Templates → <layout> and clicks Preview (POST /admin/templates/<layoutId>/preview, parameter source)."
+  - "NexaFlow sends the layout source and a sample customer, contract and organisation to render-contracts as a layout.preview operation."
+  - "previewVulnerable() builds a Configuration with setNewBuiltinClassResolver(UNRESTRICTED_RESOLVER), setAPIBuiltinEnabled(true) and the DefaultObjectWrapper."
+  - "Sink: new Template(\"contract-layout\", source, cfg).process(model, out): ?new instantiates any TemplateModel class (ObjectConstructor, Execute) and ?api exposes Java methods."
+  - "The rendered HTML is returned and shown in the preview pane."
+root_cause: >-
+  Designer-authored templates are executed with an unrestricted engine configuration. FreeMarker's ?new
+  built-in can instantiate freemarker.template.utility.ObjectConstructor, which in turn constructs any
+  Java class with any arguments, and ?api exposes the Java API of wrapped values. The template language
+  becomes a Java runtime.
+remediation:
+  - "Set new_builtin_class_resolver to ALLOWS_NOTHING_RESOLVER (or at least SAFER_RESOLVER) for every Configuration that renders authored templates."
+  - "Leave api_builtin_enabled false."
+  - "Expose plain data (SimpleObjectWrapper over maps and lists), never domain or service objects."
+  - "Treat template authors as code authors: restrict who can edit layouts and review changes."
+  - "Keep rendering in an isolated, unprivileged process with time and output limits, as this range does."
+hints:
+  - "Start by fingerprinting the engine: try ${7*7}, ${7*'7'} and ${.version}, and read the error for an unclosed ${."
+  - "FreeMarker has built-ins that reach outside the template language. Look up ?new and ?api in the FreeMarker documentation."
+  - "?new can instantiate freemarker.template.utility.ObjectConstructor, a template method that constructs any Java class you name."
+  - "Construct a java.io.File for /srv/worker/secrets/node-token, wrap it in a java.util.Scanner and call next()."
+regression_test: services/worker-java/src/test/java/com/nexaflow/worker/labs/ContractLayoutTest.java
+walkthrough: walkthrough.md

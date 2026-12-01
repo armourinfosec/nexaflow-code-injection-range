@@ -1,0 +1,84 @@
+id: ssti-context-report-layout
+number: 3
+code: SSTI-03
+title: "Report layouts: exploring the Django template context"
+category: context
+difficulty: intermediate
+summary: >-
+  Analysts brand generated reports with a header and footer written in the reporting template language.
+  The template language turns out to be Django's, which cannot run Python, but the layout is rendered
+  with the reporting service's own tenant profile object, and everything reachable from it can be printed.
+objective: >-
+  Identify the template engine from its behaviour, explore the objects in the layout's context and make
+  the header preview print the ERP integration key of the Kestrel Ridge tenant.
+application:
+  feature: "Reports: report layouts (header and footer)"
+  route: /reports/layouts/[layoutId]
+  endpoint: POST /reports/layouts/<layoutId>/preview
+  method: POST
+  vulnerable_parameter: header_template
+  other_parameters: [footer_template]
+  accounts: [leo.martins]
+  start_path: /reports/layouts/1
+execution:
+  worker: render-reports
+  image: worker-python
+  engine: Django Templates
+  engine_version: "Django 5.2.19"
+  runtime: "Python 3.12"
+  sandbox: "Django template language (no arbitrary code), rich context objects"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Tell Django templates apart from Jinja2 and Twig by their errors and filter syntax."
+  - "Understand what the Django template language can and cannot do: no arithmetic, no attributes starting with an underscore, no method arguments."
+  - "Explore a template context by printing objects and following attributes and dictionary keys."
+  - "Explain why the objects handed to a template matter as much as the engine."
+prerequisites:
+  - "SSTI-01 or general familiarity with template syntax."
+  - "Reading Python object representations (<Class: text>)."
+completion:
+  type: context-disclosure
+  operation: report_layout.preview
+  condition: >-
+    A layout preview rendered by the vulnerable build contains this reset's ERP integration key, and
+    the key appears in none of the values you submitted.
+  evidence: >-
+    NexaFlow relays every layout preview to the validator, which looks for the per-reset ERP key in the
+    rendered header and footer.
+  submit: none
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the reporting worker."
+    - "The report layouts are restored to their original header and footer."
+  web_datasets: [report_layouts]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/report_layout.py::secure_preview
+  summary: >-
+    Layouts are still authored by analysts, but they are rendered with a view model: plain dictionaries
+    holding only display strings (report title, period, row count, owner, organisation name and
+    website). No service object is in the context, so nothing secret is reachable from a template.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/report_layout.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/report_layout.py#secure
+source_to_sink:
+  - "Leo edits the header of a report layout on Reports > Layouts and clicks Preview (POST /reports/layouts/<layoutId>/preview, fields header_template and footer_template)."
+  - "NexaFlow sends both templates and the sample report to render-reports as report_layout.preview."
+  - "vulnerable_preview() builds the context from a ReportRun and the tenant's OrgProfile object, whose integrations dictionary holds an ErpConnection with the api_key."
+  - "Engine().from_string(header).render(Context(...)) resolves every variable the layout names, including org.integrations.erp.api_key."
+root_cause: >-
+  The template author controls which variables are printed, and the context contains a rich domain
+  object graph with a credential in it. Django's template language is deliberately limited, but it
+  follows attributes, dictionary keys and zero-argument methods anywhere in that graph.
+remediation:
+  - "Render author-controlled templates with a view model: flattened, display-only data built for the template."
+  - "Never pass service, ORM or configuration objects that hold credentials to a template."
+  - "Review which roles may author templates and what each template can reach."
+hints:
+  - "Try the usual arithmetic probe. The error message tells you which engine you are talking to."
+  - "This engine has no arithmetic, but it has filters with a colon argument, such as add. Fields like report.title and org.name are documented in the editor."
+  - "Print the objects themselves: {{ org }}, then follow what you find, for example {{ org.integrations }}."
+  - "Objects are printed as <ClassName: text>. Guess the attribute that holds a credential on the ERP connection."
+regression_test: services/worker-python/tests/test_report_layout.py
+walkthrough: walkthrough.md

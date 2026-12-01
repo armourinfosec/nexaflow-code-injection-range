@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, field_error %}
+{% block title %}New purchase request{% endblock %}
+{% block header %}{{ page_head("New purchase request", crumbs=[("Approvals", url_for('approvals.index'))], sub=form.description) }}{% endblock %}
+{% block content %}
+<section class="card narrow"><form class="form" method="post" id="request-form">{{ csrf() }}
+{% for f in fields %}
+  <label>{{ f.label }}{% if f.required %} *{% endif %}
+  {% if f.field_type == 'textarea' %}<textarea name="{{ f.name }}" rows="3">{{ values.get(f.name, '') }}</textarea>
+  {% elif f.field_type == 'select' %}<select name="{{ f.name }}"><option value="">Choose…</option>{% for o in f.options %}<option{% if values.get(f.name) == o %} selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+  {% else %}<input name="{{ f.name }}" type="{{ 'date' if f.field_type == 'date' else 'text' }}" value="{{ values.get(f.name, '') }}">{% endif %}
+  {% if f.help_text %}<span class="field-help">{{ f.help_text }}</span>{% endif %}</label>{{ field_error(errors, f.name) }}
+{% endfor %}
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('approvals.index') }}">Cancel</a><button class="btn btn-primary">Submit request</button></div>
+</form></section>
+{% endblock %}

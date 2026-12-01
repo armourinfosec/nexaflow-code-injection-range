@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, bar_chart, hbars %}
+{% block title %}Analytics{% endblock %}
+{% block header %}{{ page_head("Analytics", sub="Revenue, collections, approvals and service levels.") }}{% endblock %}
+{% block content %}
+<div class="kpis">
+  <div class="kpi"><span class="kpi-label">Invoiced, 12 months</span><span class="kpi-value">{{ total_12m|money }}</span><span class="kpi-foot muted">Gross, excluding drafts and voids</span></div>
+  <div class="kpi"><span class="kpi-label">Average days to pay</span><span class="kpi-value">{{ dso or 0 }}<small>days</small></span><span class="kpi-foot muted">From invoice date to receipt</span></div>
+  <div class="kpi"><span class="kpi-label">Customers billed</span><span class="kpi-value">{{ top|length }}<small>top accounts</small></span><span class="kpi-foot muted">See the table below</span></div>
+  <div class="kpi"><span class="kpi-label">Tickets by priority</span><span class="kpi-value sm">{% for t in tickets %}{{ t.priority }} {{ t.n }}{% if not loop.last %} · {% endif %}{% endfor %}</span><span class="kpi-foot muted">All time</span></div>
+</div>
+<section class="card"><div class="card-head"><h2>Invoiced revenue by month</h2></div>{{ bar_chart(revenue_chart) }}</section>
+<div class="grid-2">
+  <section class="card"><div class="card-head"><h2>Revenue by segment</h2></div>{{ hbars(by_segment, "money") }}</section>
+  <section class="card"><div class="card-head"><h2>Revenue by region</h2></div>{{ hbars(by_region, "money") }}</section>
+  <section class="card"><div class="card-head"><h2>Approval cycle time by department</h2><span class="muted small">Average hours to decision</span></div>{{ hbars(cycle, "hours") }}</section>
+  <section class="card flush"><div class="card-head pad"><h2>Top customers</h2></div><table class="table"><thead><tr><th>Customer</th><th>Segment</th><th class="num">Invoices</th><th class="num">Invoiced</th></tr></thead><tbody>
+  {% for c in top %}<tr><td><a href="{{ url_for('customers.detail', customer_id=c.id) }}">{{ c.name }}</a></td><td>{{ c.segment }}</td><td class="num">{{ c.invoices }}</td><td class="num">{{ c.total|money }}</td></tr>{% endfor %}
+  </tbody></table></section>
+</div>
+{% endblock %}

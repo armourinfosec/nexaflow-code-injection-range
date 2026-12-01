@@ -1,0 +1,17 @@
+id: ssti-context-report-layout
+number: 3
+code: SSTI-03
+title: SSTI-03
+execution:
+  worker: render-reports
+completion:
+  type: context-disclosure
+  operation: report_layout.preview
+  condition: fixture
+  evidence: fixture
+  submit: none
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - report_layouts

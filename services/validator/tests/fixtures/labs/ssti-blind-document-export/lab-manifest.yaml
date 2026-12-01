@@ -1,0 +1,18 @@
+id: ssti-blind-document-export
+number: 5
+code: SSTI-05
+title: SSTI-05
+execution:
+  worker: render-docs
+completion:
+  type: timing
+  operation: document.export
+  condition: fixture
+  evidence: fixture
+  submit: none
+  threshold_ms: 4000
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - customer_documents

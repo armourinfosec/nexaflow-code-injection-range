@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager %}
+{% block title %}Audit log{% endblock %}
+{% block header %}{{ page_head("Audit log", sub=total ~ " events") }}{% endblock %}
+{% block content %}
+<section class="card flush"><form class="filters" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Action, user or reference"><button class="btn">Filter</button></form>
+<div class="table-scroll"><table class="table compact"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Object</th><th>IP address</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="nowrap">{{ r.occurred_at|datetime(true) }}</td><td>{{ r.actor_name }}</td><td class="mono small">{{ r.action }}</td><td>{{ r.entity_type }} <span class="code-chip">{{ r.entity_id or '' }}</span></td><td class="mono small">{{ r.ip or '–' }}</td></tr>{% endfor %}
+</tbody></table></div><div class="pad">{{ pager(page, pages, 'admin.audit', {'q': q}) }}</div></section>
+{% endblock %}

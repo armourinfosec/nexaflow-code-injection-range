@@ -1,0 +1,18 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Sign in{% endblock %}
+{% block panel %}
+<div class="auth-card">
+  <h1>Sign in to NexaFlow</h1>
+  <p class="muted">Kestrel Ridge Distribution workspace</p>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for cat, msg in messages %}<div class="flash flash-{{ cat }}">{{ msg }}</div>{% endfor %}{% endwith %}
+  {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+  <form class="form" method="post" action="{{ url_for('auth.login', next=next) }}">
+    {{ csrf() }}
+    <label>Username or e-mail<input name="username" autocomplete="username" required value="{{ username or '' }}" autofocus></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+  </form>
+  <p class="auth-alt">New to the workspace? <a href="{{ url_for('auth.register') }}">Request an account</a></p>
+</div>
+{% endblock %}

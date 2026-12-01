@@ -1,0 +1,86 @@
+id: ci-python-pricing-rule
+number: 9
+code: CI-01
+title: "Discount rules: escaping a Python eval"
+category: expression
+difficulty: advanced
+summary: >-
+  Finance defines discount rules as formulas, for example
+  subtotal * 0.05 if customer.segment == 'Gold' else 0, and tests them against a sample quote. The
+  pricing service evaluates the formula with Python's eval() and an empty __builtins__ dictionary,
+  believing that removes everything dangerous.
+objective: >-
+  Escape the restricted eval() and make the rule test return the pricing node's token, stored in
+  /srv/worker/secrets/node-token.
+application:
+  feature: "Pricing: discount rules"
+  route: /pricing/rules/[ruleId]
+  endpoint: POST /pricing/rules/<ruleId>/test
+  method: POST
+  vulnerable_parameter: formula
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /pricing/rules/1
+execution:
+  worker: rules-pricing
+  image: worker-python
+  engine: "Python eval()"
+  engine_version: "CPython 3.12"
+  runtime: "Python 3.12"
+  sandbox: "eval() with {'__builtins__': {}} and min, max, round, abs"
+cwe:
+  primary: CWE-95
+  related: [CWE-94]
+learning_objectives:
+  - "Recognise dynamic evaluation behind a business formula feature (general code injection, not template injection)."
+  - "Reach Python built-ins without any builtins in scope, through the object graph of a literal."
+  - "Explain why an emptied __builtins__ dictionary is not a sandbox."
+  - "Describe a safe expression parser that interprets an allowlisted grammar instead of executing code."
+prerequisites:
+  - "Python expressions and list comprehensions."
+  - "SSTI-08 is a good warm-up (the same object walk, in a template)."
+completion:
+  type: node-token
+  operation: pricing.test
+  condition: >-
+    A rule test evaluated by the vulnerable build returns this reset's node token, and the token appears
+    in none of the values you submitted.
+  evidence: >-
+    NexaFlow relays every rule test result to the validator, which looks for the per-reset node token of
+    the rules-pricing worker. The token is stored only in a file on that worker.
+  submit: none
+reset:
+  procedure:
+    - "The pricing worker is reset with a new node token."
+    - "Discount rules are restored to their original formulas."
+  web_datasets: [pricing_rules]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/pricing_rule.py::secure_test
+  summary: >-
+    SafeFormula parses the formula with ast.parse(mode='eval') and walks the tree with its own
+    interpreter. Only numbers, strings, the allowlisted fields, arithmetic, comparisons, and/or/not,
+    conditional expressions and calls to min, max, round and abs are accepted. Nothing is compiled or
+    executed, so attribute access such as __class__ is simply not part of the language.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/pricing_rule.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/pricing_rule.py#secure
+source_to_sink:
+  - "Marcus edits a discount rule on Pricing > Discount rules and clicks Test (POST /pricing/rules/<ruleId>/test, field formula)."
+  - "NexaFlow sends the formula and a sample quote to rules-pricing as pricing.test."
+  - "vulnerable_test() calls eval(formula, SAFE_GLOBALS, names) with __builtins__ emptied and subtotal, quantity and customer in scope."
+  - "A non-numeric result is returned as its repr, which NexaFlow shows as 'Rule returned a non-numeric value'."
+root_cause: >-
+  Untrusted text is executed as Python code. Emptying __builtins__ removes names, not capabilities: every
+  object in scope (even the empty tuple) leads through __class__ and __subclasses__() to classes whose
+  functions carry the module globals, and from there to the real built-ins.
+remediation:
+  - "Never pass user input to eval() or exec(), whatever globals you provide."
+  - "Use a safe expression parser that interprets an allowlisted grammar, or a fixed rule schema (field, operator, value)."
+  - "Validate rule results (a discount must be a number in range)."
+hints:
+  - "The test result shows non-numeric values too. What does the formula subtotal.__class__ return?"
+  - "No built-ins are in scope, but every object knows its class. ().__class__.__base__ is object."
+  - "object.__subclasses__() lists every class loaded in the process. A list comprehension can pick one by __name__."
+  - "warnings.catch_warnings()._module is the warnings module, and a module's __builtins__ is the real built-ins dictionary."
+regression_test: services/worker-python/tests/test_pricing_rule.py
+walkthrough: walkthrough.md

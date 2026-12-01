@@ -1,0 +1,82 @@
+# Numbers that shape the range
+
+NexaFlow Code Injection Range is a training platform, not a game. This sheet lists the values that decide
+how it behaves. `mechanics.json` holds the same values, and each entry names the file it comes from. Nothing
+here is estimated.
+
+## Labs
+
+| Value | Amount | Source |
+|---|---|---|
+| Labs | 13 (8 SSTI, 5 general code injection) | `labs/*/lab-manifest.yaml` |
+| Basic SSTI / Template context / Blind SSTI / Advanced SSTI | 2 / 1 / 2 / 3 | manifest `category` |
+| Expression evaluation / Scripting interfaces | 4 / 1 | manifest `category` |
+| Beginner / Intermediate / Advanced | 2 / 5 / 6 | manifest `difficulty` |
+| Template engines | Jinja2 3.1.6 (3 labs), Twig 3.31.1 (2), FreeMarker 2.3.34 (2), Django 5.2.19 (1) | manifest `execution` |
+| Code injection runtimes | Python 3.12 `eval`, Node.js 22 `new Function` and `vm`, PHP 8.3 `eval`, SpEL 6.2 | manifest `execution` |
+| Hints per lab | 4 (SSTI-01: 3), revealed one at a time | manifest `hints` |
+| Labs per worker container | 1 | `docker-compose.yml` |
+
+## Validation
+
+| Value | Amount | Source |
+|---|---|---|
+| Designated-value operands (SSTI-01, SSTI-02) | two random integers 1000–9999 per reset | `services/validator/validator/rules.py` |
+| Node token | 32 hex characters per reset, file mode 0400 | `services/validator/validator/rules.py`, workers |
+| SSTI-03 context secret | `erp-` + 24 hex characters per reset | `services/validator/validator/rules.py` |
+| SSTI-04 relay password | 8 characters from `a–z0–9` per reset | `services/validator/validator/rules.py` |
+| SSTI-05 timing threshold | export rendered in ≥ 4,000 ms and ≤ 14,000 ms, finished normally | manifest `threshold_ms`, `validator/manifests.py` |
+| SSTI-05 calibrated delay | `<#list 1..13000>` nested twice ≈ 6.3 s at 0.5 CPU (legitimate letters 3–4 ms) | `services/worker-java` tests |
+| Values typed into an input | never count (checked per field and joined) | `services/validator/validator/rules.py` |
+| Academy status poll | every 3 s | `services/academy/academy/static/academy.js` |
+| Validator reconciler | every 5 s | `services/validator/validator/config.py` |
+| Observation relay timeout | 2 s, fire-and-forget | `services/web/nexaflow/workers.py` |
+| Queue runner poll (exports, automation runs) | 1.5 s | `services/web/nexaflow/jobs.py` |
+
+## Execution (inside lab workers only)
+
+| Value | Amount | Source |
+|---|---|---|
+| Wall-clock budgets | previews and tests 5 s, rule evaluations 3 s, automation runs 5 s, exports 12 s | `docs/architecture.md`, worker sources |
+| Node `vm` timeout (CI-05) | 1 s | `services/worker-node/src/labs/automation_script.js` |
+| Input caps | templates 20,000 characters, formulas, rules and conditions 500, scripts 8,000 | worker sources |
+| Output cap | 64 KB | worker sources |
+| Python executor rlimits | CPU = budget, address space 384 MB, file size 1 MB, 64 files, no core | `services/worker-python/nexaflow_worker/executor.py` |
+| Node executor heap | 64 MB (`--max-old-space-size=64`) | `services/worker-node/src/server.js` |
+| PHP executor | `memory_limit=64M`, `max_execution_time` = budget | `services/worker-php/src/Worker/Executor.php` |
+| Java executor JVM | `-Xmx128m`, metaspace 96 MB, stack 512 KB, serial GC | `services/worker-java/src/main/java/com/nexaflow/worker/ExecutorClient.java` |
+
+## Isolation
+
+| Value | Amount | Source |
+|---|---|---|
+| Worker user | uid/gid 10001, no capabilities, `no-new-privileges`, read-only root | `docker-compose.yml` |
+| Worker limits | 0.5 CPU; 192 MB memory (PHP 160 MB, Java 384 MB); 64 processes (Java 128); 256 open files | `docker-compose.yml` |
+| Worker storage | tmpfs only: `/srv/worker` 16 MB, `/tmp` 16 MB; no volumes, no bind mounts, no Docker socket | `docker-compose.yml` |
+| Lab network | internal, isolated gateway: no internet, no host, no cloud metadata, no external DNS, no database | `docker-compose.yml`, `tests/e2e/test_isolation.py` |
+| Published ports | 2, both on the gateway, on 127.0.0.1 only: NexaFlow 8580, Academy 8590 | `docker-compose.yml` |
+| Docker Engine | 28 or newer | `nexaflow` |
+| Memory in use when idle | 952 MiB across 19 containers (limits total about 3 GB) | `docker stats` on the build host |
+
+## NexaFlow and its data
+
+| Value | Amount | Source |
+|---|---|---|
+| Session lifetime | 8 hours, HttpOnly, SameSite=Lax, CSRF token on every form | `services/web/nexaflow/config.py` |
+| Published accounts | 7, password `NexaFlow!2026` (`LAB_ACCOUNT_PASSWORD`) | `services/db/init/02-seed.sql`, `.env.example` |
+| Seed data | 1 organisation, 16 users, 40 customers, 98 contacts, 24 products, 180 invoices (619 lines, 147 payments), 12 e-mail templates, 4 campaigns, 6 document layouts, 30 documents, 37 exports, 3 report layouts, 8 report definitions, 6 workflows (22 steps), 8 notification templates, 140 deliveries, 10 approval rules, 60 purchase requests, 3 intake forms (24 fields), 8 pricing rules, 5 automations (40 runs), 70 tickets (259 messages), 12 macros, 600 audit entries | `tools/generate_seed.py`, `services/db/init/02-seed.sql` |
+
+## Tests (all passing in this build)
+
+| Suite | Count | Source |
+|---|---|---|
+| Python worker (SSTI-01, 03, 04, 08, CI-01) | 45 | `services/worker-python/tests` |
+| PHP worker (SSTI-02, 07, CI-03) | 44 | `services/worker-php/tests` |
+| Java worker (SSTI-05, 06, CI-04) | 38 | `services/worker-java/src/test` |
+| Node worker (CI-02, CI-05) | 31 | `services/worker-node/test` |
+| Validator | 30 | `services/validator/tests` |
+| Academy | 23 | `services/academy/tests` |
+| NexaFlow application | 52 | `services/web/tests` |
+| End-to-end (13 labs on both builds, isolation, business, branding, Academy) | 80 | `tests/e2e` |
+| Host-side isolation inspection | 260 checks across 19 containers | `tools/verify_isolation.py` |
+| Self-test (`main.py --self-test`) | 6 steps | `main.py` |

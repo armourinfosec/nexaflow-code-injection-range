@@ -1,0 +1,17 @@
+id: ssti-adv-contract-layout
+number: 6
+code: SSTI-06
+title: SSTI-06
+execution:
+  worker: render-contracts
+completion:
+  type: node-token
+  operation: layout.preview
+  condition: fixture
+  evidence: fixture
+  submit: none
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - document_layouts

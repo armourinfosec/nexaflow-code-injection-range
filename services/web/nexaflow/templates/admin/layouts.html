@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Document layouts{% endblock %}
+{% block header %}{{ page_head("Document layouts", sub="Master layouts for contracts, letters and statements.") }}{% endblock %}
+{% block content %}
+<section class="card flush"><table class="table"><thead><tr><th>Layout</th><th>Type</th><th class="num">Documents</th><th>Version</th><th>Last edited</th><th>Status</th></tr></thead><tbody>
+{% for l in rows %}<tr><td><a href="{{ url_for('admin.layout', layout_id=l.id) }}">{{ l.name }}</a><div class="muted small mono">{{ l.key }}</div></td><td>{{ l.document_type.replace('_', ' ')|capitalize }}</td><td class="num">{{ l.documents }}</td><td>v{{ l.version }}</td><td class="nowrap">{{ l.updated_at|ago }}<div class="muted small">{{ l.editor or '' }}</div></td><td>{{ l.status|status }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

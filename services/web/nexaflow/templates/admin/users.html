@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Users & roles{% endblock %}
+{% block header %}{{ page_head("Users & roles", sub=rows|length ~ " users in this workspace") }}{% endblock %}
+{% block content %}
+<section class="card flush"><div class="table-scroll"><table class="table"><thead><tr><th>User</th><th>Title</th><th>Department</th><th>Role</th><th>Last sign-in</th><th>Status</th></tr></thead><tbody>
+{% for u in rows %}<tr><td><div class="user-cell"><span class="avatar sm">{{ u.full_name|initials }}</span><div><b>{{ u.full_name }}</b><div class="muted small">{{ u.username }} · {{ u.email }}</div></div></div></td><td>{{ u.title or '–' }}</td><td>{{ u.department or '–' }}</td><td>{{ u.role|capitalize }}</td><td class="nowrap">{{ u.last_login_at|ago }}</td><td>{{ u.status|status }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><div class="card-head"><h2>Roles</h2></div><div class="stat-strip">{% for p in perms %}<a>{{ p.role|capitalize }} <b>{{ p.n }}</b> permissions</a>{% endfor %}</div></section>
+{% endblock %}

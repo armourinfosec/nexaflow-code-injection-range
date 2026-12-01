@@ -1,0 +1,258 @@
+#!/usr/bin/env bash
+# NexaFlow Code Injection Range: helper commands.
+#
+#   ./nexaflow up                 build images and start the range (127.0.0.1 only)
+#   ./nexaflow stop               stop containers but keep them and their data
+#   ./nexaflow down               stop and REMOVE containers, networks, volumes and range images
+#   ./nexaflow status             show container status and URLs
+#   ./nexaflow logs [service]     follow logs
+#   ./nexaflow reset [lab-id|all] restore one lab (or every lab and all NexaFlow data)
+#   ./nexaflow test               run every test suite in a separate, throwaway copy of the range
+#
+# INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT. Templates and expressions injected through NexaFlow
+# run only inside the isolated lab worker containers, never on this computer.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PROJECT="nexaflow-codeinj-range"
+compose() { docker compose "$@"; }
+
+WORKERS=(render-invoice render-mail render-reports render-notify render-docs render-contracts
+         render-campaigns render-support rules-pricing rules-forms calc-reports rules-approvals
+         automation-runner)
+
+# lab id -> worker container
+lab_worker() {
+  case "$1" in
+    ssti-basic-invoice-note)          echo render-invoice ;;
+    ssti-basic-email-preview)         echo render-mail ;;
+    ssti-context-report-layout)       echo render-reports ;;
+    ssti-blind-workflow-notification) echo render-notify ;;
+    ssti-blind-document-export)       echo render-docs ;;
+    ssti-adv-contract-layout)         echo render-contracts ;;
+    ssti-adv-sandboxed-campaign)      echo render-campaigns ;;
+    ssti-adv-support-macros)          echo render-support ;;
+    ci-python-pricing-rule)           echo rules-pricing ;;
+    ci-js-validation-rule)            echo rules-forms ;;
+    ci-php-report-formula)            echo calc-reports ;;
+    ci-java-approval-condition)       echo rules-approvals ;;
+    ci-js-automation-script)          echo automation-runner ;;
+    *) return 1 ;;
+  esac
+}
+
+random_hex() { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+
+ensure_env() {
+  if [ ! -f .env ]; then
+    cp .env.example .env
+    local key
+    for key in $(grep -E '^[A-Z0-9_]+=change-me$' .env | cut -d= -f1); do
+      sed -i "s/^${key}=change-me$/${key}=$(random_hex)/" .env
+    done
+    echo "Created .env with random internal secrets."
+  fi
+  set -a
+  # shellcheck disable=SC1091
+  . ./.env
+  set +a
+  case "${BIND_ADDRESS:-127.0.0.1}" in
+    127.0.0.1|localhost) ;;
+    *) echo "WARNING: BIND_ADDRESS=${BIND_ADDRESS} exposes an INTENTIONALLY VULNERABLE application beyond this machine." >&2 ;;
+  esac
+}
+
+check_docker() {
+  if ! command -v docker >/dev/null 2>&1; then
+    echo "Docker is required: https://docs.docker.com/engine/install/" >&2
+    exit 2
+  fi
+  local version major
+  version="$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo 0)"
+  major="${version%%.*}"
+  if ! [ "${major:-0}" -ge 28 ] 2>/dev/null; then
+    echo "Docker Engine 28 or newer is required (isolated lab network gateway). Found: ${version}" >&2
+    exit 2
+  fi
+  if ! docker compose version >/dev/null 2>&1; then
+    echo "The Docker Compose plugin is required (docker compose)." >&2
+    exit 2
+  fi
+}
+
+check_ports() {
+  local port
+  for port in "${APP_PORT:-8580}" "${DASHBOARD_PORT:-8590}"; do
+    if command -v ss >/dev/null 2>&1 && ss -ltnH "sport = :${port}" 2>/dev/null | grep -q . \
+       && ! compose ps --status running --services 2>/dev/null | grep -qx gateway; then
+      echo "Port ${port} is already in use on this machine. Free it or change APP_PORT / DASHBOARD_PORT in .env." >&2
+      exit 2
+    fi
+  done
+}
+
+wait_ready() {
+  local app="http://127.0.0.1:${APP_PORT:-8580}" academy="http://127.0.0.1:${DASHBOARD_PORT:-8590}"
+  printf 'Waiting for NexaFlow and the Academy'
+  for _ in $(seq 1 120); do
+    if curl -fsS -o /dev/null "${app}/healthz" 2>/dev/null && curl -fsS -o /dev/null "${academy}/healthz" 2>/dev/null; then
+      echo " ready."
+      return 0
+    fi
+    printf '.'
+    sleep 2
+  done
+  echo
+  echo "Services did not become ready. Check: ./nexaflow logs" >&2
+  return 1
+}
+
+print_urls() {
+  cat <<EOF
+
+  !! INTENTIONALLY VULNERABLE TRAINING ENVIRONMENT: keep it on 127.0.0.1, never expose it. !!
+
+  NexaFlow (business application):   http://127.0.0.1:${APP_PORT:-8580}
+  Code Injection Range (training):   http://127.0.0.1:${DASHBOARD_PORT:-8590}
+  Accounts: marcus.lindqvist, tom.becker, leo.martins, priya.raman, aisha.khan,
+            elena.rossi, dana.okafor   password: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
+  Reset a lab:                        ./nexaflow reset <lab-id>   (or: ./nexaflow reset all)
+  Stop and remove everything:         ./nexaflow down
+
+EOF
+}
+
+wait_healthy() {  # wait_healthy <compose args...> -- <service...>
+  local args=() svc
+  while [ "$1" != "--" ]; do args+=("$1"); shift; done
+  shift
+  for svc in "$@"; do
+    for _ in $(seq 1 90); do
+      local cid state
+      cid="$(docker compose "${args[@]}" ps -q "$svc" 2>/dev/null || true)"
+      state="$( [ -n "$cid" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || echo none)"
+      [ "$state" = "healthy" ] && break
+      sleep 1
+    done
+  done
+}
+
+do_reset() {
+  local target="${1:-all}"
+  if [ "$target" = "all" ]; then
+    compose up -d --force-recreate --no-deps "${WORKERS[@]}"
+    wait_healthy -- "${WORKERS[@]}"
+    compose exec -T validator python -m validator.reset all
+    echo "Every lab and all NexaFlow data restored. Academy progress is kept (clear it on the Progress page)."
+  else
+    local worker
+    if ! worker="$(lab_worker "$target")"; then
+      echo "Unknown lab id: $target (see labs/)" >&2
+      exit 2
+    fi
+    compose up -d --force-recreate --no-deps "$worker"
+    wait_healthy -- "$worker"
+    compose exec -T validator python -m validator.reset "$target"
+    echo "Lab $target restored. Academy progress is kept."
+  fi
+}
+
+# A second, disposable copy of the range for tests: its own project name, networks, volumes and
+# random localhost ports, so a running range and its progress are never touched.
+ISO_PROJECT="${TEST_PROJECT:-nexaflow-codeinj-test}"
+iso() { docker compose -p "$ISO_PROJECT" "$@"; }
+
+run_isolated_image() {  # run_isolated_image <image> [-e VAR=value ...] <command...>
+  local image="$1"; shift
+  local envs=()
+  while [ "${1:-}" = "-e" ]; do envs+=("-e" "$2"); shift 2; done
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --user 10001:10001 --pids-limit 256 --memory 768m "${envs[@]}" \
+    --tmpfs /tmp:size=64m,uid=10001,gid=10001,mode=1777 \
+    --tmpfs /srv/worker:size=16m,uid=10001,gid=10001,mode=0700 \
+    "$image" "$@"
+}
+
+cmd="${1:-help}"
+shift || true
+case "$cmd" in
+  up)
+    check_docker
+    ensure_env
+    check_ports
+    compose build
+    compose up -d --remove-orphans
+    wait_ready
+    print_urls
+    ;;
+  down)
+    compose --profile "*" down --volumes --remove-orphans --rmi all
+    echo "Environment removed (containers, networks, volumes and range images)."
+    ;;
+  stop)
+    compose --profile "*" stop
+    ;;
+  status)
+    ensure_env >/dev/null
+    compose ps
+    print_urls
+    ;;
+  logs)
+    compose logs -f "$@"
+    ;;
+  reset)
+    ensure_env >/dev/null
+    do_reset "${1:-all}"
+    ;;
+  test)
+    check_docker
+    ensure_env
+    compose --profile "*" build
+    export EDGE_SUBNET=172.30.56.0/24 FRONT_SUBNET=172.30.57.0/24 CORE_SUBNET=172.30.58.0/24 \
+           LABNET_SUBNET=172.30.59.0/24 APP_PORT="" DASHBOARD_PORT=""
+    trap 'echo "== Removing the test environment"; iso --profile "*" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
+    status=0
+    declare -A results=()
+    run_suite() {  # run_suite <name> <command...>
+      local name="$1"; shift
+      echo
+      echo "== ${name}"
+      if "$@"; then results["$name"]="passed"; else results["$name"]="FAILED"; status=1; fi
+    }
+    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01)" \
+      run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
+    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03)" \
+      run_isolated_image nexaflow-codeinj-range/worker-php:1.0 php tests/run.php
+    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04)" \
+      run_isolated_image nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
+    run_suite "Node worker regression (CI-02, CI-05)" \
+      run_isolated_image nexaflow-codeinj-range/worker-node:1.0 -e NF_TEST_STATE_DIR=/srv/worker -e NF_EXPECT_ISOLATED=1 \
+        node --test --test-concurrency=1 'test/*.test.js'
+    run_suite "Validator" \
+      docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+        nexaflow-codeinj-range/validator:1.0 python -m pytest -q -p no:cacheprovider /srv/validator/tests
+    run_suite "Academy" \
+      docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+        nexaflow-codeinj-range/academy:1.0 sh -c 'cd /srv/academy && python -m pytest -q -p no:cacheprovider tests'
+    echo
+    echo "== Starting the disposable test copy of the range ($ISO_PROJECT)"
+    if iso up -d --wait --wait-timeout 300; then
+      run_suite "Host-side isolation inspection" python3 tools/verify_isolation.py --project "$ISO_PROJECT"
+      run_suite "NexaFlow application" iso --profile test run --rm web-tests
+      run_suite "End-to-end labs, isolation and branding" iso --profile test run --rm e2e "$@"
+    else
+      echo "The test copy of the range did not become healthy." >&2
+      iso ps >&2 || true
+      status=1
+      results["Start the test copy"]="FAILED"
+    fi
+    echo
+    echo "== Summary"
+    for name in "${!results[@]}"; do printf '  %-8s %s\n' "${results[$name]}" "$name"; done | sort -k2
+    if [ $status -eq 0 ]; then echo "ALL TEST SUITES PASSED"; else echo "SOME TESTS FAILED" >&2; fi
+    exit $status
+    ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    ;;
+esac

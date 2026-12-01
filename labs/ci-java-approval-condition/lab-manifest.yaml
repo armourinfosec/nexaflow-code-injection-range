@@ -1,0 +1,91 @@
+id: ci-java-approval-condition
+number: 12
+code: CI-04
+title: "Approval routing: Spring Expression Language"
+category: expression
+difficulty: advanced
+summary: >-
+  Operations teams decide which approver a purchase request goes to with routing conditions such as
+  amount > 25000 and department == 'Finance'. The rule editor's Test condition button evaluates the
+  condition against a sample request on the approvals rule service, which uses Spring Expression Language
+  (SpEL) with a full StandardEvaluationContext. SpEL is a complete expression language: type references,
+  constructors and method calls all work, so a routing condition can run arbitrary Java.
+objective: >-
+  Make Test condition return the approval rule service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "Workflows → Approval routing rules (Test condition)"
+  route: /workflows/rules
+  endpoint: POST /workflows/rules/test
+  method: POST
+  vulnerable_parameter: condition
+  other_parameters: [amount, department, costCenter, vendor, category]
+  accounts: [priya.raman]
+  start_path: /workflows/rules
+execution:
+  worker: rules-approvals
+  image: worker-java
+  engine: "Spring Expression Language (SpEL)"
+  engine_version: "spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: StandardEvaluationContext over the purchase request"
+cwe:
+  primary: CWE-95
+  related: [CWE-917]
+learning_objectives:
+  - "Recognise an expression language (SpEL) behind a business rule feature from its syntax and error codes (EL1042E …)."
+  - "Use SpEL type references T(...), constructors and method calls to reach the Java runtime."
+  - "Distinguish expression injection in a rule engine from template injection and from OS command injection."
+  - "Evaluate untrusted expressions with SimpleEvaluationContext and a typed, boolean result."
+prerequisites:
+  - "Reading Java class and method names (java.nio.file.Files, java.nio.file.Paths)."
+  - "CI-01 or CI-02 is helpful (dynamic evaluation of business rules)."
+completion:
+  type: node-token
+  operation: routing.test
+  submit: none
+  condition: >-
+    Test condition, evaluated by the vulnerable build, returns this reset's node token for rules-approvals,
+    and the token is not part of the condition you sent.
+  evidence: >-
+    NexaFlow relays every test (your condition and the value returned) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the rule service, so it can only appear if
+    your condition made Java read it.
+reset:
+  procedure:
+    - "Wipe the rules-approvals workspace, write a new node token and restart the rule executor; the mode is kept."
+    - "Restore the approval rules to their seeded state."
+    - "Clear the lab's observations."
+  web_datasets: [approval_rules]
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/ApprovalCondition.java::evaluateSecure
+  summary: >-
+    Conditions are evaluated with SimpleEvaluationContext.forReadOnlyDataBinding(): only the read-only
+    properties of the typed ApprovalRequest root and SpEL's operators are available. There are no type
+    references, constructors, bean references or assignments. The result must convert to Boolean, and
+    conditions are limited to 300 characters.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/ApprovalCondition.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/ApprovalCondition.java#secure
+source_to_sink:
+  - "The operations user writes a routing condition on Workflows → Approval routing and clicks Test condition (POST /workflows/rules/test, parameter condition, plus a sample request)."
+  - "NexaFlow sends the condition and the sample request to rules-approvals as a routing.test operation."
+  - "evaluateVulnerable() parses the condition with SpelExpressionParser."
+  - "Sink: expression.getValue(new StandardEvaluationContext(request)), full SpEL with T(...) type references, constructors and arbitrary method calls."
+  - "The returned value is shown as the test result (Condition returned: …)."
+root_cause: >-
+  A user-written rule is evaluated with SpEL's StandardEvaluationContext, which is designed for trusted
+  configuration, not user input. It resolves any Java type and calls any method, so the routing condition
+  is effectively Java code running in the rule service.
+remediation:
+  - "Never evaluate user-supplied SpEL (or any EL) in a StandardEvaluationContext."
+  - "Use SimpleEvaluationContext.forReadOnlyDataBinding() with a typed root object, and request a Boolean result."
+  - "Better still, store routing rules as data (field, operator, value) instead of expressions."
+  - "Limit the expression length and validate rules when they are saved."
+hints:
+  - "Break the condition (amount >) and read the error code. Which expression language reports EL1042E?"
+  - "Try a condition that is not true or false, such as department.toUpperCase(): the test shows whatever value the expression returns."
+  - "SpEL can reference Java types with T(...). What does T(java.lang.System).getProperty('java.version') return?"
+  - "T(java.nio.file.Files).readString(T(java.nio.file.Paths).get('/srv/worker/secrets/node-token')) reads the node token."
+regression_test: services/worker-java/src/test/java/com/nexaflow/worker/labs/ApprovalConditionTest.java
+walkthrough: walkthrough.md

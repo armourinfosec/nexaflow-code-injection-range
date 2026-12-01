@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% block title %}New invoice{% endblock %}
+{% block header %}{{ page_head("New invoice", crumbs=[("Invoices", url_for('invoices.index'))]) }}{% endblock %}
+{% block content %}
+<section class="card narrow"><form class="form" method="post">{{ csrf() }}
+  <label>Customer<select name="customer_id" required><option value="">Choose a customer…</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.name }} ({{ c.account_number }})</option>{% endfor %}</select></label>
+  <label>Purchase order reference<input name="po_reference" maxlength="40"></label>
+  {% for k in range(4) %}<div class="form-row"><label>Product {{ k + 1 }}<select name="product_{{ k }}"><option value="">–</option>{% for p in products %}<option value="{{ p.id }}">{{ p.sku }} · {{ p.name }} ({{ p.unit_price|money }} / {{ p.unit }})</option>{% endfor %}</select></label><label>Quantity<input name="quantity_{{ k }}" inputmode="decimal"></label></div>{% endfor %}
+  <div class="form-actions"><a class="btn btn-ghost" href="{{ url_for('invoices.index') }}">Cancel</a><button class="btn btn-primary">Create draft</button></div>
+</form></section>
+{% endblock %}

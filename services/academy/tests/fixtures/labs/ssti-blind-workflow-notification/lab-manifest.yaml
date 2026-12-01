@@ -1,0 +1,52 @@
+id: ssti-blind-workflow-notification
+number: 4
+code: SSTI-04
+title: "Approval notifications: blind boolean extraction"
+category: blind
+difficulty: intermediate
+summary: >-
+  Fixture lab used by the academy tests. NexaFlow passes `body` to the Jinja2 worker.
+objective: >-
+  Extract the relay password.
+application:
+  feature: "Fixture feature"
+  route: /workflows/[workflowId]
+  endpoint: POST /workflows/<id>/notifications/<nid>/test
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /workflows
+execution:
+  worker: render-notify
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives: ["Recognise server-side evaluation."]
+prerequisites: ["A browser."]
+completion:
+  type: submitted-secret
+  operation: notification.test
+  condition: "Fixture condition."
+  evidence: "Fixture evidence."
+  submit: secret
+reset:
+  procedure: ["Reset the worker.", "Restore NexaFlow data."]
+  web_datasets: [notifications]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/workflow_notification.py::secure_preview
+  summary: "Static template."
+code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/workflow_notification.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/workflow_notification.py#secure
+source_to_sink: ["Browser posts `body`.", "Worker renders it."]
+root_cause: "User input becomes template source."
+remediation: ["Pass input as data."]
+hints: ["Hint one.", "Hint two.", "Hint three."]
+regression_test: services/worker-python/tests/test_fixture.py
+walkthrough: walkthrough.md

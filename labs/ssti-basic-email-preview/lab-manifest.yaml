@@ -1,0 +1,92 @@
+id: ssti-basic-email-preview
+number: 2
+code: SSTI-02
+title: "Email template preview: identify the engine"
+category: basic
+difficulty: beginner
+summary: >-
+  NexaFlow's email template editor lets designers write transactional e-mails in plain text with merge
+  tags such as {customer.first_name}, and previews them with a sample customer. The merge-tag feature is
+  built on top of a template engine: the whole message is compiled as a template, so the engine's own
+  syntax in the body is evaluated on the server. Fingerprint the syntax and the engine.
+objective: >-
+  Make the email preview show the product of {a} × {b}, computed by NexaFlow's server (do not type the
+  result yourself), then name the template engine in the "Check your solution" panel.
+application:
+  feature: "Templates: email template preview"
+  route: /templates/preview
+  endpoint: POST /templates/preview
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [subject, template]
+  accounts: [tom.becker]
+  start_path: /templates/1
+execution:
+  worker: render-mail
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: Twig\\Environment, the subject and body are compiled with createTemplate()"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Recognise a merge-field or personalisation feature as a likely template injection point."
+  - "Detect server-side evaluation with a harmless arithmetic probe and compare template syntaxes ({{ }}, ${ }, <%= %>)."
+  - "Tell Jinja2 and Twig apart with {{7*'7'}} and use engine-specific errors to confirm the engine."
+  - "Explain why compiling user text as a template, rather than substituting values into it, is the root cause."
+prerequisites:
+  - "A browser; an intercepting proxy such as Burp Suite is optional."
+  - "No template engine knowledge is needed: the walkthrough introduces the decision tree."
+completion:
+  type: designated-value
+  operation: email.preview
+  submit: engine
+  condition: >-
+    An email preview rendered by the vulnerable build contains a×b for this reset's operands while neither
+    the subject nor the body you sent contains that number, and the engine is named correctly (Twig) in the
+    dashboard. The two steps can be done in either order.
+  evidence: >-
+    NexaFlow relays every preview to the validator: the subject and body you sent and the HTML the preview
+    service returned. The validator looks for the product in the returned HTML and checks the engine you
+    named; your payload text is never matched.
+reset:
+  procedure:
+    - "Generate new operands a and b for this lab."
+    - "Wipe the render-mail workspace and re-seed it (new node token); the mode is kept."
+    - "Restore NexaFlow's email templates to their seeded state."
+    - "Clear the lab's observations and the engine answer."
+  web_datasets: [email_templates]
+secure_implementation:
+  reference: services/worker-php/src/Labs/EmailPreview.php::securePreview
+  summary: >-
+    The message is treated as data, never as a template. MergeTagRenderer replaces only the documented
+    merge tags ({customer.first_name}, {invoice.number}, …) with their values; everything else, including
+    {{ … }}, stays literal text. The result is HTML-encoded and placed into NexaFlow's fixed, developer-owned
+    Twig layout as data.
+source_code:
+  vulnerable: services/worker-php/src/Labs/EmailPreview.php#vulnerable
+  secure: services/worker-php/src/Labs/EmailPreview.php#secure
+source_to_sink:
+  - "The designer edits the Subject and Body fields on Templates → Email templates and clicks Preview (POST /templates/preview: subject, body)."
+  - "NexaFlow sends both values unchanged to the render-mail service as an email.preview operation, with a sample customer, invoice and sender."
+  - "vulnerablePreview() turns merge tags into Twig syntax: preg_replace('/\\{([a-z_]+(?:\\.[a-z_]+)+)\\}/', '{{ $1 }}', $body)."
+  - "Sink: $twig->createTemplate($source)->render($sample) compiles the whole body, so any Twig syntax the user typed is parsed and evaluated."
+  - "The rendered text is HTML-encoded into the preview, which NexaFlow shows to the designer."
+root_cause: >-
+  A home-grown merge-tag feature was implemented by translating the tags into Twig and compiling the
+  user's whole message as a template. User data became template source, so the engine executes whatever
+  template syntax the user writes, not just the documented tags.
+remediation:
+  - "Never compile user-supplied text as a template; substitute values into it with a dedicated placeholder renderer."
+  - "Allow-list the merge fields and leave anything else literal."
+  - "Encode substituted values for the context they land in (HTML body, plain-text subject)."
+  - "Keep template engines for developer-owned, version-controlled templates; if users must author templates, use the engine's sandbox with a strict policy and plain-data context."
+hints:
+  - "The preview fills merge tags such as {customer.first_name}. Does the server do anything else with the text around them?"
+  - "Probe the body with arithmetic in several template syntaxes: {{7*7}}, ${7*7} and <%= 7*7 %>. Only one of them comes back as 49."
+  - "{{7*'7'}} separates the two big {{ }} engines: Jinja2 repeats the string (7777777), Twig converts it to a number (49). An unknown filter such as {{7|add:7}} also produces an engine-specific error."
+  - "Put {{ a*b }} with this page's two numbers in the body, preview it, then choose the engine in Check your solution."
+regression_test: services/worker-php/tests/EmailPreviewTest.php
+walkthrough: walkthrough.md

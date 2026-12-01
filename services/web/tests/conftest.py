@@ -1,0 +1,196 @@
+"""Test fixtures: a scratch PostgreSQL database built from the real init scripts, and stubbed services.
+
+Needs DATABASE_URL (application role) and DB_ADMIN_URL (superuser, any database), as provided by the
+`web-tests` compose service. Each test session creates its own database and drops it afterwards.
+"""
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import secrets
+import urllib.parse
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from nexaflow import create_app, db, workers
+
+HERE = Path(__file__).resolve().parent
+SQL_DIR = next(p for p in (HERE.parent / "db", HERE.parents[2] / "services" / "db" / "init") if p.is_dir())
+PASSWORD = os.environ.get("LAB_ACCOUNT_PASSWORD", "NexaFlow!2026")
+TEST_DB = f"nexaflow_test_{secrets.token_hex(4)}"
+
+
+def _with_db(url: str, name: str) -> str:
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit(parts._replace(path="/" + name))
+
+
+@pytest.fixture(scope="session")
+def database_url():
+    admin_url = os.environ.get("DB_ADMIN_URL")
+    app_url = os.environ.get("DATABASE_URL")
+    if not admin_url or not app_url:
+        pytest.skip("DATABASE_URL and DB_ADMIN_URL are required")
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute(f'CREATE DATABASE "{TEST_DB}" OWNER nexaflow_app')
+    with psycopg.connect(_with_db(admin_url, TEST_DB), autocommit=True) as conn:
+        conn.execute("GRANT CONNECT ON DATABASE \"%s\" TO nexaflow_app" % TEST_DB)
+        for name in ("01-schema.sql", "02-seed.sql", "03-pristine.sql"):
+            conn.execute((SQL_DIR / name).read_text(encoding="utf-8"))
+    yield _with_db(app_url, TEST_DB)
+    if db._pool is not None:
+        db._pool.close()
+        db._pool = None
+    with psycopg.connect(admin_url, autocommit=True) as conn:
+        conn.execute("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s", (TEST_DB,))
+        conn.execute(f'DROP DATABASE IF EXISTS "{TEST_DB}"')
+
+
+class ServiceStub:
+    """Answers service calls like the real services do, and records every call and observation."""
+
+    def __init__(self):
+        self.calls: list[tuple[str, dict]] = []
+        self.observations: list[dict] = []
+        self.overrides: dict[str, object] = {}
+        self.mode = "vulnerable"
+
+    def default(self, op: str, params: dict) -> dict:
+        if op == "invoice.preview":
+            return {"html": f"<p>Invoice {params['invoice']['number']}</p><p>{html.escape(params['customer_note'])}</p>"}
+        if op in ("email.preview", "campaign.preview"):
+            return {"subject": params["subject"], "html": f"<div>{html.escape(params['body'])}</div>"}
+        if op == "report_layout.preview":
+            return {"header_html": "<h1>Header</h1>", "footer_html": "<p>Footer</p>"}
+        if op == "notification.test":
+            return {"status": "sent", "recipient_count": len(params["recipients"])}
+        if op == "document.export":
+            return {"size_bytes": 18432, "page_count": 2}
+        if op == "layout.preview":
+            return {"html": "<h1>Agreement</h1>"}
+        if op == "macro.preview":
+            return {"text": "Hi Sam,\n\nThanks for getting in touch."}
+        if op == "pricing.test":
+            return {"value": 625.0, "numeric": True}
+        if op == "validation.test":
+            return {"value": True}
+        if op == "report.compute":
+            return {"values": [["calc"] * len(params["columns"]) for _ in params["rows"]]}
+        if op == "routing.test":
+            return {"value": True, "matched": True}
+        if op == "automation.lint":
+            return {"valid": True}
+        if op == "automation.run":
+            return {"status": "succeeded", "log": ["Payment received"], "actions": [{"type": "tag", "name": "paid-in-full"}]}
+        raise AssertionError(f"unexpected operation {op}")
+
+    def __call__(self, url: str, body: dict, headers: dict, timeout: float):
+        if url.endswith("/v1/observations"):
+            assert headers.get("X-Observer-Token")
+            self.observations.append(body)
+            return 200, {"accepted": True}
+        assert headers.get("X-NexaFlow-Service-Key")
+        op = url.rsplit("/", 1)[-1]
+        params = body["params"]
+        self.calls.append((op, body))
+        override = self.overrides.get(op)
+        if override is not None:
+            result = override(params) if callable(override) else override
+            if isinstance(result, Exception):
+                raise result
+            status, payload = result
+            payload = {**payload, "mode": payload.get("mode", self.mode)}
+            return status, payload
+        return 200, {"ok": True, "mode": self.mode, "result": self.default(op, params), "elapsed_ms": 3}
+
+    def last(self, op: str) -> dict:
+        return [b for o, b in self.calls if o == op][-1]
+
+    def observed(self, op: str) -> dict:
+        return [o for o in self.observations if o["operation"] == op][-1]
+
+
+class _Sync:
+    def submit(self, fn, *args, **kwargs):
+        fn(*args, **kwargs)
+
+
+@pytest.fixture(scope="session")
+def app(database_url):
+    application = create_app({"DATABASE_URL": database_url, "TESTING": True, "LAB_ACCOUNT_PASSWORD": PASSWORD,
+                              "LAB_CONTROL_TOKEN": "test-control-token"})
+    return application
+
+
+@pytest.fixture()
+def stub(monkeypatch):
+    s = ServiceStub()
+    monkeypatch.setattr(workers, "_post_json", s)
+    monkeypatch.setattr(workers, "_executor", _Sync())
+    return s
+
+
+@pytest.fixture()
+def restore_all(app):
+    from nexaflow import fixtures
+    yield
+    with app.app_context():
+        with db.transaction() as conn:
+            fixtures.restore(conn, "all")
+        from nexaflow import auth
+        auth.set_lab_passwords(app)
+
+
+CSRF_RE = re.compile(r'name="csrf_token" value="([^"]+)"')
+
+
+class Browser:
+    def __init__(self, client):
+        self.client = client
+        self.token = None
+
+    def get(self, path, **kw):
+        resp = self.client.get(path, **kw)
+        m = CSRF_RE.search(resp.get_data(as_text=True))
+        if m:
+            self.token = m.group(1)
+        return resp
+
+    def post(self, path, data=None, **kw):
+        if self.token is None:
+            self.get("/login")
+        data = dict(data or {})
+        data.setdefault("csrf_token", self.token)
+        resp = self.client.post(path, data=data, **kw)
+        m = CSRF_RE.search(resp.get_data(as_text=True))
+        if m:
+            self.token = m.group(1)
+        return resp
+
+    def text(self, resp) -> str:
+        return resp.get_data(as_text=True)
+
+
+@pytest.fixture()
+def login(app):
+    def _login(username: str, password: str = PASSWORD) -> Browser:
+        b = Browser(app.test_client())
+        b.get("/login")
+        resp = b.post("/login", {"username": username, "password": password})
+        assert resp.status_code == 302, b.text(resp)[:500]
+        b.get("/dashboard")
+        return b
+    return _login
+
+
+def iframe_html(page: str) -> str:
+    m = re.search(r'<iframe class="doc-frame[^"]*" title="[^"]*" sandbox srcdoc="([^"]*)"', page)
+    return html.unescape(m.group(1)) if m else ""
+
+
+def json_dumps(value) -> str:
+    return json.dumps(value)

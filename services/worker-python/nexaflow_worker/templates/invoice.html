@@ -1,0 +1,77 @@
+<div class="nf-invoice" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2933;max-width:780px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:36px 40px;font-size:13px;line-height:1.5">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+    <tr>
+      <td style="vertical-align:top">
+        <div style="font-size:20px;font-weight:700;color:#0f766e;letter-spacing:-0.01em">{{ org.name }}</div>
+        <div style="color:#52606d;font-size:12px">{{ org.legal_name }}<br>{{ org.address }}<br>{{ org.support_email }}</div>
+      </td>
+      <td style="vertical-align:top;text-align:right">
+        <div style="font-size:22px;font-weight:700;letter-spacing:0.06em;color:#102a43">INVOICE</div>
+        <div style="font-size:14px;font-weight:600">{{ invoice.number }}</div>
+        <div style="color:#52606d;font-size:12px">Issued {{ invoice.issue_date }}<br>Due {{ invoice.due_date }}</div>
+        {% if invoice.status %}<div style="display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:#e6fffa;color:#0f766e;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em">{{ invoice.status }}</div>{% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:28px">
+    <tr>
+      <td style="vertical-align:top;width:50%">
+        <div style="font-size:11px;font-weight:600;color:#829ab1;text-transform:uppercase;letter-spacing:0.06em">Bill to</div>
+        <div style="font-weight:600;margin-top:4px">{{ invoice.customer.name }}</div>
+        <div style="color:#52606d">{{ invoice.customer.address_line1 }}<br>{{ invoice.customer.postcode }} {{ invoice.customer.city }}<br>{{ invoice.customer.country }}</div>
+        <div style="color:#52606d">{{ invoice.customer.billing_email }}</div>
+      </td>
+      <td style="vertical-align:top;width:50%;text-align:right">
+        <div style="font-size:11px;font-weight:600;color:#829ab1;text-transform:uppercase;letter-spacing:0.06em">Account</div>
+        <div style="margin-top:4px">{{ invoice.customer.account_number }}</div>
+        <div style="color:#52606d">Currency {{ invoice.currency }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:24px">
+    <thead>
+      <tr style="background:#f5f7fa">
+        <th style="text-align:left;padding:9px 10px;font-size:11px;color:#52606d;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e3e8ee">Description</th>
+        <th style="text-align:right;padding:9px 10px;font-size:11px;color:#52606d;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e3e8ee">Qty</th>
+        <th style="text-align:right;padding:9px 10px;font-size:11px;color:#52606d;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e3e8ee">Unit price</th>
+        <th style="text-align:right;padding:9px 10px;font-size:11px;color:#52606d;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e3e8ee">VAT</th>
+        <th style="text-align:right;padding:9px 10px;font-size:11px;color:#52606d;text-transform:uppercase;letter-spacing:0.05em;border-bottom:1px solid #e3e8ee">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for line in invoice.lines %}
+      <tr>
+        <td style="padding:9px 10px;border-bottom:1px solid #f0f4f8">{{ line.description }}</td>
+        <td style="padding:9px 10px;border-bottom:1px solid #f0f4f8;text-align:right">{{ line.quantity }}</td>
+        <td style="padding:9px 10px;border-bottom:1px solid #f0f4f8;text-align:right">{{ line.unit_price|money }}</td>
+        <td style="padding:9px 10px;border-bottom:1px solid #f0f4f8;text-align:right">{{ line.tax_rate }}%</td>
+        <td style="padding:9px 10px;border-bottom:1px solid #f0f4f8;text-align:right">{{ line.line_total|money }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:18px 0 0 auto;min-width:280px">
+    <tr><td style="padding:4px 10px;color:#52606d">Subtotal</td><td style="padding:4px 10px;text-align:right">{{ invoice.subtotal|money(invoice.currency) }}</td></tr>
+    {% if invoice.discount_total and invoice.discount_total|float > 0 %}<tr><td style="padding:4px 10px;color:#52606d">Discount</td><td style="padding:4px 10px;text-align:right">&minus;{{ invoice.discount_total|money(invoice.currency) }}</td></tr>{% endif %}
+    <tr><td style="padding:4px 10px;color:#52606d">VAT</td><td style="padding:4px 10px;text-align:right">{{ invoice.tax_total|money(invoice.currency) }}</td></tr>
+    <tr><td style="padding:8px 10px;font-weight:700;border-top:2px solid #102a43">Total due</td><td style="padding:8px 10px;text-align:right;font-weight:700;border-top:2px solid #102a43">{{ invoice.total|money(invoice.currency) }}</td></tr>
+  </table>
+
+  {% if customer_note %}
+  <div style="margin-top:28px;padding:14px 16px;background:#f0fdfa;border-left:3px solid #0d9488;border-radius:4px">
+    <div style="font-size:11px;font-weight:600;color:#0f766e;text-transform:uppercase;letter-spacing:0.06em">Notes</div>
+    <div class="nf-invoice-note" style="margin-top:4px;white-space:pre-line">{{ customer_note }}</div>
+  </div>
+  {% endif %}
+
+  {% if invoice.terms %}
+  <div style="margin-top:20px;color:#52606d;font-size:12px"><strong style="color:#334e68">Payment terms.</strong> {{ invoice.terms }}</div>
+  {% endif %}
+
+  <div style="margin-top:32px;padding-top:14px;border-top:1px solid #e3e8ee;color:#829ab1;font-size:11px;text-align:center">
+    {{ org.legal_name }}{% if org.vat_number %} &middot; VAT {{ org.vat_number }}{% endif %} &middot; {{ org.support_email }}
+  </div>
+</div>

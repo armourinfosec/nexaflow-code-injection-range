@@ -1,0 +1,97 @@
+id: ssti-blind-document-export
+number: 5
+code: SSTI-05
+title: "Customer document export: blind timing"
+category: blind
+difficulty: intermediate
+summary: >-
+  Account managers write cover letters for customers with merge fields such as ${customer.name} and
+  export them to the customer portal. The document service merges the letter into the company layout by
+  pasting the body into the FreeMarker layout source, so the whole body is template code. The rendered
+  letter is delivered to the portal and never shown in NexaFlow: all you can see is when the export was
+  queued, started and completed, and the size of the delivered document.
+objective: >-
+  Prove that the letter body is evaluated as template code by making an export of your document take at
+  least 4 seconds to render, using a bounded delay written in the template language itself (no Java
+  access is needed).
+application:
+  feature: "Customer documents: export to the customer portal"
+  route: /documents/[documentId]
+  endpoint: POST /documents/<documentId>/export
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [title]
+  accounts: [aisha.khan]
+  start_path: /documents/1
+execution:
+  worker: render-docs
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: default Configuration; the body is spliced into the layout source before parsing"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Recognise a merge-field feature whose syntax is the template engine's own interpolation syntax."
+  - "Detect server-side template evaluation when the rendered output is never returned (blind SSTI)."
+  - "Use a controlled, bounded delay as an evaluation oracle and compare it with a baseline."
+  - "Read rendering side effects (completion time, document size) as evidence."
+  - "Explain why hiding the output does not mitigate template injection."
+prerequisites:
+  - "SSTI-01 or SSTI-02 (recognising template evaluation)."
+  - "Basic FreeMarker syntax: ${...} interpolations and the <#list> directive."
+  - "Comparing timestamps in the export history (a proxy is optional)."
+completion:
+  type: timing
+  operation: document.export
+  submit: none
+  threshold_ms: 4000
+  condition: >-
+    An export of one of your documents, rendered by the vulnerable build, takes at least 4 seconds and
+    finishes normally (it is not stopped by the 12-second export limit).
+  evidence: >-
+    The export queue times every call to the document service and reports it to the validator. Seeded
+    letters render in well under a second, so a render of 4 seconds or more that completes normally can
+    only come from template code in the body.
+reset:
+  procedure:
+    - "Wipe the render-docs workspace, write a new node token and restart the document executor; the mode is kept."
+    - "Restore the customer documents and the export history to their seeded state."
+    - "Clear the lab's observations."
+  web_datasets: [customer_documents]
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/DocumentExport.java::renderSecure
+  summary: >-
+    The company layout is a fixed, version-controlled .ftlh template. The letter body is data: a strict
+    merge-field renderer replaces only allow-listed ${customer.*} and ${sender.*} fields with HTML-encoded
+    values and keeps everything else, including FreeMarker directives, as encoded literal text. The
+    layout receives the result as body_html, with ?new and ?api disabled and a SimpleObjectWrapper.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/DocumentExport.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/DocumentExport.java#secure
+source_to_sink:
+  - "The account manager edits the letter body on Documents → <document> and saves it (stored in customer_documents.body)."
+  - "Save and export PDF (POST /documents/<documentId>/export) saves the body and queues a row in document_exports."
+  - "The jobs service picks up the export and sends title, body, customer and sender to render-docs as a document.export operation, timing the call."
+  - "renderVulnerable() pastes the body into the layout source in place of ${body_html?no_esc}."
+  - "Sink: new Template(\"cover-letter.ftlh\", source, cfg).process(model, out) parses and runs the body as FreeMarker."
+  - "Only the size and page count go back to NexaFlow; the export history shows queued, started and completed times."
+root_cause: >-
+  The developers exposed FreeMarker's own ${...} interpolation as the product's merge-field syntax and
+  implemented it by concatenating the user's letter into the template source. Every directive in the
+  letter is therefore parsed and executed by the engine. Discarding the rendered output hides the result
+  but not the evaluation: timing and size still leak.
+remediation:
+  - "Never build template source from user input; render a fixed layout and pass user text in as data."
+  - "Implement merge fields with a dedicated substitution step over an allow-list of fields, encoding each value for its output context."
+  - "Keep ?new and ?api disabled and expose plain data (SimpleObjectWrapper) even for fixed layouts."
+  - "Bound rendering time and output size, as the export service does, but treat this as damage limitation, not a fix."
+hints:
+  - "The exported letter never comes back to NexaFlow. What can you still observe about an export?"
+  - "Merge fields look like ${customer.name}. That is exactly FreeMarker's interpolation syntax: the body may be template code."
+  - "A template can keep the renderer busy without touching Java: nested <#list> directives over large ranges take measurable time but print nothing."
+  - "Append <#list 1..13000 as a><#list 1..13000 as b></#list></#list> to the body, save and export. Compare Started and Completed with a normal export; if your machine is fast and the delay stays under 4 s, raise the bounds."
+regression_test: services/worker-java/src/test/java/com/nexaflow/worker/labs/DocumentExportTest.java
+walkthrough: walkthrough.md

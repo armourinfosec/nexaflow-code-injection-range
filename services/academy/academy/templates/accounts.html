@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+<h1>Accounts</h1>
+<p class="muted">Synthetic NexaFlow staff accounts of the fictional tenant Kestrel Ridge Distribution Ltd
+  (<code>kestrelridge.example</code>). They exist only inside this range. Every lab names the account to use.</p>
+<section class="card card-pad">
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>Username</th><th>Password</th><th>NexaFlow role</th><th class="hide-sm">Used in</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><code>{{ row.username }}</code></td>
+          <td><code>{{ settings.account_password }}</code></td>
+          <td>{{ row.title }} <span class="small muted">{{ row.role }}</span></td>
+          <td class="hide-sm acct-labs">{% for lab in row.labs %}<a href="{{ url_for('academy.lab_detail', lab_id=lab.id) }}"><code>{{ lab.lab_code }}</code></a>{% else %}—{% endfor %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<div class="grid halves">
+  <section class="card card-pad">
+    <h2>Signing in</h2>
+    <p>Open <a href="{{ settings.public_app_url }}/login" target="_blank" rel="noopener">NexaFlow ↗</a> and sign in with
+      the username and password above. The password is the same for every published account and comes from
+      <code>LAB_ACCOUNT_PASSWORD</code> in <code>.env</code>.</p>
+  </section>
+  <section class="card card-pad">
+    <h2>Other staff</h2>
+    <p class="muted">NexaFlow also lists other employees. Their passwords are random and not published: no lab needs them.
+      Self-registration creates a Requester account with no access to the lab features.</p>
+  </section>
+</div>
+{% endblock %}

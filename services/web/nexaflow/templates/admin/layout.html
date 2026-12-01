@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}{{ layout.name }}{% endblock %}
+{% block header %}{% call page_head(layout.name, crumbs=[("Document layouts", url_for('admin.layouts'))], sub="Version " ~ layout.version ~ " · " ~ layout.document_type.replace('_', ' ')) %}{{ layout.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('admin.layout_save', layout_id=layout.id) }}" id="layout-form">{{ csrf() }}
+      <label>Layout source<textarea name="source" rows="18" class="code">{{ source }}</textarea></label>
+      <div class="form-row"><label>Preview for customer<select name="sample_customer">{% for c in customers %}<option value="{{ c.id }}"{% if c.id == sample_customer %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label><span></span></div>
+      <div class="form-actions"><button class="btn" formaction="{{ url_for('admin.layout_preview', layout_id=layout.id) }}">{{ icon('eye') }} Preview</button><button class="btn btn-primary">Save new version</button></div>
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">Rendered with the selected customer's details</span></div>
+      {% if preview.ok %}{{ doc_frame(preview.result.get('html', ''), "Layout preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Layout fields</h3><ul>
+    <li><code>${customer.name}</code>, <code>${customer.contact_name}</code>, <code>${customer.city}</code></li>
+    <li><code>${contract.number}</code>, <code>${contract.start_date}</code>, <code>${contract.term_months}</code>, <code>${contract.value}</code>, <code>${contract.currency}</code></li>
+    <li><code>${org.name}</code>, <code>${org.legal_name}</code></li></ul>
+    <h3 class="mt">Conditions and formatting</h3><p><code>&lt;#if contract.term_months gt 12&gt;…&lt;/#if&gt;</code>, <code>?upper_case</code>, <code>?string</code></p>
+    <p class="muted small">Layouts are versioned. Saving creates a new version used by all new documents.</p></aside>
+</div>
+{% endblock %}

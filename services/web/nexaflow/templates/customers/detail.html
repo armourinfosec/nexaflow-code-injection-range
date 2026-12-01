@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block header %}{{ page_head(c.name, crumbs=[("Customers", url_for('customers.index'))], sub=c.account_number ~ " · " ~ c.industry ~ " · " ~ c.segment ~ " account") }}{% endblock %}
+{% block content %}
+<nav class="tabs">{% for key, label in [("overview", "Overview"), ("contacts", "Contacts"), ("invoices", "Invoices"), ("documents", "Documents"), ("tickets", "Tickets")] %}<a href="{{ url_for('customers.detail', customer_id=c.id, tab=key) }}" class="{{ 'on' if tab == key }}">{{ label }}</a>{% endfor %}</nav>
+{% if tab == "overview" %}
+<div class="grid-2">
+  <section class="card"><div class="card-head"><h2>Account</h2>{{ c.status|status }}</div><dl class="kv">
+    <dt>Billing e-mail</dt><dd>{{ c.billing_email }}</dd><dt>Phone</dt><dd>{{ c.phone }}</dd>
+    <dt>Address</dt><dd>{{ c.address_line1 }}, {{ c.city }} {{ c.postcode }}</dd><dt>Region</dt><dd>{{ c.region }}</dd>
+    <dt>Payment terms</dt><dd>{{ c.payment_terms_days }} days</dd><dt>Credit limit</dt><dd>{{ c.credit_limit|money }}</dd>
+    <dt>Account manager</dt><dd>{{ c.manager or '–' }}</dd><dt>Customer since</dt><dd>{{ c.customer_since|date }}</dd></dl></section>
+  <section class="card"><div class="card-head"><h2>Receivables</h2></div><dl class="kv">
+    <dt>Not yet due</dt><dd>{{ aging.current_amount|money }}</dd><dt>1–30 days</dt><dd>{{ aging.days_1_30|money }}</dd>
+    <dt>31–60 days</dt><dd>{{ aging.days_31_60|money }}</dd><dt>61–90 days</dt><dd>{{ aging.days_61_90|money }}</dd>
+    <dt>Over 90 days</dt><dd>{{ aging.days_90_plus|money }}</dd><dt><b>Total outstanding</b></dt><dd><b>{{ aging.total_outstanding|money }}</b></dd></dl></section>
+</div>
+{% elif tab == "contacts" %}
+<section class="card flush"><table class="table"><thead><tr><th>Name</th><th>Job title</th><th>E-mail</th><th>Phone</th><th></th></tr></thead><tbody>
+{% for p in contacts %}<tr><td>{{ p.full_name }}</td><td>{{ p.job_title }}</td><td>{{ p.email }}</td><td>{{ p.phone }}</td><td>{% if p.is_primary %}<span class="pill pill-info">Primary</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></section>
+{% elif tab == "invoices" %}
+<section class="card flush"><table class="table"><thead><tr><th>Invoice</th><th>Issued</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
+{% for i in invoices %}<tr><td>{% if can('invoices.view') %}<a href="{{ url_for('invoices.detail', number=i.invoice_number) }}">{{ i.invoice_number }}</a>{% else %}{{ i.invoice_number }}{% endif %}</td><td>{{ i.issue_date|date }}</td><td>{{ i.due_date|date }}</td><td class="num">{{ i.total|money }}</td><td class="num">{{ i.balance|money }}</td><td>{{ i.status|status }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No invoices.</td></tr>{% endfor %}
+</tbody></table></section>
+{% elif tab == "documents" %}
+<section class="card flush"><table class="table"><thead><tr><th>Document</th><th>Layout</th><th>Updated</th><th>Status</th></tr></thead><tbody>
+{% for d in documents %}<tr><td>{% if can('documents.view') %}<a href="{{ url_for('documents.detail', document_id=d.id) }}">{{ d.title }}</a>{% else %}{{ d.title }}{% endif %}</td><td>{{ d.layout or '–' }}</td><td>{{ d.updated_at|datetime }}</td><td>{{ d.status|status }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No documents.</td></tr>{% endfor %}
+</tbody></table></section>
+{% else %}
+<section class="card flush"><table class="table"><thead><tr><th>Ticket</th><th>Subject</th><th>Priority</th><th>Status</th><th>Opened</th></tr></thead><tbody>
+{% for t in tickets %}<tr><td>{% if can('support.view') %}<a href="{{ url_for('support.ticket', ticket_id=t.id) }}">{{ t.ticket_number }}</a>{% else %}{{ t.ticket_number }}{% endif %}</td><td>{{ t.subject }}</td><td>{{ t.priority|status }}</td><td>{{ t.status|status }}</td><td>{{ t.created_at|ago }}</td></tr>{% else %}<tr><td colspan="5" class="muted">No tickets.</td></tr>{% endfor %}
+</tbody></table></section>
+{% endif %}
+{% endblock %}

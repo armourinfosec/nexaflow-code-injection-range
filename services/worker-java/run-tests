@@ -1,0 +1,19 @@
+#!/bin/bash
+# Run the worker-java regression suite inside the runtime image.
+#
+#   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+#     --user 10001:10001 --cpus 0.5 --memory 768m --pids-limit 256 \
+#     --tmpfs /tmp:size=64m,mode=1777 --tmpfs /srv/worker:size=16m,uid=10001,gid=10001,mode=0700 \
+#     nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
+#
+# Unit tests (every lab: legitimate input identical in both modes, exploit works on the vulnerable
+# implementation, the same exploit fails on the secure one) and integration tests (supervisor + executor
+# JVM over HTTP: authentication, control API, timeouts, memory limit, SSTI-05 timing at 0.5 CPU).
+set -euo pipefail
+exec java -Xmx160m -XX:+UseSerialGC -XX:-UsePerfData -XX:TieredStopAtLevel=1 -Djava.io.tmpdir=/tmp \
+  -Dorg.freemarker.loggerLibrary=none \
+  -jar /opt/worker/test/junit-platform-console-standalone.jar execute \
+  --disable-banner --disable-ansi-colors --details=tree \
+  --class-path /opt/worker/worker.jar:/opt/worker/test/worker-tests.jar \
+  --scan-class-path /opt/worker/test/worker-tests.jar \
+  --exclude-classname '.*Calibrate.*' "$@"

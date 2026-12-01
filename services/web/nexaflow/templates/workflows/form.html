@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}{{ form.name }}{% endblock %}
+{% block header %}{{ page_head(form.name, crumbs=[("Workflows", url_for('workflows.index'))], sub=form.description ~ (" Starts: " ~ form.workflow if form.workflow else "")) }}{% endblock %}
+{% block content %}
+<div class="grid-1-2">
+  <section class="card flush"><div class="card-head pad"><h2>Fields</h2></div><table class="table compact" id="fields"><tbody>
+  {% for f in fields %}<tr><td><a href="{{ url_for('workflows.form', form_id=form.id, field=f.id) }}">{{ f.label }}</a><div class="muted small mono">{{ f.name }} · {{ f.field_type }}{% if f.required %} · required{% endif %}</div></td><td class="small">{% if f.validation_rule %}<span class="pill pill-info">Rule</span>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></section>
+  <div class="stack">
+    {% if selected %}
+    <section class="card"><div class="card-head"><h2>Validation: {{ selected.label }}</h2><span class="muted small mono">{{ selected.name }}</span></div>
+      <form class="form" method="post" action="{{ url_for('workflows.field_save', form_id=form.id, field_id=selected.id) }}" id="field-form">{{ csrf() }}
+        <label>Validation rule<textarea name="validation_rule" rows="3" class="code short">{{ rule }}</textarea></label>
+        <p class="field-help">A JavaScript-style expression that returns true for valid input. Use <code class="code-inline">value</code> for this field and <code class="code-inline">record.&lt;field&gt;</code> for others, for example <code class="code-inline">value.trim().length &gt;= 3</code> or <code class="code-inline">matches(value, 'EMAIL')</code>.</p>
+        <label>Error message<input name="error_message" value="{{ selected.error_message }}" maxlength="200"></label>
+        <fieldset><legend>Try it</legend><div class="form-row"><label>Sample value<input name="value" value="{{ value }}"></label><label>Country<select name="country"><option>GB</option><option>IE</option><option>NL</option></select></label></div></fieldset>
+        {% if can('workflows.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('workflows.field_test', form_id=form.id, field_id=selected.id) }}">{{ icon('beaker') }} Test rule</button><button class="btn btn-primary">Save validation</button></div>{% endif %}
+      </form></section>
+    {% if outcome %}{% if outcome[0] == 'error' %}<div id="rule-result">{{ alert('error', outcome[1]) }}</div>{% else %}<div class="result-box {{ 'info' if outcome[0] == 'info' else 'bad' }}" id="rule-result"><div class="result-title mono">{{ outcome[1] }}</div><p>{{ outcome[2] }}</p></div>{% endif %}{% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

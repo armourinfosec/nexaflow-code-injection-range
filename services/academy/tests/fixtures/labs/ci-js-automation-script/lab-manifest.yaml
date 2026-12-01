@@ -1,0 +1,52 @@
+id: ci-js-automation-script
+number: 13
+code: CI-05
+title: "Automation scripts: vm is not a sandbox"
+category: scripting
+difficulty: advanced
+summary: >-
+  Fixture lab used by the academy tests. NexaFlow passes `script` to the Node.js vm worker.
+objective: >-
+  Read the node token from a triggered run.
+application:
+  feature: "Fixture feature"
+  route: /admin/automation/[automationId]
+  endpoint: POST /admin/automation/<id>
+  method: POST
+  vulnerable_parameter: script
+  other_parameters: []
+  accounts: [priya.raman, dana.okafor, marcus.lindqvist]
+  start_path: /admin/automation
+execution:
+  worker: automation-runner
+  image: worker-node
+  engine: Node.js vm
+  engine_version: "22"
+  runtime: "Node.js 22"
+  sandbox: "vm.runInNewContext"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives: ["Recognise server-side evaluation."]
+prerequisites: ["A browser."]
+completion:
+  type: node-token-event
+  operation: automation.run
+  condition: "Fixture condition."
+  evidence: "Fixture evidence."
+  submit: none
+reset:
+  procedure: ["Reset the worker.", "Restore NexaFlow data."]
+  web_datasets: [automations]
+secure_implementation:
+  reference: services/worker-node/src/labs/automation_script.js::secure_preview
+  summary: "Static template."
+code:
+  vulnerable: services/worker-node/src/labs/automation_script.js#vulnerable
+  secure: services/worker-node/src/labs/automation_script.js#secure
+source_to_sink: ["Browser posts `script`.", "Worker renders it."]
+root_cause: "User input becomes template source."
+remediation: ["Pass input as data."]
+hints: ["Hint one.", "Hint two.", "Hint three."]
+regression_test: services/worker-python/tests/test_fixture.py
+walkthrough: walkthrough.md

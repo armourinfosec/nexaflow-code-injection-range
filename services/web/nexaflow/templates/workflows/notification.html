@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}{{ n.name }}{% endblock %}
+{% block header %}{{ page_head(n.name, crumbs=[("Workflows", url_for('workflows.index')), (n.workflow, url_for('workflows.detail', workflow_id=n.workflow_id))], sub="Sent at step: " ~ (n.step or "–")) }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    {% if outcome %}<div id="test-result">{{ alert(outcome[0], outcome[1]) }}</div>{% endif %}
+    <section class="card"><form class="form" method="post" action="{{ url_for('workflows.notification_save', workflow_id=n.workflow_id, notification_id=n.id) }}" id="notification-form">{{ csrf() }}
+      <label>Subject<input name="subject" value="{{ subject }}" maxlength="300" required></label>
+      <label>Message<textarea name="body" rows="14" class="code">{{ body }}</textarea></label>
+      <label>Recipients<textarea name="recipients" rows="3" class="code short">{{ recipients }}</textarea></label>
+      <div class="form-row"><label>Send test using request<select name="sample_request">{% for r in requests %}<option value="{{ r.id }}"{% if r.id == sample_request %} selected{% endif %}>{{ r.request_number }} · {{ r.department }} · {{ r.amount|money }}</option>{% endfor %}</select></label><span></span></div>
+      {% if can('workflows.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('workflows.notification_test', workflow_id=n.workflow_id, notification_id=n.id) }}">{{ icon('send') }} Send test</button><button class="btn btn-primary">Save notification</button></div>{% endif %}
+    </form></section>
+    <section class="card flush"><div class="card-head pad"><h2>Recent deliveries</h2></div><table class="table compact" id="deliveries"><thead><tr><th>When</th><th>Type</th><th>Recipients</th><th>Status</th></tr></thead><tbody>
+    {% for d in deliveries %}<tr><td class="nowrap">{{ d.created_at|datetime }}</td><td>{{ d.kind|capitalize }}{% if d.by_name %} · {{ d.by_name }}{% endif %}</td><td class="num">{{ d.recipient_count }}</td><td>{{ d.status|status }}</td></tr>{% else %}<tr><td colspan="4" class="muted">No deliveries yet.</td></tr>{% endfor %}
+    </tbody></table></section>
+  </div>
+  <aside class="help"><h3>Placeholders</h3><p>Messages are personalised when the step runs. Use double braces for values and <code>{% raw %}{% if %}{% endraw %}</code> blocks for conditional text.</p>
+    <ul>{% for f in fields %}<li><code>{{ '{{ ' ~ f ~ ' }}' }}</code></li>{% endfor %}</ul>
+    <p class="muted small">Notifications whose message renders empty are skipped automatically.</p></aside>
+</div>
+{% endblock %}

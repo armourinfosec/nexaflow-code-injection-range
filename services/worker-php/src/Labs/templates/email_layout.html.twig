@@ -1,0 +1,11 @@
+<div class="mail-preview">
+  <div class="mail-preview__header">
+    <div class="mail-preview__row"><span class="mail-preview__label">From</span> {{ sender.name }} &lt;{{ sender.support_email }}&gt;</div>
+    <div class="mail-preview__row"><span class="mail-preview__label">To</span> {{ customer.first_name }} {{ customer.last_name }} &lt;{{ customer.email }}&gt;</div>
+    <div class="mail-preview__row"><span class="mail-preview__label">Subject</span> <strong>{{ subject }}</strong></div>
+  </div>
+  <div class="mail-preview__body">
+{{ body_html|raw }}
+  </div>
+  <div class="mail-preview__footer">{{ sender.company }} · {{ sender.support_email }}</div>
+</div>

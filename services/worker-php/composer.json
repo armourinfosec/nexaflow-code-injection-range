@@ -1,0 +1,16 @@
+{
+    "name": "nexaflow/render-worker-php",
+    "description": "NexaFlow PHP rendering and calculation worker",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.3",
+        "twig/twig": "3.31.1",
+        "symfony/expression-language": "7.4.25"
+    },
+    "config": {
+        "platform": { "php": "8.3.0" },
+        "sort-packages": true,
+        "optimize-autoloader": true
+    }
+}

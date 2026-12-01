@@ -1,0 +1,98 @@
+id: ci-js-automation-script
+number: 13
+code: CI-05
+title: "Automation scripts: vm is not a sandbox (multi-stage)"
+category: scripting
+difficulty: advanced
+summary: >-
+  NexaFlow automations run a short JavaScript snippet when a business event happens, for example when an
+  invoice is paid. Operations staff write the script, an administrator approves it, and the jobs service
+  runs it on the next matching event, with its log shown on the automation's run history. The automation
+  runner executes scripts with Node's vm module, which gives them a separate global object but hands them
+  functions that still belong to the runner process: one property lookup leads back out.
+objective: >-
+  Get an automation that runs on invoice.paid to write the automation runner's node token (the file
+  /srv/worker/secrets/node-token) into its run log. The run must be triggered by a real payment event,
+  which means taking the automation through writing, approval and a recorded payment.
+application:
+  feature: "Admin: automations (script on invoice.paid, approval, run log)"
+  route: /admin/automation/[automationId]
+  endpoint: "POST /admin/automation/<automationId> (save script), then approval, then invoice.paid → run log /admin/automation/<automationId>/runs/<runId>"
+  method: POST
+  vulnerable_parameter: script
+  other_parameters: [trigger_event]
+  accounts: [priya.raman, dana.okafor, marcus.lindqvist]
+  start_path: /admin/automation
+execution:
+  worker: automation-runner
+  image: worker-node
+  engine: "node:vm (vm.runInNewContext, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per run; runs started by the jobs service"
+  sandbox: "node:vm context: a separate global object, not a security boundary"
+cwe:
+  primary: CWE-94
+  related: [CWE-95]
+learning_objectives:
+  - "Recognise a scripting interface (automation, plugin, rule hook) as a code-injection surface, even when it is meant to run code."
+  - "Understand what node:vm does (a new global object) and what it does not do (separate the host's objects and functions)."
+  - "Escape a vm context through a host-realm function: log.constructor.constructor('return process')()."
+  - "Exploit a multi-stage business workflow: author, approver and event each play a part."
+  - "Explain why allow-listed actions, or a real process or VM isolation boundary, are the fix."
+prerequisites:
+  - "CI-02 (intake form validation) or equivalent: JavaScript evaluation on the server and Node's process/fs."
+  - "JavaScript prototypes and constructors: every function's constructor is Function."
+  - "Access to the three accounts listed for this lab."
+completion:
+  type: node-token-event
+  operation: automation.run
+  condition: >-
+    An automation run started by the jobs service for an invoice.paid event, processed by
+    automation-runner in its vulnerable build, returns a run log containing the runner's current node
+    token, and the token does not appear in the script you saved.
+  evidence: >-
+    The jobs service relays every automation run to the validator with trigger "event". Manual or
+    syntax-check runs never count.
+  submit: none
+reset:
+  procedure:
+    - "The validator writes a new node token to automation-runner and wipes its workspace; the mode is kept."
+    - "NexaFlow's automations, automation runs and payments (and the invoice statuses they changed) are restored to their seeded state."
+    - "Observations and the solved state are cleared (your Academy progress is kept)."
+  web_datasets: [automations]
+secure_implementation:
+  reference: services/worker-node/src/labs/automation_script.js::secureRun
+  summary: >-
+    Scripts are parsed (services/worker-node/src/safe/automation_language.js) into a fixed list of
+    allow-listed statements: log() with a string or a template of record fields, actions.tag(),
+    actions.notify(), actions.set() with literal arguments, and if (condition over record fields). Each
+    statement is dispatched to a built-in handler; no JavaScript is compiled or executed. The syntax is a
+    subset of JavaScript, so the seeded automations run unchanged.
+source_code:
+  vulnerable: services/worker-node/src/labs/automation_script.js#vulnerable
+  secure: services/worker-node/src/labs/automation_script.js#secure
+source_to_sink:
+  - "priya.raman writes or edits an automation on invoice.paid under Admin → Automations and saves it; NexaFlow asks automation-runner to check it (automation.lint), which only compiles the script."
+  - "priya requests activation; dana.okafor (admin) reviews and approves it, making it active."
+  - "marcus.lindqvist records a payment on an invoice; NexaFlow emits invoice.paid."
+  - "The jobs service picks up the event and sends the script and the payment record to automation-runner as automation.run (trigger event)."
+  - "vulnerableRun() calls vm.runInNewContext(script, {record, log, actions}, {timeout: 1000}); log and the actions are functions created by the runner process."
+  - "The script's log() output and requested actions are stored as the run and shown at /admin/automation/<automationId>/runs/<runId>."
+root_cause: >-
+  node:vm only gives code a new global object; it is explicitly documented as not a security mechanism.
+  Every function and object passed into the context (log, actions.tag, the sandbox object itself) comes
+  from the host realm, so its constructor is the host's Function, and Function('return process')() runs
+  in the host realm and returns the real process object, with require and fs one step away. Approval by an
+  administrator does not help either: the script looks like an ordinary automation.
+remediation:
+  - "Treat any feature that runs user-written code as code execution, whatever it is called (script, plugin, rule, hook)."
+  - "Prefer a declarative, allow-listed set of actions with literal parameters, interpreted by the application."
+  - "If real scripting is a requirement, run it out of process in a dedicated isolate with no capabilities, no network, no secrets and strict limits (a separate container, microVM or WebAssembly runtime), never with node:vm or vm2 (abandoned after repeated sandbox escapes)."
+  - "Pass only primitive data into any evaluation context, never host functions or objects."
+hints:
+  - "Save a script with log(typeof process). The run log says undefined: the script does have its own global object. Is that the whole story?"
+  - "log is a function the runner gave you. Where does a function's constructor come from? Try log(String(log.constructor === Function))."
+  - "log.constructor is the runner's Function, not the context's: Function('return process')() built from it runs outside the context."
+  - "The script only runs when its event fires: the author saves it and requests activation, an admin approves it, and a payment on any invoice raises invoice.paid."
+regression_test: services/worker-node/test/automation_script.test.js
+walkthrough: walkthrough.md

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, icon %}
+{% block title %}{{ t.ticket_number }}{% endblock %}
+{% block header %}{% call page_head(t.subject, crumbs=[("Support", url_for('support.tickets'))], sub=t.ticket_number ~ " · " ~ t.customer ~ " · via " ~ t.channel) %}{{ t.priority|status }} {{ t.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><ul class="activity">{% for m in messages %}<li><span class="avatar sm">{{ m.author_name|initials }}</span><div><b>{{ m.author_name }}</b> <span class="muted small">{{ m.author_type }} · {{ m.created_at|datetime }}</span><div class="macro-preview mt">{{ m.body }}</div></div></li>{% endfor %}</ul></section>
+    {% if can('support.edit') %}
+    <section class="card"><div class="card-head"><h2>Reply</h2></div>
+      <form class="form" method="post" action="{{ url_for('support.reply', ticket_id=t.id) }}" id="reply-form">{{ csrf() }}
+        <div class="form-row"><label>Insert a macro<select name="macro_id"><option value="">Choose a macro…</option>{% for m in macros %}<option value="{{ m.id }}">{{ m.category }} · {{ m.name }}</option>{% endfor %}</select></label><div><button class="btn" formaction="{{ url_for('support.apply_macro', ticket_id=t.id) }}">Insert</button></div></div>
+        <textarea name="reply" rows="9" id="reply-text">{{ reply }}</textarea>
+        <div class="form-actions"><label>Set status<select name="status">{% for s in statuses %}<option{% if s == t.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label><button class="btn btn-primary">{{ icon('send') }} Send reply</button></div>
+      </form></section>{% endif %}
+  </div>
+  <section class="card"><div class="card-head"><h2>Details</h2></div><dl class="kv tight"><dt>Customer</dt><dd><a href="{{ url_for('customers.detail', customer_id=t.cid) }}">{{ t.customer }}</a></dd><dt>Contact</dt><dd>{{ t.contact or '–' }}<br><span class="muted small">{{ t.contact_email or '' }}</span></dd><dt>Assignee</dt><dd>{{ t.assignee or '–' }}</dd><dt>Opened</dt><dd>{{ t.created_at|datetime }}</dd><dt>First reply</dt><dd>{{ t.first_response_at|datetime }}</dd><dt>Resolved</dt><dd>{{ t.resolved_at|datetime }}</dd></dl></section>
+</div>
+{% endblock %}

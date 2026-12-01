@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Run #{{ run.id }}{% endblock %}
+{% block header %}{% call page_head("Run #" ~ run.id, crumbs=[("Automation", url_for('admin.automations')), (a.name, url_for('admin.automation', automation_id=a.id))], sub=run.trigger_event ~ " · " ~ run.trigger_ref) %}{{ run.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <section class="card"><div class="card-head"><h2>Run log</h2></div><pre class="run-log" id="run-log">{{ run.log or 'No output.' }}</pre></section>
+  <section class="card"><dl class="kv tight"><dt>Queued</dt><dd>{{ run.queued_at|datetime(true) }}</dd><dt>Started</dt><dd>{{ run.started_at|datetime(true) }}</dd><dt>Finished</dt><dd>{{ run.finished_at|datetime(true) }}</dd><dt>Duration</dt><dd>{{ (run.duration_ms ~ ' ms') if run.duration_ms is not none else '–' }}</dd><dt>Event</dt><dd>{{ run.trigger_event }}</dd><dt>Reference</dt><dd>{{ run.trigger_ref }}</dd></dl></section>
+</div>
+{% endblock %}

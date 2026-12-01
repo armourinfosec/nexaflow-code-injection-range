@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Progress{% endblock %}
+{% block content %}
+<div class="row between page-head">
+  <h1>Progress</h1>
+  <form method="post" action="{{ url_for('academy.progress_reset') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-danger" type="submit" data-confirm="Clear all recorded progress and revealed hints?">Reset all progress</button>
+  </form>
+</div>
+
+<section class="card card-pad">
+  <p class="muted small">{{ solved }} of {{ total }} labs solved.</p>
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>#</th><th>Lab</th><th class="hide-sm">Category</th><th class="hide-sm">Difficulty</th><th>Status</th><th class="hide-sm"></th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="num">{{ row.lab.lab_code }}</td>
+        <td><a href="{{ url_for('academy.lab_detail', lab_id=row.lab.id) }}">{{ row.lab.title }}</a>
+          <span class="badge b-{{ row.lab.difficulty }} show-sm">{{ row.lab.difficulty | capitalize }}</span>
+          {% if row.p.hints_revealed %}<span class="small muted">{{ row.p.hints_revealed }} of {{ row.lab.hints | length }} hints revealed</span>{% endif %}</td>
+        <td class="hide-sm">{{ row.lab.category_title }}</td>
+        <td class="hide-sm"><span class="badge b-{{ row.lab.difficulty }}">{{ row.lab.difficulty | capitalize }}</span></td>
+        <td>
+          <span class="badge b-{{ row.status }}">{{ status_labels[row.status] }}</span>
+          {% if row.p.solved_at %}<span class="small muted">{{ row.p.solved_at | when }}</span>{% endif %}
+        </td>
+        <td class="hide-sm">
+          {% if row.p.status and row.p.status != 'not_started' %}
+          <form method="post" action="{{ url_for('academy.progress_reset') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="lab_id" value="{{ row.lab.id }}">
+            <button class="link-btn" type="submit">Clear</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="row actions-row">
+  <form method="post" action="{{ url_for('academy.reset_all') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn-secondary" type="submit" data-confirm="Reset every lab environment? Workers are re-seeded with new values and NexaFlow's data is restored. Progress is kept.">Reset all lab environments</button>
+  </form>
+  <a class="btn btn-secondary" href="{{ url_for('academy.environment') }}">Environment status</a>
+  <span class="small muted">Stop and remove everything with <code>./nexaflow down</code>.</span>
+</div>
+
+<section class="card card-pad">
+  <h2>Recent activity</h2>
+  {% if activity %}
+  <div class="tbl-wrap">
+  <table class="tbl">
+    <thead><tr><th>When</th><th>Lab</th><th>Event</th><th class="hide-sm">Detail</th></tr></thead>
+    <tbody>
+      {% for a in activity %}
+        <tr>
+          <td class="num">{{ a.ts | when }}</td>
+          <td>{% if a.lab_id %}<a href="{{ url_for('academy.lab_detail', lab_id=a.lab_id) }}">{{ a.lab_id }}</a>{% else %}—{% endif %}</td>
+          <td>{{ a.kind }}</td>
+          <td class="hide-sm">{{ a.detail }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="muted">No activity yet. Open a lab from the Labs page to get started.</p>
+  {% endif %}
+</section>
+{% endblock %}

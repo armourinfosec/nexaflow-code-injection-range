@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager %}
+{% block title %}Customers{% endblock %}
+{% block header %}{{ page_head("Customers", sub=total ~ " accounts") }}{% endblock %}
+{% block content %}
+<section class="card flush">
+  <form class="filters" method="get">
+    <input type="search" name="q" value="{{ q }}" placeholder="Name, account number or city">
+    <select name="segment"><option value="">All segments</option>{% for s in segments %}<option{% if s == segment %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <select name="region"><option value="">All regions</option>{% for r in regions %}<option{% if r == region %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+    <button class="btn">Filter</button>
+  </form>
+  <div class="table-scroll"><table class="table"><thead><tr><th>Customer</th><th>Account</th><th>Segment</th><th>Region</th><th>Account manager</th><th class="num">Outstanding</th><th>Status</th></tr></thead><tbody>
+  {% for c in rows %}<tr><td><a href="{{ url_for('customers.detail', customer_id=c.id) }}">{{ c.name }}</a><div class="muted small">{{ c.industry }} · {{ c.city }}</div></td><td class="mono small">{{ c.account_number }}</td><td>{{ c.segment }}</td><td>{{ c.region }}</td><td>{{ c.manager or '–' }}</td><td class="num">{{ c.total_outstanding|money }}</td><td>{{ c.status|status }}</td></tr>
+  {% else %}<tr><td colspan="7"><div class="empty"><strong>No customers match</strong></div></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="pad">{{ pager(page, pages, 'customers.index', {'q': q, 'segment': segment, 'region': region}) }}</div>
+</section>
+{% endblock %}

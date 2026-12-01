@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% block title %}Settings{% endblock %}
+{% block header %}{{ page_head("Settings", sub="Company profile and workspace defaults.") }}{% endblock %}
+{% block content %}
+<div class="grid-2-1">
+  <section class="card"><div class="card-head"><h2>Company profile</h2></div><form class="settings-form" method="post">{{ csrf() }}
+    {% for k in keys %}<label>{{ k.replace('_', ' ')|capitalize }}<input name="{{ k }}" value="{{ profile.get(k, '') }}"></label>{% endfor %}
+    <div class="form-actions"><button class="btn btn-primary">Save profile</button></div></form></section>
+  <div class="stack">
+    <section class="card"><div class="card-head"><h2>Outgoing e-mail</h2></div><dl class="kv tight"><dt>Relay</dt><dd>{{ relay.get('host') }}:{{ relay.get('port') }}</dd><dt>From</dt><dd>{{ relay.get('from') }}</dd><dt>TLS</dt><dd>{{ 'Required' if relay.get('tls') else 'Off' }}</dd><dt>Credentials</dt><dd>Managed by your administrator</dd></dl></section>
+    <section class="card"><div class="card-head"><h2>Invoicing</h2></div><dl class="kv tight"><dt>Number prefix</dt><dd>{{ invoice_defaults.get('prefix') }}</dd><dt>Default terms</dt><dd>{{ invoice_defaults.get('terms_days') }} days</dd><dt>Late interest</dt><dd>{{ invoice_defaults.get('late_interest') }}</dd></dl></section>
+  </div>
+</div>
+{% endblock %}

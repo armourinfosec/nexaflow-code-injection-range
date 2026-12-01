@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, bar_chart, hbars, icon %}
+{% block title %}Dashboard{% endblock %}
+{% block header %}{% call page_head("Good day, " ~ current_user.full_name.split(' ')[0], sub="Here is what is happening across " ~ org_name ~ " today.") %}{% if can('invoices.edit') %}<a class="btn btn-primary" href="{{ url_for('invoices.new') }}">{{ icon('plus') }} New invoice</a>{% endif %}<a class="btn" href="{{ url_for('approvals.new') }}">{{ icon('approve') }} Raise purchase request</a>{% endcall %}{% endblock %}
+{% block content %}
+<div class="kpis">
+  {% if kpi %}
+  <a class="kpi" href="{{ url_for('invoices.index', status='open') }}"><span class="kpi-label">Outstanding receivables</span><span class="kpi-value">{{ kpi.outstanding|money }}</span><span class="kpi-foot muted">Across sent and overdue invoices</span></a>
+  <a class="kpi" href="{{ url_for('invoices.index', status='overdue') }}"><span class="kpi-label">Overdue</span><span class="kpi-value">{{ kpi.overdue|money }}</span><span class="kpi-foot">{{ 'overdue'|status }} <span class="muted">{{ kpi.overdue_count }} invoices</span></span></a>
+  {% endif %}
+  <a class="kpi" href="{{ url_for('approvals.index') }}"><span class="kpi-label">Approvals waiting</span><span class="kpi-value">{{ pending_count }}</span><span class="kpi-foot muted">Purchase requests in progress</span></a>
+  <div class="kpi"><span class="kpi-label">Open support tickets</span><span class="kpi-value">{{ open_tickets }}</span><span class="kpi-foot muted">{{ exports_running }} document export{{ '' if exports_running == 1 else 's' }} in the queue</span></div>
+</div>
+{% if kpi %}
+<div class="grid-2-1">
+  <section class="card"><div class="card-head"><h2>Invoiced revenue, last 12 months</h2><span class="muted small">Gross, incl. VAT</span></div>{{ bar_chart(revenue_chart) }}</section>
+  <section class="card"><div class="card-head"><h2>Receivables ageing</h2><a class="small" href="{{ url_for('main.analytics') if can('analytics.view') else url_for('invoices.index') }}">Details</a></div>{{ hbars(aging, "money") }}</section>
+</div>
+{% endif %}
+{% if kpi %}
+<section class="card flush"><div class="card-head pad"><h2>Due soon and overdue</h2><a class="small" href="{{ url_for('invoices.index', status='open') }}">All open invoices</a></div>
+  <div class="table-scroll"><table class="table"><thead><tr><th>Invoice</th><th>Customer</th><th>Due</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
+  {% for i in recent_invoices %}<tr><td><a href="{{ url_for('invoices.detail', number=i.invoice_number) }}">{{ i.invoice_number }}</a></td><td class="truncate wide">{{ i.customer }}</td><td class="nowrap">{{ i.due_date|date }}</td><td class="num">{{ i.balance|money }}</td><td>{{ i.status|status }}</td></tr>{% endfor %}
+  </tbody></table></div></section>
+{% endif %}
+<div class="grid-2">
+  <section class="card flush"><div class="card-head pad"><h2>{{ 'Waiting for approval' if can('approvals.act') else 'My purchase requests' }}</h2><a class="small" href="{{ url_for('approvals.index') }}">Open approvals</a></div>
+    {% if pending %}<div class="table-scroll"><table class="table"><thead><tr><th>Request</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>
+    {% for r in pending %}<tr><td><a href="{{ url_for('approvals.detail', request_id=r.id) }}">{{ r.request_number }}</a><div class="muted small truncate">{{ r.requester }} · {{ r.description }}</div></td><td class="num">{{ r.amount|money }}</td><td>{{ r.status|status }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<div class="empty"><strong>Nothing waiting</strong><span>New requests will appear here.</span></div>{% endif %}</section>
+  {% if activity %}
+  <section class="card"><div class="card-head"><h2>Recent activity</h2>{% if can('audit.view') %}<a class="small" href="{{ url_for('admin.audit') }}">Audit log</a>{% endif %}</div>
+    <ul class="activity">{% for a in activity %}<li><span class="avatar sm">{{ a.actor_name|initials }}</span><div><b>{{ a.actor_name }}</b> <span class="muted">{{ a.action.replace('_', ' ').replace('.', ' ') }}</span> <span class="code-chip">{{ a.entity_id }}</span><div class="muted small">{{ a.occurred_at|ago }}</div></div></li>{% endfor %}</ul></section>
+  {% endif %}
+</div>
+{% endblock %}

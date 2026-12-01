@@ -1,0 +1,17 @@
+id: ci-js-automation-script
+number: 13
+code: CI-05
+title: CI-05
+execution:
+  worker: automation-runner
+completion:
+  type: node-token-event
+  operation: automation.run
+  condition: fixture
+  evidence: fixture
+  submit: none
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - automations

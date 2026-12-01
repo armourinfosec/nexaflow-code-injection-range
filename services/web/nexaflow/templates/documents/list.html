@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager %}
+{% block title %}Customer documents{% endblock %}
+{% block header %}{% call page_head("Customer documents", sub="Letters and agreements delivered to customers through the portal.") %}<a class="btn" href="{{ url_for('documents.exports') }}">Export queue</a>{% endcall %}{% endblock %}
+{% block content %}
+<section class="card flush">
+  <form class="filters" method="get"><input type="search" name="q" value="{{ q }}" placeholder="Title or customer"><button class="btn">Search</button></form>
+  <div class="table-scroll"><table class="table"><thead><tr><th>Document</th><th>Customer</th><th>Layout</th><th>Updated</th><th>Last delivered</th><th>Status</th></tr></thead><tbody>
+  {% for d in rows %}<tr><td><a href="{{ url_for('documents.detail', document_id=d.id) }}">{{ d.title }}</a></td><td>{{ d.customer }}</td><td>{{ d.layout or '–' }}</td><td class="nowrap">{{ d.updated_at|ago }}</td><td class="nowrap">{{ d.last_delivered|datetime }}</td><td>{{ d.status|status }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No documents.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="pad">{{ pager(page, pages, 'documents.index', {'q': q}) }}</div>
+</section>
+{% endblock %}

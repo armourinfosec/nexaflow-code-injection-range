@@ -1,0 +1,4 @@
+Flask==3.1.*
+gunicorn==23.*
+PyYAML==6.*
+pytest==8.*

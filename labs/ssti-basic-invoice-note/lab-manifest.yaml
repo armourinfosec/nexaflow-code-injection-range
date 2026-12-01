@@ -1,0 +1,85 @@
+id: ssti-basic-invoice-note
+number: 1
+code: SSTI-01
+title: "Invoice notes: basic template injection"
+category: basic
+difficulty: beginner
+summary: >-
+  Finance staff add a free-text "Notes to customer" block to every invoice and preview the customer-facing
+  PDF layout before sending it. The rendering service pastes the note into the Jinja2 invoice layout
+  before compiling it, so template syntax typed into the note is evaluated on the server.
+objective: >-
+  Make the invoice preview display the product of {a} and {b}, computed by NexaFlow's rendering
+  service, not typed in by you.
+application:
+  feature: "Invoices: notes to customer and invoice preview"
+  route: /invoices/[invoiceId]
+  endpoint: POST /invoices/<invoiceId>/preview
+  method: POST
+  vulnerable_parameter: customer_note
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /invoices/INV-2026-0142
+execution:
+  worker: render-invoice
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment(autoescape=True)"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Recognise a feature that may pass input through a server-side template engine."
+  - "Confirm server-side evaluation with a harmless mathematical probe such as {{7*7}}."
+  - "Explain why HTML autoescaping does not prevent template injection."
+  - "Describe the fix: templates are static files and user input is passed only as data."
+prerequisites:
+  - "A browser. An intercepting proxy is optional."
+  - "Basic idea of what a web template is (HTML with placeholders)."
+completion:
+  type: designated-value
+  operation: invoice.preview
+  condition: >-
+    An invoice preview rendered by the vulnerable build contains the product of this reset's two
+    operands, and that number appears in none of the values you submitted.
+  evidence: >-
+    NexaFlow relays every preview it receives from the rendering service to the validator, which looks
+    for the product in the rendered invoice and checks that you did not type it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The rendering worker is reset with a new node token."
+    - "Every invoice note is restored to its original text."
+  web_datasets: [invoice_notes]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/invoice_note.py::secure_preview
+  summary: >-
+    The invoice layout is a static, version-controlled file loaded through a FileSystemLoader. The note
+    is passed to it as the variable customer_note and printed with autoescaping, so template syntax in
+    a note is shown as text and never compiled.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/invoice_note.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/invoice_note.py#secure
+source_to_sink:
+  - "Marcus edits Notes to customer on Invoices > INV-2026-0142 and clicks Preview (POST /invoices/<invoiceId>/preview, field customer_note)."
+  - "NexaFlow sends the invoice and the note to render-invoice as an invoice.preview operation."
+  - "vulnerable_preview() reads the invoice layout and replaces the {{ customer_note }} placeholder with the note text, so the note becomes part of the template source."
+  - "env.from_string(source).render(...) compiles and runs that source: any {{ ... }} or {% ... %} in the note is executed by Jinja2."
+root_cause: >-
+  User data is concatenated into template source. The template engine cannot tell which parts of the
+  source the developer wrote and which came from the user, so expressions in the note are evaluated.
+  Autoescaping only escapes the output of expressions; it does nothing about template code.
+remediation:
+  - "Never build template source from user input. Load templates from files that only developers change."
+  - "Pass user input to the template as variables and let the engine print it."
+  - "Keep context-aware autoescaping on for HTML output."
+  - "If users genuinely need merge fields, implement a small placeholder substitution with an allowlist of fields instead of exposing the template engine."
+hints:
+  - "The note is printed on the invoice preview. Is it inserted as plain text, or does something process it first?"
+  - "Template engines evaluate expressions inside markers such as {{ }}, ${ } or <%= %>. Try a harmless calculation in each syntax."
+  - "{{7*7}} in the note shows 49 in the preview. Now ask the server for the product of your two operands."
+regression_test: services/worker-python/tests/test_invoice_note.py
+walkthrough: walkthrough.md

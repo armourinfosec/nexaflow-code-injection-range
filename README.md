@@ -1,0 +1,168 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/brand/armour-infosec-on-dark-1200.png">
+    <img src=".github/brand/armour-infosec-on-light-1200.png" alt="Armour Infosec" width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 13 hands-on server-side template injection and code injection labs in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+</p>
+
+# NexaFlow Code Injection Range
+
+> ⚠️ **Intentionally vulnerable security training environment.** NexaFlow contains deliberate server-side
+> template injection and code injection flaws. Run it only on your own machine. It binds to `127.0.0.1` and
+> must never be exposed on a shared or public network. Injected templates and code run only inside isolated,
+> unprivileged lab containers, never on the host and never inside the NexaFlow application itself.
+
+This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
+Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
+through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
+inside the normal workflows of a realistic enterprise product.
+
+| Interface | URL | Purpose |
+|---|---|---|
+| **Code Injection Range** (NexaFlow Security Academy) | http://127.0.0.1:8590 | Training dashboard: lab catalogue, objectives, hints, walkthroughs, vulnerable vs secure source, launch, patched-build switch, reset, progress |
+| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration) |
+
+NexaFlow looks and behaves like a real product and contains no training wording or hints. Everything about
+the labs lives in the Academy.
+
+## Quick start
+
+Requirements: Docker Engine **28+** with the Compose plugin, about 3 GB of free RAM and 3 GB of disk, and
+internet access while the images build.
+
+```bash
+./nexaflow up        # build and start (the first build takes several minutes)
+# open http://127.0.0.1:8590, pick a lab and press "Launch lab"
+./nexaflow down      # stop and remove containers, networks, volumes and images
+```
+
+Other commands: `./nexaflow stop | status | logs [service] | reset [lab-id|all] | test`.
+`python3 main.py` does the same as `up` and opens the Academy.
+
+Accounts (synthetic; password `NexaFlow!2026`, set as `LAB_ACCOUNT_PASSWORD` in `.env`):
+
+| Username | Role |
+|---|---|
+| `marcus.lindqvist` | Finance |
+| `tom.becker` | Document designer |
+| `leo.martins` | Reporting analyst |
+| `priya.raman` | Operations (workflows and automation) |
+| `aisha.khan` | Customer support |
+| `elena.rossi` | Marketing |
+| `dana.okafor` | Administrator |
+
+## Labs
+
+| # | Code | Lab | Category | Level | Engine / runtime | CWE |
+|---|---|---|---|---|---|---|
+| 1 | SSTI-01 | Invoice notes: basic template injection | Basic SSTI | Beginner | Jinja2 (Python) | CWE-1336 |
+| 2 | SSTI-02 | Email template preview: identify the engine | Basic SSTI | Beginner | Twig (PHP) | CWE-1336 |
+| 3 | SSTI-03 | Report layouts: exploring the Django template context | Template context | Intermediate | Django Templates | CWE-1336 |
+| 4 | SSTI-04 | Approval notifications: blind boolean extraction | Blind SSTI | Intermediate | Jinja2 | CWE-1336 |
+| 5 | SSTI-05 | Customer document export: blind timing | Blind SSTI | Intermediate | FreeMarker (Java) | CWE-1336 |
+| 6 | SSTI-06 | Contract layouts: FreeMarker object instantiation | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
+| 7 | SSTI-07 | Campaign emails: escaping a Twig sandbox through a helper | Advanced SSTI | Advanced | Twig sandbox | CWE-1336 |
+| 8 | SSTI-08 | Support macros: bypassing a template denylist | Advanced SSTI | Advanced | Jinja2 | CWE-1336 |
+| 9 | CI-01 | Discount rules: escaping a Python `eval` | Expression evaluation | Advanced | Python `eval` | CWE-95 |
+| 10 | CI-02 | Intake form validation: the `Function` constructor | Expression evaluation | Intermediate | Node.js `new Function` | CWE-95 |
+| 11 | CI-03 | Calculated report columns: PHP `eval` | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
+| 12 | CI-04 | Approval routing: Spring Expression Language | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 13 | CI-05 | Automation scripts: `vm` is not a sandbox (multi-stage) | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+
+Levels: 2 Beginner · 5 Intermediate · 6 Advanced. Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+
+Each lab has:
+- a manifest (`labs/<id>/lab-manifest.yaml`) with its objective, prerequisites, completion condition, reset
+  procedure, CWE and secure-implementation reference;
+- hints and a solution walkthrough written from payloads that were actually run;
+- a vulnerable and a secure implementation side by side, with the source-to-sink flow, root cause and
+  remediation;
+- a regression test proving the exploit works on the vulnerable build and fails on the secure build.
+
+**Completion is validated from observed behaviour, never by matching payload strings.** NexaFlow reports
+every worker call to a validator, which checks for:
+- a value only the server could have computed (per-reset random operands);
+- a per-reset secret or node token that appears in the output but in none of the inputs;
+- a render time measured by NexaFlow;
+- a secret the learner extracted blind and submitted.
+
+## How it is built
+
+```
+Browser ─127.0.0.1:8580─┐                ┌─► web (NexaFlow, Flask) ──┐      ┌─► render-invoice  render-reports  render-notify
+Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue runner) ────┤labnet├─► render-support  rules-pricing           (Python)
+                          (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
+                           published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
+                           service)                                          └─► rules-forms  automation-runner      (Node.js)
+```
+
+- **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export and automation
+  run is a call to the worker that owns the lab.
+- **Each lab is its own worker container**, with a vulnerable and a secure implementation. The Academy's
+  *Run against the patched build* switch selects which one runs.
+- **Workers are locked down:**
+  - they run as uid 10001 with no capabilities, `no-new-privileges` and a read-only root;
+  - CPU, memory and process counts are limited, and the workspace is a tmpfs;
+  - they have no volumes, no bind mounts and no Docker socket;
+  - they sit only on an internal network with an isolated gateway, so they cannot reach the internet, cloud
+    metadata, outside DNS, the host or the database.
+- **Every evaluation runs in a child process** with a hard time budget and memory limits. A runaway template
+  is killed and the worker keeps serving.
+
+More: [architecture](docs/architecture.md) · [execution isolation](docs/execution-isolation.md) ·
+[security model](docs/security-model.md).
+
+## Tests
+
+```bash
+./nexaflow test
+```
+
+This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
+- the regression suites of the four worker images: 45 Python, 44 PHP, 38 Java and 31 Node.js tests. They
+  prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
+  evaluations are killed;
+- the validator (30), Academy (23) and NexaFlow (52) suites;
+- a host-side isolation inspection (260 checks across 19 containers);
+- 80 end-to-end tests. They exploit every lab through the real NexaFlow routes and confirm the validator marks
+  it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
+  working), probe isolation from inside the Python, Node.js, PHP and Java runtimes, and check that NexaFlow
+  shows no training wording.
+
+`python3 main.py --self-test out.json` runs a shorter end-to-end check, and
+`python3 main.py --screenshot out.png` saves a picture of the Academy's Labs page.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [installation](docs/installation.md) | Requirements, commands, settings, tests, uninstall |
+| [architecture](docs/architecture.md) | Services, networks, the worker contract, observations, validator API, manifests |
+| [lab catalogue](docs/lab-catalog.md) | All labs with routes, parameters, objectives and completion conditions |
+| [SSTI fundamentals](docs/ssti-fundamentals.md) | How template injection happens, the impact ladder, methodology, blind SSTI |
+| [template engine comparison](docs/template-engine-comparison.md) | Jinja2, Django, Twig and FreeMarker: syntax, probes, objects, sandboxes |
+| [server-side code injection](docs/server-side-code-injection.md) | eval-style injection vs SSTI vs OS command injection; false sandboxes |
+| [execution isolation](docs/execution-isolation.md) | Containers, per-evaluation limits, networks, secrets |
+| [remediation](docs/remediation.md) | The secure implementation of every lab and the general rules |
+| [security model](docs/security-model.md) | Threat model, controls, validation, known limits |
+| [troubleshooting](docs/troubleshooting.md) | Docker version, ports, subnets, builds, labs that do not solve |
+
+## Known limits
+
+- Containers share the host kernel. For classroom or shared use, run the range inside a dedicated VM.
+- A learner with code execution in a worker can read that worker's own keys and can print its node token on
+  purpose. This affects training integrity only, not the host or other labs. See the
+  [security model](docs/security-model.md).
+
+Use this range only for authorised training on systems you own.
+
+## License
+
+[MIT](LICENSE) © 2026 Armour Infosec.
+
+The Armour Infosec name and logo are trademarks of Armour Infosec and are not licensed under the MIT
+licence. The fictional companies, people and data in this lab are invented for training.

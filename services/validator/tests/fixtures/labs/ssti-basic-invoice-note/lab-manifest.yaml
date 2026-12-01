@@ -1,0 +1,17 @@
+id: ssti-basic-invoice-note
+number: 1
+code: SSTI-01
+title: SSTI-01
+execution:
+  worker: render-invoice
+completion:
+  type: designated-value
+  operation: invoice.preview
+  condition: fixture
+  evidence: fixture
+  submit: none
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - invoice_notes

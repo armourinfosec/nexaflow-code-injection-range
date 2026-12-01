@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager, icon %}
+{% block title %}Approvals{% endblock %}
+{% block header %}{% call page_head("Approvals", sub="Purchase requests and their approval status.") %}<a class="btn btn-primary" href="{{ url_for('approvals.new') }}">{{ icon('plus') }} New purchase request</a>{% endcall %}{% endblock %}
+{% block content %}
+{% if can('approvals.act') %}<div class="stat-strip">{% for key, label in [("inbox", "Waiting for approval"), ("decided", "Decided"), ("mine", "My requests")] %}<a href="{{ url_for('approvals.index', view=key) }}" class="{{ 'on' if view == key }}">{{ label }}</a>{% endfor %}</div>{% endif %}
+<section class="card flush"><div class="table-scroll"><table class="table"><thead><tr><th>Request</th><th>Requester</th><th>Department</th><th>Category</th><th class="num">Amount</th><th>Routed to</th><th>Submitted</th><th>Status</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{{ url_for('approvals.detail', request_id=r.id) }}">{{ r.request_number }}</a><div class="muted small truncate">{{ r.description }}</div></td><td>{{ r.requester or '–' }}</td><td>{{ r.department }}</td><td>{{ r.category }}</td><td class="num">{{ r.amount|money }}</td><td>{{ r.routed_to or '–' }}</td><td class="nowrap">{{ r.created_at|ago }}</td><td>{{ r.status|status }}</td></tr>{% else %}<tr><td colspan="8"><div class="empty"><strong>Nothing here</strong></div></td></tr>{% endfor %}
+</tbody></table></div><div class="pad">{{ pager(page, pages, 'approvals.index', {'view': view}) }}</div></section>
+{% endblock %}

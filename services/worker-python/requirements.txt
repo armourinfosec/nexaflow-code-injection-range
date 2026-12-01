@@ -1,0 +1,12 @@
+# Template engines (pinned: the labs and their regression tests depend on exact behaviour)
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+Django==5.2.19
+asgiref==3.13.0
+sqlparse==0.6.1
+# Tests (run inside the image with --network none)
+pytest==9.2.0
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0

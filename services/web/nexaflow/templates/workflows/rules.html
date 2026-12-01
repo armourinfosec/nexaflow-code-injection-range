@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Approval routing{% endblock %}
+{% block header %}{{ page_head("Approval routing", crumbs=[("Workflows", url_for('workflows.index'))], sub="Rules are checked in priority order; the first matching rule decides who approves a purchase request.") }}{% endblock %}
+{% block content %}
+<div class="grid-1-2">
+  <section class="card flush"><div class="card-head pad"><h2>Rules</h2></div><table class="table compact" id="rules"><tbody>
+  {% for r in rules %}<tr{% if selected and r.id == selected.id %} class="dim"{% endif %}><td class="muted">{{ r.priority }}</td><td><a href="{{ url_for('workflows.rules', rule=r.id) }}">{{ r.name }}</a><div class="muted small">→ {{ r.route_to_role }}</div></td><td>{{ ('active' if r.enabled else 'paused')|status }}</td></tr>{% endfor %}
+  </tbody></table></section>
+  <div class="stack">
+    <section class="card"><div class="card-head"><h2>{{ selected.name if selected else 'New rule' }}</h2>{% if selected %}<span class="muted small">Routes to {{ selected.route_to_role }}</span>{% endif %}</div>
+      <form class="form" method="post" action="{{ url_for('workflows.rule_save', rule_id=selected.id) if selected else url_for('workflows.rules_test') }}" id="rule-form">{{ csrf() }}
+        {% if selected %}<input type="hidden" name="rule_id" value="{{ selected.id }}">{% endif %}
+        <label>Condition<textarea name="condition" rows="3" class="code short">{{ condition }}</textarea></label>
+        <p class="field-help">Fields: <code class="code-inline">amount</code> <code class="code-inline">department</code> <code class="code-inline">costCenter</code> <code class="code-inline">vendor</code> <code class="code-inline">category</code> <code class="code-inline">currency</code>. Operators: <code class="code-inline">and</code> <code class="code-inline">or</code> <code class="code-inline">==</code> <code class="code-inline">&gt;=</code> <code class="code-inline">matches</code>.</p>
+        <fieldset><legend>Test with a sample request</legend>
+          <div class="form-row"><label>Amount (GBP)<input name="amount" value="{{ sample.amount }}" inputmode="decimal"></label><label>Department<select name="department">{% for d in departments %}<option{% if d == sample.department %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label></div>
+          <div class="form-row"><label>Cost centre<input name="cost_center" value="{{ sample.costCenter }}"></label><label>Category<select name="category">{% for c in categories %}<option{% if c == sample.category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label></div>
+          <label>Supplier<input name="vendor" value="{{ sample.vendor or '' }}"></label>
+        </fieldset>
+        {% if can('workflows.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('workflows.rules_test') }}">{{ icon('beaker') }} Test condition</button>{% if selected %}<button class="btn btn-primary">Save rule</button>{% endif %}</div>{% endif %}
+      </form></section>
+    {% if outcome %}{% if outcome[0] == 'error' %}<div id="rule-result">{{ alert('error', outcome[1]) }}</div>{% else %}<div class="result-box {{ 'info' if outcome[0] == 'info' else 'ok' }}" id="rule-result"><div class="result-title mono">{{ outcome[1] }}</div><p>{{ outcome[2] }}</p></div>{% endif %}{% endif %}
+  </div>
+</div>
+{% endblock %}

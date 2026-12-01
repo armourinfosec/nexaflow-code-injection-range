@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Campaigns{% endblock %}
+{% block header %}{{ page_head("Campaigns", sub="Marketing e-mails to customer contacts.") }}{% endblock %}
+{% block content %}
+<section class="card flush"><table class="table"><thead><tr><th>Campaign</th><th>Audience</th><th>Subject</th><th>Scheduled</th><th>Status</th></tr></thead><tbody>
+{% for c in rows %}<tr><td><a href="{{ url_for('mail.campaign', campaign_id=c.id) }}">{{ c.name }}</a><div class="muted small">Edited {{ c.updated_at|ago }} by {{ c.editor or 'System' }}</div></td><td>{{ c.audience_segment }}</td><td class="truncate wide">{{ c.subject }}</td><td class="nowrap">{{ c.scheduled_for|datetime }}</td><td>{{ c.status|status }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

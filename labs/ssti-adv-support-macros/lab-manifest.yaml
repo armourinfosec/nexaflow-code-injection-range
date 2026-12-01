@@ -1,0 +1,86 @@
+id: ssti-adv-support-macros
+number: 8
+code: SSTI-08
+title: "Support macros: bypassing a template denylist"
+category: advanced
+difficulty: advanced
+summary: >-
+  Support agents write canned replies (macros) with merge fields and conditions. After an incident the
+  developers removed Jinja2's global helpers and added a denylist that rejects macros containing
+  double underscores, "os", "import", "self" and similar words. The macro is still rendered by an
+  unsandboxed Jinja2 environment.
+objective: >-
+  Get past the denylist, reach Python's built-in functions from a bare literal and make the macro
+  preview print the rendering node's token, stored in /srv/worker/secrets/node-token.
+application:
+  feature: "Support: macros (canned replies)"
+  route: /support/macros/[macroId]
+  endpoint: POST /support/macros/<macroId>/preview
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: []
+  accounts: [aisha.khan]
+  start_path: /support/macros/1
+execution:
+  worker: render-support
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment with globals cleared, plus an input denylist"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Walk Python's object model from a literal: __class__, __base__, __subclasses__(), __init__.__globals__."
+  - "Use Jinja2's attr filter and escape sequences in string literals to evade a text denylist."
+  - "Explain why denylists cannot secure an expression language."
+  - "Know what Jinja2's sandbox blocks and why it is the right fix."
+prerequisites:
+  - "SSTI-01 (basic template injection)."
+  - "Python object model basics (classes, base classes, module globals)."
+completion:
+  type: node-token
+  operation: macro.preview
+  condition: >-
+    A macro preview rendered by the vulnerable build contains this reset's node token, and the token
+    appears in none of the values you submitted.
+  evidence: >-
+    NexaFlow relays every macro preview to the validator, which looks for the per-reset node token of
+    the render-support worker. The token is stored only in a file on that worker.
+  submit: none
+reset:
+  procedure:
+    - "The support rendering worker is reset with a new node token."
+    - "Support macros are restored to their original text."
+  web_datasets: [support_macros]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/support_macro.py::secure_preview
+  summary: >-
+    Macros are rendered in Jinja2's ImmutableSandboxedEnvironment with plain string data and no
+    denylist. The sandbox refuses attributes that start with an underscore and unsafe callables, so the
+    object walk stops at the first step whatever the spelling.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/support_macro.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/support_macro.py#secure
+source_to_sink:
+  - "Aisha edits a macro on Support > Macros and clicks Preview (POST /support/macros/<macroId>/preview, field body)."
+  - "NexaFlow sends the macro and a sample ticket to render-support as macro.preview."
+  - "vulnerable_preview() checks the raw text against the BLOCKED regular expression, clears env.globals and calls env.from_string(body).render(...)."
+  - "The denylist sees '\\x5f\\x5fclass\\x5f\\x5f'; Jinja2 decodes the escapes when it parses the string literal, so attr() receives '__class__'."
+root_cause: >-
+  An unsandboxed template engine runs author-controlled templates. The denylist inspects the raw text,
+  but the engine reaches the same objects through filters, string escapes and concatenation that the
+  text check never sees. Removing globals does not help: every literal is a Python object with a path
+  to object.__subclasses__().
+remediation:
+  - "Render author-controlled templates in jinja2.sandbox.ImmutableSandboxedEnvironment (Jinja2 3.1.6 or later)."
+  - "Pass plain data (strings, numbers, dictionaries), never objects with methods."
+  - "Drop denylists: they give a false sense of security and break legitimate content."
+hints:
+  - "Try {{ ''.__class__ }}. What stops it: the engine, or something that reads your text first?"
+  - "Jinja2's attr filter takes the attribute name as a string, and Jinja2 string literals understand escapes such as \\x5f."
+  - "From any literal, ()|attr('\\x5f\\x5fclass\\x5f\\x5f')|attr('\\x5f\\x5fbase\\x5f\\x5f')|attr('\\x5f\\x5fsubclasses\\x5f\\x5f')() lists every class in the process. Loop over it and look for one whose name you know."
+  - "warnings.catch_warnings is always loaded. Its __init__.__globals__ holds the module's __builtins__, which contains open."
+regression_test: services/worker-python/tests/test_support_macro.py
+walkthrough: walkthrough.md

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager %}
+{% block title %}Export queue{% endblock %}
+{% block header %}{{ page_head("Export queue", crumbs=[("Customer documents", url_for('documents.index'))], sub="PDF exports delivered to the customer portal.") }}{% endblock %}
+{% block content %}
+<section class="card flush"><div class="table-scroll"><table class="table" id="export-queue"><thead><tr><th>#</th><th>Document</th><th>Customer</th><th>Requested by</th><th>Queued</th><th>Started</th><th>Completed</th><th class="num">Pages</th><th class="num">Size</th><th>Status</th></tr></thead><tbody>
+{% for e in rows %}<tr data-export-id="{{ e.id }}"><td class="muted">{{ e.id }}</td><td><a href="{{ url_for('documents.detail', document_id=e.document_id) }}">{{ e.title }}</a></td><td>{{ e.customer }}</td><td>{{ e.requested_by_name or 'System' }}</td><td class="nowrap small queued">{{ e.queued_at|datetime(true) }}</td><td class="nowrap small started">{{ e.started_at|datetime(true) }}</td><td class="nowrap small completed">{{ e.completed_at|datetime(true) }}</td><td class="num">{{ e.page_count or '–' }}</td><td class="num">{{ e.size_bytes|filesize }}</td><td class="status">{{ e.status|status }}{% if e.error %}<div class="muted small">{{ e.error }}</div>{% endif %}</td></tr>{% else %}<tr><td colspan="10" class="muted">No exports.</td></tr>{% endfor %}
+</tbody></table></div><div class="pad">{{ pager(page, pages, 'documents.exports', {}) }}</div></section>
+{% endblock %}

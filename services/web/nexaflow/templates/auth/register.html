@@ -1,0 +1,19 @@
+{% extends "auth/layout.html" %}
+{% from "_macros.html" import csrf, field_error %}
+{% block title %}Create account{% endblock %}
+{% block panel %}
+<div class="auth-card">
+  <h1>Create your account</h1>
+  <p class="muted">New accounts can raise purchase requests and track approvals. Your administrator can grant more access.</p>
+  <form class="form" method="post" action="{{ url_for('auth.register') }}">
+    {{ csrf() }}
+    <label>Full name<input name="full_name" required value="{{ form.full_name or '' }}"></label>{{ field_error(errors, 'full_name') }}
+    <label>Work e-mail<input type="email" name="email" required value="{{ form.email or '' }}"></label>{{ field_error(errors, 'email') }}
+    <label>Username<input name="username" required value="{{ form.username or '' }}" autocomplete="username"></label>{{ field_error(errors, 'username') }}
+    <label>Department<select name="department">{% for d in departments %}<option{% if form.department == d %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+    <label>Password<input type="password" name="password" required autocomplete="new-password"></label>{{ field_error(errors, 'password') }}
+    <button class="btn btn-primary btn-block" type="submit">Create account</button>
+  </form>
+  <p class="auth-alt">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager %}
+{% block title %}Support{% endblock %}
+{% block header %}{% call page_head("Support", sub=total ~ " tickets") %}<a class="btn" href="{{ url_for('support.macros') }}">Reply macros</a>{% endcall %}{% endblock %}
+{% block content %}
+<div class="stat-strip"><a href="{{ url_for('support.tickets') }}" class="{{ 'on' if not status }}">All</a>{% for s in statuses %}<a href="{{ url_for('support.tickets', status=s) }}" class="{{ 'on' if status == s }}">{{ s|capitalize }} <b>{{ counts.get(s, 0) }}</b></a>{% endfor %}</div>
+<section class="card flush">
+  <form class="filters" method="get"><input type="hidden" name="status" value="{{ status }}"><input type="search" name="q" value="{{ q }}" placeholder="Ticket, subject or customer"><button class="btn">Search</button></form>
+  <div class="table-scroll"><table class="table"><thead><tr><th>Ticket</th><th>Subject</th><th>Customer</th><th>Priority</th><th>Assignee</th><th>Updated</th><th>Status</th></tr></thead><tbody>
+  {% for t in rows %}<tr><td><a href="{{ url_for('support.ticket', ticket_id=t.id) }}">{{ t.ticket_number }}</a></td><td class="truncate">{{ t.subject }}</td><td class="truncate">{{ t.customer }}</td><td>{{ t.priority|status }}</td><td>{{ t.assignee or '–' }}</td><td class="nowrap">{{ t.updated_at|ago }}</td><td>{{ t.status|status }}</td></tr>{% else %}<tr><td colspan="7" class="muted">No tickets.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="pad">{{ pager(page, pages, 'support.tickets', {'status': status, 'q': q}) }}</div>
+</section>
+{% endblock %}

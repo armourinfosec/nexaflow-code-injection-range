@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Reply macros{% endblock %}
+{% block header %}{{ page_head("Reply macros", crumbs=[("Support", url_for('support.tickets'))], sub="Saved replies with ticket and agent details filled in.") }}{% endblock %}
+{% block content %}
+<section class="card flush"><table class="table"><thead><tr><th>Macro</th><th>Category</th><th>Author</th><th>Updated</th><th>Visibility</th></tr></thead><tbody>
+{% for m in rows %}<tr><td><a href="{{ url_for('support.macro', macro_id=m.id) }}">{{ m.name }}</a></td><td>{{ m.category }}</td><td>{{ m.author or '–' }}</td><td class="nowrap">{{ m.updated_at|ago }}</td><td>{{ 'Team' if m.shared else 'Private' }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

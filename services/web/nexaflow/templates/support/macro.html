@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}{{ macro.name }}{% endblock %}
+{% block header %}{{ page_head(macro.name, crumbs=[("Support", url_for('support.tickets')), ("Reply macros", url_for('support.macros'))], sub=macro.category) }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('support.macro_save', macro_id=macro.id) }}" id="macro-form">{{ csrf() }}
+      <label>Reply text<textarea name="body" rows="12" class="code">{{ body }}</textarea></label>
+      <div class="form-row"><label>Preview with ticket<select name="sample_ticket">{% for t in tickets %}<option value="{{ t.id }}"{% if t.id == sample_ticket %} selected{% endif %}>{{ t.ticket_number }} · {{ t.subject }}</option>{% endfor %}</select></label><span></span></div>
+      {% if can('support.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('support.macro_preview', macro_id=macro.id) }}">{{ icon('eye') }} Preview</button><button class="btn btn-primary">Save macro</button></div>{% endif %}
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">As it will be inserted into the reply</span></div>
+      {% if preview.ok %}<pre class="macro-preview" id="macro-output">{{ preview.result.get('text', '') }}</pre>{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Placeholders</h3><ul>
+    <li><code>{% raw %}{{ ticket.number }}{% endraw %}</code>, <code>{% raw %}{{ ticket.subject }}{% endraw %}</code>, <code>{% raw %}{{ ticket.status }}{% endraw %}</code>, <code>{% raw %}{{ ticket.priority }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ ticket.customer_name }}{% endraw %}</code>, <code>{% raw %}{{ ticket.contact_first_name }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ agent.first_name }}{% endraw %}</code>, <code>{% raw %}{{ agent.full_name }}{% endraw %}</code>, <code>{% raw %}{{ agent.signature }}{% endraw %}</code></li></ul>
+    <p class="muted small">Filters such as <code>title</code>, <code>upper</code> and <code>default('there')</code> and <code>{% raw %}{% if %}{% endraw %}</code> blocks are supported. For security, some words are not allowed in macros.</p></aside>
+</div>
+{% endblock %}

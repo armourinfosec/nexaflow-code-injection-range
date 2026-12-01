@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% block title %}{{ r.request_number }}{% endblock %}
+{% block header %}{% call page_head(r.request_number, crumbs=[("Approvals", url_for('approvals.index'))], sub=r.description) %}{{ r.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-2-1">
+  <section class="card"><div class="card-head"><h2>Request</h2></div><dl class="kv">
+    <dt>Requester</dt><dd>{{ r.requester or '–' }}</dd><dt>Department</dt><dd>{{ r.department }}</dd><dt>Cost centre</dt><dd>{{ r.cost_center }}</dd>
+    <dt>Category</dt><dd>{{ r.category }}</dd><dt>Supplier</dt><dd>{{ r.vendor or '–' }}</dd><dt>Amount</dt><dd><b>{{ r.amount|money }}</b></dd>
+    <dt>Routed to</dt><dd>{{ r.routed_to or '–' }}</dd><dt>Current step</dt><dd>{{ r.step or '–' }}</dd><dt>Submitted</dt><dd>{{ r.created_at|datetime }}</dd><dt>Decided</dt><dd>{{ r.decided_at|datetime }}</dd></dl>
+    {% if r.status == 'pending' and can('approvals.act') %}
+    <form class="form mt" method="post" action="{{ url_for('approvals.decide', request_id=r.id) }}">{{ csrf() }}<label>Comment<textarea name="comment" rows="2"></textarea></label>
+      <div class="form-actions"><button class="btn" name="decision" value="rejected">Reject</button><button class="btn btn-primary" name="decision" value="approved">Approve</button></div></form>{% endif %}
+  </section>
+  <section class="card"><div class="card-head"><h2>History</h2></div><ul class="activity">{% for a in actions %}<li><span class="avatar sm">{{ (a.actor or 'NexaFlow')|initials }}</span><div><b>{{ a.actor or 'NexaFlow' }}</b> {{ a.decision }}{% if a.comment %}<div class="muted small">{{ a.comment }}</div>{% endif %}<div class="muted small">{{ a.acted_at|datetime }}</div></div></li>{% endfor %}</ul></section>
+</div>
+{% endblock %}

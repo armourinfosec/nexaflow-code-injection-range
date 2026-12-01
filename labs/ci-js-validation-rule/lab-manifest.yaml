@@ -1,0 +1,95 @@
+id: ci-js-validation-rule
+number: 10
+code: CI-02
+title: "Intake form validation: the Function constructor"
+category: expression
+difficulty: intermediate
+summary: >-
+  NexaFlow intake forms let operations staff attach a validation rule to each field, written as a
+  JavaScript-style expression such as value.length === 22 && value.startsWith('GB'). The form designer's
+  Test rule panel shows what the rule returned. The rules service builds a new JavaScript function from
+  the rule text with the Function constructor, so a rule is not limited to comparisons: it runs as
+  JavaScript inside the service, with Node.js globals in reach.
+objective: >-
+  Use a field validation rule to make the rules service read its node token, the file
+  /srv/worker/secrets/node-token, and return it in the Test rule result.
+application:
+  feature: "Workflows: intake form field validation (Test rule)"
+  route: /workflows/forms/[formId]
+  endpoint: POST /workflows/forms/<formId>/fields/<fieldId>/test
+  method: POST
+  vulnerable_parameter: validation_rule
+  other_parameters: [value]
+  accounts: [priya.raman]
+  start_path: /workflows/forms/1
+execution:
+  worker: rules-forms
+  image: worker-node
+  engine: "Function constructor (dynamic JavaScript evaluation)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per evaluation"
+  sandbox: "None: new Function() in the executor process"
+cwe:
+  primary: CWE-95
+  related: [CWE-94]
+learning_objectives:
+  - "Recognise a feature that turns user text into code: a rule language whose syntax is simply JavaScript."
+  - "Tell general code injection apart from template injection: the input is pasted into a function body, not into a template."
+  - "Confirm execution with harmless probes (string concatenation, typeof process) before going further."
+  - "Reach Node.js modules from evaluated code through process.mainModule.require or process.getBuiltinModule."
+  - "Explain why an interpreted, allow-listed rule language (parser plus evaluator) removes the vulnerability."
+prerequisites:
+  - "Basic JavaScript: expressions, typeof, calling a method."
+  - "Knowing that Node.js exposes process and modules such as fs to server-side code."
+  - "A browser; an intercepting proxy is optional."
+completion:
+  type: node-token
+  operation: validation.test
+  condition: >-
+    A Test rule request processed by rules-forms in its vulnerable build returns the rules service's
+    current node token in the rule result, and the token does not appear in anything you submitted.
+  evidence: >-
+    NexaFlow relays every rule test to the validator. The lab is solved when the response NexaFlow
+    received from rules-forms contains the per-reset node token, which exists only in a file inside that
+    worker.
+  submit: none
+reset:
+  procedure:
+    - "The validator writes a new node token to rules-forms and wipes its workspace; the mode is kept."
+    - "NexaFlow's intake forms and field rules are restored to their seeded state."
+    - "Observations and the solved state are cleared (your Academy progress is kept)."
+  web_datasets: [intake_forms]
+secure_implementation:
+  reference: services/worker-node/src/labs/validation_rule.js::secureTest
+  summary: >-
+    The rule is tokenised and parsed into a syntax tree by a small hand-written parser
+    (services/worker-node/src/safe/rule_language.js) that accepts only value, record.<field>, literals,
+    comparisons, && || !, + -, .length, six string methods, Number() and matches(value, 'NAME'). The tree
+    is interpreted over primitive values; nothing is compiled or executed as JavaScript, and the executor
+    additionally runs with --disallow-code-generation-from-strings.
+source_code:
+  vulnerable: services/worker-node/src/labs/validation_rule.js#vulnerable
+  secure: services/worker-node/src/labs/validation_rule.js#secure
+source_to_sink:
+  - "Priya edits a field on Workflows → Intake forms and submits the Test rule panel: validation_rule and a sample value (POST /workflows/forms/<formId>/fields/<fieldId>/test)."
+  - "NexaFlow forwards the rule, the value and the other fields of the sample record to rules-forms as validation.test."
+  - "The worker starts a fresh executor process and calls vulnerableTest() with the parameters."
+  - "vulnerableTest() builds new Function('value', 'record', 'matches', '\"use strict\"; return (' + rule + ');'): the rule text becomes the function body."
+  - "Calling the function runs the rule as JavaScript with the executor's globals (process, process.mainModule.require, process.getBuiltinModule); its return value is shown as 'Rule returned: …'."
+root_cause: >-
+  The rule "language" is JavaScript itself: user text is concatenated into source code and compiled with
+  the Function constructor, which is eval by another name. Wrapping the text in return ( … ) and
+  "use strict" changes nothing, because any expression, including calls into Node.js, is still valid
+  JavaScript. Running the code in its own process limits the damage but does not stop the injection.
+remediation:
+  - "Never build code from user input: no eval, new Function, setTimeout(string) or vm with untrusted text."
+  - "Define the rule language explicitly and interpret it: a tokenizer, a parser into an AST and an evaluator over an allow-list of operations and fields."
+  - "Expose only primitive data to rules, never live objects with prototypes and methods."
+  - "As defence in depth, start the evaluating process with --disallow-code-generation-from-strings and keep it isolated with no privileges or network."
+hints:
+  - "The Test rule panel shows whatever the rule returns. What does it show for 'nexa' + 'flow'? And for typeof process?"
+  - "If typeof process returns \"object\", the rule is running as server-side JavaScript in Node.js, not in your browser."
+  - "In a CommonJS program, process.mainModule.require (or process.getBuiltinModule in Node 22) loads any built-in module, including fs."
+  - "Try process.mainModule.require('fs').readFileSync('/srv/worker/secrets/node-token','utf8') as the rule."
+regression_test: services/worker-node/test/validation_rule.test.js
+walkthrough: walkthrough.md

@@ -1,0 +1,17 @@
+{
+  "name": "nexaflow-worker-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NexaFlow rule and automation evaluation worker (rules-forms, automation-runner)",
+  "license": "MIT",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "dependencies": {}
+}

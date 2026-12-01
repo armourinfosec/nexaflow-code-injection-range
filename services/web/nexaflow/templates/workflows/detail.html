@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}{{ wf.name }}{% endblock %}
+{% block header %}{% call page_head(wf.name, crumbs=[("Workflows", url_for('workflows.index'))], sub=wf.description) %}{{ wf.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="card"><div class="card-head"><h2>Steps</h2><span class="code-chip">{{ wf.trigger_event }}</span></div>
+    <ol class="steps">{% for s in steps %}<li><div class="grow"><b>{{ s.name }}</b><div class="muted small">{{ s.step_type|capitalize }}{% if s.approver_role %} · {{ s.approver_role|capitalize }} team{% endif %}{% if s.sla_hours %} · SLA {{ s.sla_hours }} h{% endif %}</div></div></li>{% endfor %}</ol></section>
+  <div class="stack">
+    <section class="card flush"><div class="card-head pad"><h2>Notifications</h2></div><table class="table"><tbody>
+    {% for n in notifications %}<tr><td><a href="{{ url_for('workflows.notification', workflow_id=wf.id, notification_id=n.id) }}">{{ n.name }}</a><div class="muted small">{{ n.step or '–' }} · {{ n.channel }}</div></td><td class="num muted small">{{ n.deliveries }} sent</td></tr>{% else %}<tr><td class="muted">No notifications.</td></tr>{% endfor %}
+    </tbody></table></section>
+    {% if rules %}<section class="card flush"><div class="card-head pad"><h2>Routing rules</h2><a class="small" href="{{ url_for('workflows.rules') }}">Edit rules</a></div><table class="table compact"><tbody>
+    {% for r in rules %}<tr><td>{{ r.name }}</td><td class="mono small">{{ r.condition }}</td><td>{{ r.route_to_role }}</td></tr>{% endfor %}
+    </tbody></table></section>{% endif %}
+  </div>
+</div>
+{% endblock %}

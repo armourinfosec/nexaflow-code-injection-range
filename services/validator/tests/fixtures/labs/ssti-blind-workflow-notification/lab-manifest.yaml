@@ -1,0 +1,17 @@
+id: ssti-blind-workflow-notification
+number: 4
+code: SSTI-04
+title: SSTI-04
+execution:
+  worker: render-notify
+completion:
+  type: submitted-secret
+  operation: notification.test
+  condition: fixture
+  evidence: fixture
+  submit: secret
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - notifications

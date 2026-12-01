@@ -1,0 +1,89 @@
+id: ssti-adv-sandboxed-campaign
+number: 7
+code: SSTI-07
+title: "Campaign emails: escaping a Twig sandbox through a helper"
+category: advanced
+difficulty: advanced
+summary: >-
+  Marketing writes campaign e-mails as Twig templates. NexaFlow renders them inside Twig's sandbox with a
+  strict allow-list of tags, filters and functions, so the usual tricks are refused. But the sandbox also
+  allows a convenience helper that the developers added for formatting, and that helper calls any PHP
+  function it is given. The sandbox checks which functions a template may call, not what they do.
+objective: >-
+  Read the campaign renderer's node token (the file /srv/worker/secrets/node-token on the rendering
+  service) and make it appear in a campaign preview.
+application:
+  feature: "Templates: campaign e-mail preview"
+  route: /templates/campaigns/[campaignId]
+  endpoint: POST /templates/campaigns/<campaignId>/preview
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [subject]
+  accounts: [elena.rossi]
+  start_path: /templates/campaigns/1
+execution:
+  worker: render-campaigns
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "Twig SandboxExtension (global sandbox, strict SecurityPolicy) with the fn() helper allowed"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Recognise a sandboxed template environment from its error messages and map its policy (tags, filters, functions)."
+  - "Understand what Twig's SecurityPolicy checks (names of tags, filters, functions, methods, properties) and what it cannot see (what an allowed function does)."
+  - "Find and abuse an unsafe template helper that dispatches to arbitrary PHP functions."
+  - "Explain why sandboxing only works when every exposed helper is narrow and side-effect free."
+prerequisites:
+  - "SSTI-02 (email template preview): Twig syntax and fingerprinting."
+  - "Basic PHP: built-in functions such as file_get_contents()."
+completion:
+  type: node-token
+  operation: campaign.preview
+  submit: none
+  condition: >-
+    A campaign preview rendered by the vulnerable build contains the render-campaigns node token for this
+    reset, and the token does not appear in the subject or body you sent.
+  evidence: >-
+    NexaFlow relays every preview (your subject and body, and the HTML returned) to the validator, which
+    looks for this reset's node token in the returned HTML. The token is only on the rendering service's
+    disk, never in the template context, so it can only appear if the template made PHP read it.
+reset:
+  procedure:
+    - "Wipe the render-campaigns workspace and write a new node token; the mode is kept."
+    - "Restore NexaFlow's campaigns to their seeded state."
+    - "Clear the lab's observations."
+  web_datasets: [campaigns]
+secure_implementation:
+  reference: services/worker-php/src/Labs/CampaignPreview.php::securePreview
+  summary: >-
+    The same global sandbox and strict policy, but the generic fn() helper is gone. Templates get only
+    narrow, fixed-purpose helpers (money(amount, currency), format_date(value, pattern), asset_url(name))
+    and a context of plain arrays, so nothing a template can call reaches an arbitrary PHP function.
+source_code:
+  vulnerable: services/worker-php/src/Labs/CampaignPreview.php#vulnerable
+  secure: services/worker-php/src/Labs/CampaignPreview.php#secure
+source_to_sink:
+  - "Marketing edits a campaign on Templates → Campaigns and clicks Preview (POST /templates/campaigns/<campaignId>/preview: subject, body)."
+  - "NexaFlow sends the subject and body to the render-campaigns service as a campaign.preview operation with a sample contact, offer and sender."
+  - "vulnerablePreview() builds a Twig environment with a global SandboxExtension and a strict SecurityPolicy that allows the functions fn, asset_url, money and format_date."
+  - "The sandbox approves {{ fn(...) }} because fn is on the allow-list."
+  - "Sink: the helper runs $name(...$args), any PHP function named by the template, with the template's arguments."
+root_cause: >-
+  A generic dispatch helper (call any PHP function by name) was exposed to user-authored templates. Twig's
+  sandbox decides which tags, filters, functions, methods and properties a template may use; it cannot
+  judge what an allowed function does. Allowing fn() effectively allows every PHP function.
+remediation:
+  - "Never expose generic dispatch (call_user_func, reflection, 'call this function by name') to templates."
+  - "Allow-list narrow helpers with a fixed purpose and validated arguments."
+  - "Keep the sandbox global and strict, and pass plain data (arrays and scalars), not objects with methods."
+  - "Review every function, filter and global added to a sandboxed environment as if it were an API exposed to the template author."
+hints:
+  - "Start with the basics: {{ 7*7 }} works, but many filters and functions are refused. Read the error messages: they name what is not allowed."
+  - "The template editor documents a few formatting helpers. Which of them looks more powerful than formatting needs?"
+  - "Try {{ fn('ucfirst', contact.first_name) }} and then {{ fn('phpversion') }}. What does fn() really do?"
+  - "file_get_contents() reads a file. Pass it /srv/worker/secrets/node-token through fn()."
+regression_test: services/worker-php/tests/CampaignPreviewTest.php
+walkthrough: walkthrough.md

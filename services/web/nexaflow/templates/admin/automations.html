@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, icon %}
+{% block title %}Automation{% endblock %}
+{% block header %}{% call page_head("Automation", sub="Scripts that run when business events happen. New and changed automations need administrator approval.") %}{% if can('automation.edit') %}<a class="btn btn-primary" href="{{ url_for('admin.automation_new') }}">{{ icon('plus') }} New automation</a>{% endif %}{% endcall %}{% endblock %}
+{% block content %}
+<section class="card flush"><div class="table-scroll"><table class="table" id="automations"><thead><tr><th>Automation</th><th>Trigger</th><th>Created by</th><th>Approved by</th><th class="num">Runs</th><th>Last run</th><th>Status</th></tr></thead><tbody>
+{% for a in rows %}<tr><td><a href="{{ url_for('admin.automation', automation_id=a.id) }}">{{ a.name }}</a><div class="muted small">{{ a.description }}</div></td><td><span class="code-chip">{{ a.trigger_event }}</span></td><td>{{ a.creator or '–' }}</td><td>{{ a.approver or '–' }}</td><td class="num">{{ a.runs }}</td><td class="nowrap">{{ a.last_run|ago if a.last_run else '–' }}</td><td>{{ a.status|status }}</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

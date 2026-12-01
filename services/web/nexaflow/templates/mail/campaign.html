@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}{{ campaign.name }}{% endblock %}
+{% block header %}{% call page_head(campaign.name, crumbs=[("Campaigns", url_for('mail.campaigns'))], sub="Audience: " ~ campaign.audience_segment) %}{{ campaign.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('mail.campaign_save', campaign_id=campaign.id) }}" id="campaign-form">{{ csrf() }}
+      <label>Subject<input name="subject" value="{{ subject }}" maxlength="300" required></label>
+      <label>Body (HTML)<textarea name="body" rows="16" class="code">{{ body }}</textarea></label>
+      <div class="form-row"><label>Preview for contact<select name="sample_contact">{% for p in contacts %}<option value="{{ p.id }}"{% if p.id == sample_contact %} selected{% endif %}>{{ p.full_name }} · {{ p.company }}</option>{% endfor %}</select></label><span></span></div>
+      <div class="form-actions"><button class="btn" formaction="{{ url_for('mail.campaign_preview', campaign_id=campaign.id) }}">{{ icon('eye') }} Preview</button>{% if can_edit %}<button class="btn btn-primary">Save campaign</button>{% endif %}</div>
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">Personalised for the selected contact</span></div>
+      {% if preview.ok %}<div class="preview-subject"><small>Subject</small>{{ preview.result.get('subject', '') }}</div>{{ doc_frame(preview.result.get('html', ''), "Campaign preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Personalisation</h3>
+    <p>Use double braces for contact and offer details, and <code>{% raw %}{% if %}{% endraw %}</code> blocks for optional paragraphs.</p>
+    <ul><li><code>{% raw %}{{ contact.first_name }}{% endraw %}</code>, <code>{% raw %}{{ contact.company }}{% endraw %}</code></li>
+      <li><code>{% raw %}{{ offer.code }}{% endraw %}</code>, <code>{% raw %}{{ offer.discount }}{% endraw %}</code>, <code>{% raw %}{{ offer.expires }}{% endraw %}</code></li>
+      <li><code>{% raw %}{{ sender.name }}{% endraw %}</code></li></ul>
+    <h3 class="mt">Filters</h3><p><code>upper</code>, <code>lower</code>, <code>default</code>, <code>number_format</code>, <code>escape</code>, <code>join</code>, <code>date</code></p>
+    <h3 class="mt">Formatting helpers</h3><ul><li><code>{% raw %}{{ asset_url('logo-email.png') }}{% endraw %}</code> brand images</li><li><code>{% raw %}{{ fn('ucfirst', contact.first_name) }}{% endraw %}</code> text formatting</li></ul>
+  </aside>
+</div>
+{% endblock %}

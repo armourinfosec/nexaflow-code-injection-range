@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}Email templates{% endblock %}
+{% block header %}{{ page_head("Email templates", sub="Transactional and notification e-mails sent to customers.") }}{% endblock %}
+{% block content %}
+<div class="stat-strip">{% for key, label in [("", "All"), ("transactional", "Transactional"), ("notification", "Notifications")] %}<a href="{{ url_for('mail.index', category=key) if key else url_for('mail.index') }}" class="{{ 'on' if category == key }}">{{ label }}</a>{% endfor %}</div>
+<section class="card flush"><table class="table"><thead><tr><th>Template</th><th>Subject</th><th>Category</th><th>Last edited</th></tr></thead><tbody>
+{% for t in rows %}<tr><td><a href="{{ url_for('mail.edit', template_id=t.id) }}">{{ t.name }}</a>{% if t.is_system %} <span class="pill pill-muted">System</span>{% endif %}<div class="muted small mono">{{ t.key }}</div></td><td class="truncate wide">{{ t.subject }}</td><td>{{ t.category|capitalize }}</td><td class="nowrap">{{ t.updated_at|ago }}<div class="muted small">{{ t.editor or '' }}</div></td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

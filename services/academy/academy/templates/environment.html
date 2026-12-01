@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Environment{% endblock %}
+{% block content %}
+<h1>Environment</h1>
+<p class="muted">Each lab evaluates templates and expressions in its own worker container. The figures below are
+  reported by the workers themselves from <code>/proc</code> and the cgroup filesystem, not copied from configuration.</p>
+
+{% set online_n = entries | selectattr('online') | list | length %}
+<div class="grid thirds page-block">
+  <div class="card card-pad kpi"><span class="dot {{ 'ok' if env and env.web else 'bad' }}"></span>
+    <div><strong>NexaFlow business application</strong><span class="small muted">{{ 'Online' if env and env.web else 'Unreachable' }}</span></div></div>
+  <div class="card card-pad kpi"><span class="dot {{ 'ok' if env else 'bad' }}"></span>
+    <div><strong>Validator</strong><span class="small muted">{{ 'Online' if env else 'Unreachable: is the range running?' }}</span></div></div>
+  <div class="card card-pad kpi"><span class="dot {{ 'ok' if online_n == entries | length else ('warn' if online_n else 'bad') }}"></span>
+    <div><strong>Lab workers</strong><span class="small muted">{{ online_n }} of {{ entries | length }} online</span></div></div>
+</div>
+
+<section class="card card-pad page-block">
+  <h2>Worker isolation, as reported by each worker</h2>
+  <div class="tbl-wrap">
+  <table class="tbl env-tbl">
+    <thead>
+      <tr><th>Worker</th><th>Lab</th><th>Runtime</th><th>User</th><th>Root FS</th><th>Capabilities</th><th>No new privs</th><th>pids.max</th><th>memory.max</th><th>cpu.max</th><th>Internet</th><th>Metadata</th><th>Host</th><th>Docker socket</th></tr>
+    </thead>
+    <tbody>
+      {% for e in entries %}
+        {% set i = e.info or {} %}
+        <tr class="{{ 'row-off' if not e.online }}">
+          <td><span class="dot {{ 'ok' if e.online else 'bad' }}"></span> <code>{{ e.worker }}</code></td>
+          <td><a href="{{ url_for('academy.lab_detail', lab_id=e.lab.id) }}">{{ e.lab.lab_code }}</a></td>
+          {% if e.online and e.info %}
+            <td>{{ i.runtime or '—' }}</td>
+            <td><code>{{ i.uid }}:{{ i.gid }}</code></td>
+            <td>{{ 'read-only' if i.read_only_root else 'writable' }}</td>
+            <td><code>{{ i.cap_eff }}</code></td>
+            <td>{{ 'yes' if i.no_new_privs else 'no' }}</td>
+            <td>{{ i.pids_max }}</td>
+            <td>{{ i.memory_max }}</td>
+            <td>{{ i.cpu_max }}</td>
+            <td>{% if i.internet_reachable %}<span class="bad">reachable</span>{% else %}<span class="good">blocked</span>{% endif %}</td>
+            <td>{% if i.metadata_reachable %}<span class="bad">reachable</span>{% else %}<span class="good">blocked</span>{% endif %}</td>
+            <td>{% if i.host_reachable %}<span class="bad">reachable</span>{% else %}<span class="good">blocked</span>{% endif %}</td>
+            <td>{% if i.docker_socket %}<span class="bad">present</span>{% else %}<span class="good">absent</span>{% endif %}</td>
+          {% else %}
+            <td colspan="12" class="muted">{{ e.error or 'Offline' }}</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<div class="grid halves">
+  <section class="card card-pad">
+    <h2>Controls in place</h2>
+    <ul class="clean">
+      <li>NexaFlow never evaluates a template or expression itself: every lab hands its input to a separate worker container.</li>
+      <li>One worker per lab: uid 10001, read-only root filesystem, tmpfs only, no volumes, no Docker socket.</li>
+      <li>All capabilities dropped, <code>no-new-privileges</code>, CPU, memory and process limits.</li>
+      <li>Workers sit on an internal Docker network with an isolated gateway: no internet, no host services, no cloud metadata, no external DNS, and no route to the database.</li>
+      <li>Every evaluation runs in a child process with CPU, memory and wall-clock limits.</li>
+      <li>Only the gateway publishes ports, on <code>127.0.0.1</code>.</li>
+    </ul>
+  </section>
+  <section class="card card-pad">
+    <h2>Stop and remove everything</h2>
+    <p>From the project folder:</p>
+    <pre><code>./nexaflow down</code></pre>
+    <p class="muted small">Stops and removes every container, network, volume and image of the range. See
+      <a href="{{ url_for('academy.docs_page', slug='security-model') }}">Security model</a> for the full list of controls and known limits.</p>
+  </section>
+</div>
+{% endblock %}

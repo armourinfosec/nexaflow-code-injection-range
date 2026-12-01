@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}{{ inv.invoice_number }}{% endblock %}
+{% block header %}{% call page_head(inv.invoice_number, crumbs=[("Invoices", url_for('invoices.index'))], sub=customer.name ~ " · issued " ~ inv.issue_date|date ~ " · due " ~ inv.due_date|date) %}{{ inv.status|status }}{% if inv.status == 'draft' and can('invoices.edit') %}<form class="inline" method="post" action="{{ url_for('invoices.send', number=inv.invoice_number) }}">{{ csrf() }}<button class="btn btn-primary">{{ icon('send') }} Send invoice</button></form>{% endif %}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush"><div class="card-head pad"><h2>Lines</h2><span class="muted small">{{ inv.currency }}</span></div>
+      <div class="table-scroll"><table class="table"><thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">VAT</th><th class="num">Amount</th></tr></thead><tbody>
+      {% for l in lines %}<tr><td>{{ l.description }}</td><td class="num">{{ l.quantity|number }}</td><td class="num">{{ l.unit_price|money }}</td><td class="num">{{ l.tax_rate|number }}%</td><td class="num">{{ l.line_total|money }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <div class="pad"><table class="totals"><tr><td>Subtotal</td><td>{{ inv.subtotal|money }}</td></tr>{% if inv.discount_total > 0 %}<tr><td>Discount</td><td>-{{ inv.discount_total|money }}</td></tr>{% endif %}<tr><td>VAT</td><td>{{ inv.tax_total|money }}</td></tr><tr class="grand"><td>Total</td><td>{{ inv.total|money }}</td></tr><tr><td>Paid</td><td>{{ inv.paid|money }}</td></tr><tr class="grand"><td>Balance due</td><td id="balance">{{ inv.balance|money }}</td></tr></table></div>
+    </section>
+    <section class="card"><div class="card-head"><h2>Notes to customer</h2><span class="muted small">Printed under the line items</span></div>
+      {% if invoice_can_edit(inv) %}
+      <form class="form" method="post" action="{{ url_for('invoices.save_note', number=inv.invoice_number) }}" id="note-form">{{ csrf() }}
+        <textarea name="customer_note" rows="4" maxlength="2000">{{ note if note is not none else inv.customer_note }}</textarea>
+        <div class="form-actions"><button class="btn" formaction="{{ url_for('invoices.preview', number=inv.invoice_number) }}">{{ icon('eye') }} Preview invoice</button><button class="btn btn-primary">Save note</button></div>
+      </form>
+      {% else %}<p>{{ inv.customer_note or 'No note.' }}</p>{% endif %}
+    </section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Invoice preview</h2><span class="muted small">As the customer will see it</span></div>
+      {% if preview.ok %}{{ doc_frame(preview.result.get('html', ''), "Invoice preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <div class="stack">
+    <section class="card"><div class="card-head"><h2>Customer</h2></div><dl class="kv tight"><dt>Name</dt><dd><a href="{{ url_for('customers.detail', customer_id=customer.id) }}">{{ customer.name }}</a></dd><dt>Account</dt><dd>{{ customer.account_number }}</dd><dt>Billing</dt><dd>{{ customer.billing_email }}</dd><dt>PO ref</dt><dd>{{ inv.po_reference or '–' }}</dd><dt>Terms</dt><dd>{{ customer.payment_terms_days }} days</dd></dl></section>
+    <section class="card"><div class="card-head"><h2>Payments</h2></div>
+      <ul class="mini-list" id="payments">{% for p in payments %}<li><span>{{ p.paid_at|date }} · {{ p.method }}<br><span class="muted small">{{ p.reference or '' }} {{ p.recorded_by_name or '' }}</span></span><b>{{ p.amount|money }}</b></li>{% else %}<li class="muted">No payments recorded.</li>{% endfor %}</ul>
+      {% if can('payments.record') and inv.status in ('sent', 'overdue') %}
+      <form class="form mt" method="post" action="{{ url_for('invoices.record_payment', number=inv.invoice_number) }}" id="payment-form">{{ csrf() }}
+        <label>Amount received<input name="amount" value="{{ '%.2f'|format(inv.balance) }}" inputmode="decimal" required></label>
+        <label>Method<select name="method">{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></label>
+        <label>Reference<input name="reference" maxlength="60" placeholder="Bank reference"></label>
+        <button class="btn btn-primary btn-block">Record payment</button>
+      </form>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Payment terms</h2></div><p class="small muted">{{ inv.terms }}</p></section>
+  </div>
+</div>
+{% endblock %}

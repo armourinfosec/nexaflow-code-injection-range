@@ -1,0 +1,11 @@
+<div class="mail-preview mail-preview--campaign">
+  <div class="mail-preview__header">
+    <div class="mail-preview__row"><span class="mail-preview__label">From</span> {{ sender.name }} &lt;{{ sender.email }}&gt;</div>
+    <div class="mail-preview__row"><span class="mail-preview__label">To</span> {{ contact.first_name }} {{ contact.last_name }} &lt;{{ contact.email }}&gt;</div>
+    <div class="mail-preview__row"><span class="mail-preview__label">Subject</span> <strong>{{ subject }}</strong></div>
+  </div>
+  <div class="mail-preview__body">
+{{ body_html|raw }}
+  </div>
+  <div class="mail-preview__footer">You are receiving this e-mail because you are a customer of {{ sender.company }}. Manage your preferences at any time.</div>
+</div>

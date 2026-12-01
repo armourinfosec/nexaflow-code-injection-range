@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}{{ tpl.name }}{% endblock %}
+{% block header %}{{ page_head(tpl.name, crumbs=[("Email templates", url_for('mail.index'))], sub=tpl.category|capitalize ~ " · " ~ tpl.locale) }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('mail.save', template_id=tpl.id) }}" id="template-form">{{ csrf() }}
+      <input type="hidden" name="template_id" value="{{ tpl.id }}">
+      <label>Subject<input name="subject" value="{{ subject }}" maxlength="300" required></label>
+      <label>Body<textarea name="body" rows="14" class="code">{{ body }}</textarea></label>
+      <div class="form-row"><label>Preview with customer<select name="sample_customer">{% for c in customers %}<option value="{{ c.id }}"{% if c.id == sample_customer %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label><span></span></div>
+      <div class="form-actions"><button class="btn" formaction="{{ url_for('mail.preview') }}">{{ icon('eye') }} Preview</button>{% if can('templates.edit') %}<button class="btn btn-primary">Save template</button>{% endif %}</div>
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">Rendered with sample customer data</span></div>
+      {% if preview.ok %}<div class="preview-subject"><small>Subject</small>{{ preview.result.get('subject', '') }}</div>{{ doc_frame(preview.result.get('html', ''), "E-mail preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Merge tags</h3><p>Insert customer and invoice details with a tag in braces. Tags are replaced when the e-mail is sent.</p><ul>{% for t in merge_tags %}<li><code>{{ t }}</code></li>{% endfor %}</ul></aside>
+</div>
+{% endblock %}

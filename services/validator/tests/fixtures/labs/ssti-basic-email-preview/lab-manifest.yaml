@@ -1,0 +1,17 @@
+id: ssti-basic-email-preview
+number: 2
+code: SSTI-02
+title: SSTI-02
+execution:
+  worker: render-mail
+completion:
+  type: designated-value
+  operation: email.preview
+  condition: fixture
+  evidence: fixture
+  submit: engine
+reset:
+  procedure:
+  - fixture
+  web_datasets:
+  - email_templates

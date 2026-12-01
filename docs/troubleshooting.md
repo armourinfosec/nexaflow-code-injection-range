@@ -1,0 +1,64 @@
+# Troubleshooting
+
+## `Docker Engine 28 or newer is required`
+
+The lab network uses the `isolated` gateway mode added in Docker Engine 28. Upgrade Docker
+(`docker version --format '{{.Server.Version}}'`). Do not remove the option: without it the workers could
+reach services on the host.
+
+## `Port 8580 is already in use`
+
+Another program (or another range) uses the port. Free it, or set `APP_PORT` / `DASHBOARD_PORT` in `.env`
+and run `./nexaflow up` again. The other ranges use 8280/8290 (XSS), 8380/8390 (SQLi) and 8480/8490 (OS
+command injection), so they can run side by side.
+
+## `all predefined address pools have been fully subnetted` or `Pool overlaps with other one`
+
+Docker could not create a network. The range pins its subnets (`172.30.50–53.0/24`, tests `172.30.56–59.0/24`)
+for hosts whose VPN routes cover all of IPv4. If they collide with a network on your machine, change
+`EDGE_SUBNET`, `FRONT_SUBNET`, `CORE_SUBNET` and `LABNET_SUBNET` in `.env`, then `./nexaflow down && ./nexaflow up`.
+
+## The build fails while downloading packages
+
+Images download pinned packages (pip, Composer, Maven) during the build. On VPN hosts with MTU problems the
+default `BUILD_NETWORK=host` usually helps. If your Docker forbids host networking for builds, set
+`BUILD_NETWORK=default`. The running range never needs the internet.
+
+## `Services did not become ready`
+
+Run `./nexaflow status` and `./nexaflow logs <service>`. The first start of `db` takes a few seconds to load
+the seed. The Java workers (`render-docs`, `render-contracts`, `rules-approvals`) take up to 20 s.
+
+## NexaFlow says "The service is temporarily unavailable"
+
+The lab worker behind that feature is not running or is restarting. Check `./nexaflow status`, then
+`./nexaflow reset <lab-id>` to recreate it.
+
+## NexaFlow says "The request took too long to process"
+
+The evaluation exceeded its time budget (5 s for previews, 3 s for rules, 12 s for exports) and was stopped.
+This is the isolation working. In SSTI-05 a delay must finish **within** the budget to count.
+
+## A lab does not turn *Solved*
+
+* Check the lab page's side card: it must say *running vulnerable*. Observations made against the patched
+  build never solve a lab. Use **Launch lab** to switch back.
+* The value must come from the server. Typing the expected number or token into the form does not count:
+  values that appear in your input are ignored.
+* SSTI-02 also needs the engine named in **Check your solution**. SSTI-04 needs the extracted password
+  submitted there.
+* CI-05 counts only runs triggered by a payment (an event), not by anything else.
+* After `./nexaflow reset <lab-id>` the operands, secrets and node token change.
+
+## The Academy shows a worker as offline
+
+`./nexaflow logs <worker>` shows why. Recreate it with `./nexaflow reset <lab-id>`. The validator reseeds a
+restarted worker with the same values within 5 s.
+
+## Start again from scratch
+
+```bash
+./nexaflow down      # removes containers, networks, volumes and images
+rm .env              # optional: new random secrets
+./nexaflow up
+```

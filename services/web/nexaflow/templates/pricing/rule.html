@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}{{ rule.name if rule else 'New pricing rule' }}{% endblock %}
+{% block header %}{{ page_head(rule.name if rule else 'New pricing rule', crumbs=[("Pricing rules", url_for('pricing.index'))], sub=("Priority " ~ rule.priority ~ " · applies to " ~ rule.scope ~ ((": " ~ rule.scope_value) if rule.scope_value else "")) if rule else "Discount formulas return the discount amount for a quote.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('pricing.rule_save', rule_id=rule.id) if rule else url_for('pricing.create') }}" id="pricing-form">{{ csrf() }}
+      {% if not rule %}<div class="form-row"><label>Name<input name="name" maxlength="120" required></label><label>Applies to<select name="scope">{% for s in scopes %}<option>{{ s }}</option>{% endfor %}</select></label></div>{% endif %}
+      <label>Discount formula<textarea name="formula" rows="3" class="code short">{{ formula }}</textarea></label>
+      {% if rule %}<label class="check"><input type="checkbox" name="enabled"{% if rule.enabled %} checked{% endif %}> Rule is active</label>{% endif %}
+      <fieldset><legend>Test against a sample quote</legend>
+        <div class="form-row"><label>Quote subtotal (GBP)<input name="subtotal" value="{{ quote.subtotal }}" inputmode="decimal"></label><label>Units<input name="quantity" value="{{ quote.quantity }}" inputmode="numeric"></label></div>
+        <div class="form-row"><label>Customer segment<select name="segment">{% for s in segments %}<option{% if s == quote.customer.segment %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label><label>Region<select name="region">{% for r in regions %}<option{% if r == quote.customer.region %} selected{% endif %}>{{ r }}</option>{% endfor %}</select></label></div>
+        <label>Years as a customer<input name="years" value="{{ quote.customer.years }}" inputmode="numeric"></label>
+      </fieldset>
+      {% if can('pricing.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('pricing.rule_test', rule_id=rule.id) if rule else url_for('pricing.new_test') }}">{{ icon('beaker') }} Test rule</button><button class="btn btn-primary">{{ 'Save rule' if rule else 'Create rule' }}</button></div>{% endif %}
+    </form></section>
+    {% if outcome %}{% if outcome[0] == 'error' %}<div id="rule-result">{{ alert('error', outcome[1]) }}</div>{% else %}<div class="result-box {{ outcome[0] }}" id="rule-result"><div class="result-title mono">{{ outcome[1] }}</div><p>{{ outcome[2] }}</p></div>{% endif %}{% endif %}
+  </div>
+  <aside class="help"><h3>Writing formulas</h3><p>A formula returns the discount amount in GBP.</p><ul>
+    <li><code>subtotal</code>, <code>quantity</code></li><li><code>customer.segment</code>, <code>customer.region</code>, <code>customer.years</code></li>
+    <li><code>min()</code>, <code>max()</code>, <code>round()</code></li><li><code>x if condition else y</code></li></ul>
+    <p class="muted small">Example: <code>subtotal * 0.05 if customer.segment == 'Gold' else 0</code></p></aside>
+</div>
+{% endblock %}

@@ -1,0 +1,515 @@
+{
+ "version": 1,
+ "values": [
+  {
+   "name": "labs total",
+   "group": "labs",
+   "value": 13,
+   "source": "labs/*/lab-manifest.yaml",
+   "unit": "labs"
+  },
+  {
+   "name": "SSTI labs",
+   "group": "labs",
+   "value": 8,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "general code injection labs",
+   "group": "labs",
+   "value": 5,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "basic SSTI labs",
+   "group": "labs",
+   "value": 2,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "template context labs",
+   "group": "labs",
+   "value": 1,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "blind SSTI labs",
+   "group": "labs",
+   "value": 2,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "advanced SSTI labs",
+   "group": "labs",
+   "value": 3,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "expression evaluation labs",
+   "group": "labs",
+   "value": 4,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "scripting interfaces labs",
+   "group": "labs",
+   "value": 1,
+   "source": "labs/*/lab-manifest.yaml (category)",
+   "unit": "labs"
+  },
+  {
+   "name": "beginner labs",
+   "group": "labs",
+   "value": 2,
+   "source": "labs/*/lab-manifest.yaml (difficulty)",
+   "unit": "labs"
+  },
+  {
+   "name": "intermediate labs",
+   "group": "labs",
+   "value": 5,
+   "source": "labs/*/lab-manifest.yaml (difficulty)",
+   "unit": "labs"
+  },
+  {
+   "name": "advanced labs",
+   "group": "labs",
+   "value": 6,
+   "source": "labs/*/lab-manifest.yaml (difficulty)",
+   "unit": "labs"
+  },
+  {
+   "name": "hints per lab",
+   "group": "labs",
+   "value": 4,
+   "source": "labs/*/lab-manifest.yaml (hints; SSTI-01 has 3)",
+   "unit": "hints"
+  },
+  {
+   "name": "labs per worker container",
+   "group": "labs",
+   "value": 1,
+   "source": "docker-compose.yml",
+   "unit": "labs"
+  },
+  {
+   "name": "Jinja2 version",
+   "group": "engines",
+   "value": "3.1.6",
+   "source": "services/worker-python/requirements.txt"
+  },
+  {
+   "name": "Django version",
+   "group": "engines",
+   "value": "5.2.19",
+   "source": "services/worker-python/requirements.txt"
+  },
+  {
+   "name": "Twig version",
+   "group": "engines",
+   "value": "3.31.1",
+   "source": "services/worker-php/composer.lock"
+  },
+  {
+   "name": "FreeMarker version",
+   "group": "engines",
+   "value": "2.3.34",
+   "source": "services/worker-java/pom.xml"
+  },
+  {
+   "name": "spring-expression version",
+   "group": "engines",
+   "value": "6.2.1",
+   "source": "services/worker-java/pom.xml"
+  },
+  {
+   "name": "designated operand minimum",
+   "group": "validation",
+   "value": 1000,
+   "source": "services/validator/validator/rules.py"
+  },
+  {
+   "name": "designated operand maximum",
+   "group": "validation",
+   "value": 9999,
+   "source": "services/validator/validator/rules.py"
+  },
+  {
+   "name": "node token length",
+   "group": "validation",
+   "value": 32,
+   "source": "services/validator/validator/rules.py",
+   "unit": "hex characters"
+  },
+  {
+   "name": "relay password length",
+   "group": "validation",
+   "value": 8,
+   "source": "services/validator/validator/rules.py",
+   "unit": "characters"
+  },
+  {
+   "name": "timing threshold",
+   "group": "validation",
+   "value": 4000,
+   "source": "labs/ssti-blind-document-export/lab-manifest.yaml",
+   "unit": "ms"
+  },
+  {
+   "name": "timing ceiling",
+   "group": "validation",
+   "value": 14000,
+   "source": "services/validator/validator/manifests.py",
+   "unit": "ms"
+  },
+  {
+   "name": "calibrated delay payload duration",
+   "group": "validation",
+   "value": 6.3,
+   "source": "services/worker-java tests (13000 x 13000 nested <#list>)",
+   "unit": "s"
+  },
+  {
+   "name": "academy status poll",
+   "group": "validation",
+   "value": 3,
+   "source": "services/academy/academy/static/academy.js",
+   "unit": "s"
+  },
+  {
+   "name": "validator reconcile interval",
+   "group": "validation",
+   "value": 5,
+   "source": "services/validator/validator/config.py",
+   "unit": "s"
+  },
+  {
+   "name": "observation relay timeout",
+   "group": "validation",
+   "value": 2,
+   "source": "services/web/nexaflow/workers.py",
+   "unit": "s"
+  },
+  {
+   "name": "queue runner poll",
+   "group": "validation",
+   "value": 1.5,
+   "source": "services/web/nexaflow/jobs.py",
+   "unit": "s"
+  },
+  {
+   "name": "preview and test budget",
+   "group": "execution",
+   "value": 5,
+   "source": "docs/architecture.md, worker sources",
+   "unit": "s"
+  },
+  {
+   "name": "rule evaluation budget",
+   "group": "execution",
+   "value": 3,
+   "source": "docs/architecture.md, worker sources",
+   "unit": "s"
+  },
+  {
+   "name": "automation run budget",
+   "group": "execution",
+   "value": 5,
+   "source": "docs/architecture.md, worker sources",
+   "unit": "s"
+  },
+  {
+   "name": "document export budget",
+   "group": "execution",
+   "value": 12,
+   "source": "docs/architecture.md, worker sources",
+   "unit": "s"
+  },
+  {
+   "name": "node vm timeout",
+   "group": "execution",
+   "value": 1,
+   "source": "services/worker-node/src/labs/automation_script.js",
+   "unit": "s"
+  },
+  {
+   "name": "template input cap",
+   "group": "execution",
+   "value": 20000,
+   "source": "worker sources",
+   "unit": "characters"
+  },
+  {
+   "name": "formula rule condition input cap",
+   "group": "execution",
+   "value": 500,
+   "source": "worker sources",
+   "unit": "characters"
+  },
+  {
+   "name": "script input cap",
+   "group": "execution",
+   "value": 8000,
+   "source": "worker sources",
+   "unit": "characters"
+  },
+  {
+   "name": "output cap",
+   "group": "execution",
+   "value": 64,
+   "source": "worker sources",
+   "unit": "KB"
+  },
+  {
+   "name": "python executor address space",
+   "group": "execution",
+   "value": 384,
+   "source": "services/worker-python/nexaflow_worker/executor.py",
+   "unit": "MB"
+  },
+  {
+   "name": "node executor heap",
+   "group": "execution",
+   "value": 64,
+   "source": "services/worker-node/src/server.js",
+   "unit": "MB"
+  },
+  {
+   "name": "php executor memory limit",
+   "group": "execution",
+   "value": 64,
+   "source": "services/worker-php/src/Worker/Executor.php",
+   "unit": "MB"
+  },
+  {
+   "name": "java executor heap",
+   "group": "execution",
+   "value": 128,
+   "source": "services/worker-java/src/main/java/com/nexaflow/worker/ExecutorClient.java",
+   "unit": "MB"
+  },
+  {
+   "name": "worker uid",
+   "group": "isolation",
+   "value": 10001,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "worker read-only root",
+   "group": "isolation",
+   "value": true,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "worker capabilities",
+   "group": "isolation",
+   "value": "none",
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "worker CPU limit",
+   "group": "isolation",
+   "value": 0.5,
+   "source": "docker-compose.yml",
+   "unit": "CPU"
+  },
+  {
+   "name": "worker memory limit",
+   "group": "isolation",
+   "value": 192,
+   "source": "docker-compose.yml (PHP 160, Java 384)",
+   "unit": "MB"
+  },
+  {
+   "name": "worker process limit",
+   "group": "isolation",
+   "value": 64,
+   "source": "docker-compose.yml (Java 128)",
+   "unit": "processes"
+  },
+  {
+   "name": "worker tmpfs workspace",
+   "group": "isolation",
+   "value": 16,
+   "source": "docker-compose.yml",
+   "unit": "MB"
+  },
+  {
+   "name": "lab network internal",
+   "group": "isolation",
+   "value": true,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "lab network gateway isolated",
+   "group": "isolation",
+   "value": true,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "published ports",
+   "group": "isolation",
+   "value": 2,
+   "source": "docker-compose.yml (gateway only, 127.0.0.1)",
+   "unit": "ports"
+  },
+  {
+   "name": "NexaFlow port",
+   "group": "isolation",
+   "value": 8580,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "Academy port",
+   "group": "isolation",
+   "value": 8590,
+   "source": "docker-compose.yml"
+  },
+  {
+   "name": "minimum Docker Engine",
+   "group": "isolation",
+   "value": 28,
+   "source": "nexaflow"
+  },
+  {
+   "name": "idle memory",
+   "group": "isolation",
+   "value": 952,
+   "source": "docker stats on the build host (19 containers)",
+   "unit": "MiB"
+  },
+  {
+   "name": "session lifetime",
+   "group": "application",
+   "value": 8,
+   "source": "services/web/nexaflow/config.py",
+   "unit": "hours"
+  },
+  {
+   "name": "published accounts",
+   "group": "application",
+   "value": 7,
+   "source": ".env.example, services/db/init/02-seed.sql",
+   "unit": "accounts"
+  },
+  {
+   "name": "lab account password",
+   "group": "application",
+   "value": "NexaFlow!2026",
+   "source": ".env.example"
+  },
+  {
+   "name": "seed customers",
+   "group": "application",
+   "value": 40,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "seed invoices",
+   "group": "application",
+   "value": 180,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "seed users",
+   "group": "application",
+   "value": 16,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "seed workflows",
+   "group": "application",
+   "value": 6,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "seed support tickets",
+   "group": "application",
+   "value": 70,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "seed audit entries",
+   "group": "application",
+   "value": 600,
+   "source": "services/db/init/02-seed.sql"
+  },
+  {
+   "name": "python worker tests passing",
+   "group": "tests",
+   "value": 45,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "php worker tests passing",
+   "group": "tests",
+   "value": 44,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "java worker tests passing",
+   "group": "tests",
+   "value": 38,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "node worker tests passing",
+   "group": "tests",
+   "value": 31,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "validator tests passing",
+   "group": "tests",
+   "value": 30,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "academy tests passing",
+   "group": "tests",
+   "value": 23,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "NexaFlow application tests passing",
+   "group": "tests",
+   "value": 52,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "end-to-end tests passing",
+   "group": "tests",
+   "value": 80,
+   "source": "./nexaflow test",
+   "unit": "tests"
+  },
+  {
+   "name": "host isolation checks passing",
+   "group": "tests",
+   "value": 260,
+   "source": "tools/verify_isolation.py",
+   "unit": "checks"
+  },
+  {
+   "name": "self-test steps passing",
+   "group": "tests",
+   "value": 6,
+   "source": "main.py --self-test",
+   "unit": "steps"
+  }
+ ]
+}

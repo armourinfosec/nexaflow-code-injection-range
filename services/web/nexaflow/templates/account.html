@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf %}
+{% block title %}My account{% endblock %}
+{% block header %}{{ page_head("My account") }}{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="card"><div class="profile-head"><span class="avatar lg">{{ current_user.full_name|initials }}</span><div><h2>{{ current_user.full_name }}</h2><div class="muted">{{ current_user.title }} · {{ current_user.department }}</div></div></div>
+    <dl class="kv"><dt>Username</dt><dd>{{ current_user.username }}</dd><dt>E-mail</dt><dd>{{ current_user.email }}</dd><dt>Role</dt><dd>{{ current_user.role|capitalize }}</dd><dt>Last sign-in</dt><dd>{{ current_user.last_login_at|datetime }}</dd></dl></section>
+  <section class="card"><div class="card-head"><h2>Change password</h2></div>
+    <form class="form" method="post">{{ csrf() }}<label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label><label>New password<input type="password" name="new_password" required autocomplete="new-password"></label><div class="form-actions"><button class="btn btn-primary">Update password</button></div></form></section>
+</div>
+<section class="card flush"><div class="card-head pad"><h2>Your recent activity</h2></div><table class="table"><tbody>{% for r in recent %}<tr><td class="nowrap">{{ r.occurred_at|datetime }}</td><td>{{ r.action }}</td><td class="muted">{{ r.entity_type }} {{ r.entity_id }}</td></tr>{% else %}<tr><td class="muted">No activity yet.</td></tr>{% endfor %}</tbody></table></section>
+{% endblock %}

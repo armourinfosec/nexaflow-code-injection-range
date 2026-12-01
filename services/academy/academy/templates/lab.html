@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}{{ lab.lab_code }} · {{ lab.title }}{% endblock %}
+{% block content %}
+{% set online = state.online and state.worker_online %}
+<div class="lab-head">
+  <div class="crumbs">
+    <a href="{{ url_for('academy.catalog') }}">Labs</a> /
+    <a href="{{ url_for('academy.catalog', category=lab.category) }}">{{ lab.category_title }}</a> / {{ lab.lab_code }}
+  </div>
+  <h1>{{ lab.title }}</h1>
+  <div class="row">
+    <span class="badge b-{{ display_status }}" id="progress-badge">{{ status_labels[display_status] }}</span>
+    <span class="badge b-cat">{{ lab.category_title }}</span>
+    <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | capitalize }}</span>
+    <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
+    {% for r in lab.cwe.related or [] %}<span class="badge b-cwe">{{ r }}</span>{% endfor %}
+    <span class="badge b-cat">{{ lab.engine }}</span>
+    <small class="muted {{ '' if progress.solved_at else 'hidden' }}" id="solved-at">{% if progress.solved_at %}Solved {{ progress.solved_at | when }}{% endif %}</small>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="stack">
+    <section class="card card-pad">
+      <h2>Scenario</h2>
+      <p>{{ lab.summary | inline }}</p>
+      <div class="objective"><p><strong>Objective:</strong> {{ objective | objective }}</p></div>
+    </section>
+
+    <section class="card card-pad">
+      <h2>Lab details</h2>
+      <dl class="facts">
+        <dt>Application route</dt><dd><code>{{ lab.application.route }}</code></dd>
+        <dt>Request</dt><dd><code>{{ lab.application.endpoint }}</code></dd>
+        <dt>Feature</dt><dd>{{ lab.application.feature }}</dd>
+        <dt>Vulnerable input</dt><dd><code>{{ lab.application.vulnerable_parameter }}</code>{% if lab.application.other_parameters %} <span class="muted">(also sent: {% for p in lab.application.other_parameters %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %})</span>{% endif %}</dd>
+        <dt>Engine or runtime</dt><dd>{{ lab.execution.engine }} {{ lab.execution.engine_version }} <span class="muted">· {{ lab.execution.runtime }}</span></dd>
+        <dt>Sandbox</dt><dd>{{ lab.execution.sandbox | inline }}</dd>
+        <dt>Worker</dt><dd><code>{{ lab.execution.worker }}</code> <span class="muted">({{ lab.execution.image }}, isolated container)</span></dd>
+        <dt>Completion condition</dt><dd>{{ lab.completion.condition | inline }}</dd>
+        <dt>How it is observed</dt><dd>{{ lab.completion.evidence | inline }} <span class="muted">({{ completion_label }}; payload strings are never matched.)</span></dd>
+      </dl>
+    </section>
+
+    <section class="card card-pad two-col">
+      <div>
+        <h2>Learning objectives</h2>
+        <ul class="clean">{% for item in lab.learning_objectives %}<li>{{ item | inline }}</li>{% endfor %}</ul>
+      </div>
+      <div>
+        <h2>Prerequisites</h2>
+        <ul class="clean">{% for item in lab.prerequisites %}<li>{{ item | inline }}</li>{% endfor %}</ul>
+      </div>
+    </section>
+
+    <section class="card card-pad">
+      <h2>Accounts</h2>
+      <div class="tbl-wrap">
+      <table class="tbl">
+        <thead><tr><th>Username</th><th>Password</th><th>Role in this lab</th></tr></thead>
+        <tbody>
+          {% for a in lab.account_rows %}
+            <tr><td><code>{{ a.username }}</code></td><td><code>{{ settings.account_password }}</code></td><td>{{ a.note }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <details class="section" id="hints" open>
+        <summary>Hints ({{ lab.hints | length }})</summary>
+        <div>
+          {% if revealed_hints %}
+            <div class="hint-list">
+              {% for hint in revealed_hints %}<div class="hint"><span class="hint-n">{{ loop.index }}.</span>{{ hint | inline }}</div>{% endfor %}
+            </div>
+          {% else %}
+            <p class="muted small">Try the feature first. Hints are revealed one at a time and recorded in your progress.</p>
+          {% endif %}
+          {% if revealed_hints | length < lab.hints | length %}
+            <form method="post" action="{{ url_for('academy.lab_hint', lab_id=lab.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-secondary" type="submit">{{ 'Show first hint' if not revealed_hints else 'Show next hint (' ~ (revealed_hints | length + 1) ~ ' of ' ~ (lab.hints | length) ~ ')' }}</button>
+            </form>
+          {% else %}
+            <p class="muted small">All hints revealed.</p>
+          {% endif %}
+        </div>
+      </details>
+      <details class="section">
+        <summary>Solution walkthrough</summary>
+        <div class="prose">{% if lab.walkthrough_md %}{{ lab.walkthrough_md | md }}{% else %}<p class="muted">The walkthrough is not included in this build.</p>{% endif %}</div>
+      </details>
+      <details class="section">
+        <summary>Source-to-sink data flow</summary>
+        <div><ol class="flow">{% for step in lab.source_to_sink %}<li>{{ step | inline }}</li>{% endfor %}</ol></div>
+      </details>
+      <details class="section">
+        <summary>Root cause and remediation</summary>
+        <div>
+          <h3>Root cause</h3>
+          <p>{{ lab.root_cause | inline }}</p>
+          <h3>Remediation</h3>
+          <ul class="clean">{% for item in lab.remediation %}<li>{{ item | inline }}</li>{% endfor %}</ul>
+          <h3>Secure implementation</h3>
+          <p>{{ lab.secure_implementation.summary | inline }}</p>
+          <p class="muted small">Reference: <code>{{ lab.secure_implementation.reference }}</code> · Regression test: <code>{{ lab.regression_test }}</code></p>
+        </div>
+      </details>
+      <details class="section">
+        <summary>Vulnerable and secure implementation (source)</summary>
+        <div>
+          <p class="muted small">Read from the worker's source. In the vulnerable version the highlighted line hands your input to the evaluator.</p>
+          {% for kind in ('vulnerable', 'secure') %}
+            {% set c = code[kind] %}
+            <div class="code-block code-{{ kind }}">
+              <div class="file"><span class="badge {{ 'b-advanced' if kind == 'vulnerable' else 'b-beginner' }}">{{ kind | capitalize }}</span>{{ c.path }}{% if c.available %}:{{ c.first_line }}-{{ c.last_line }}{% endif %}</div>
+              {% if c.available %}
+                <pre><code>{% for line in c.lines %}<span class="ln {{ 'sink' if line.sink }}"><span class="ln-no">{{ line.number }}</span>{{ line.html | safe }}</span>{% endfor %}</code></pre>
+              {% else %}
+                <p class="code-missing">{{ c.reason }}</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+      <details class="section">
+        <summary>Reset procedure and manifest</summary>
+        <div>
+          <ol class="flow">{% for step in lab.reset.procedure %}<li>{{ step | inline }}</li>{% endfor %}</ol>
+          <dl class="facts">
+            <dt>Lab identifier</dt><dd><code>{{ lab.id }}</code></dd>
+            <dt>Manifest</dt><dd><code>labs/{{ lab.id }}/lab-manifest.yaml</code></dd>
+            <dt>Category</dt><dd>{{ lab.category_title }}</dd>
+            <dt>CWE</dt><dd>{{ lab.cwe.primary }}{% for r in lab.cwe.related or [] %}, {{ r }}{% endfor %}</dd>
+            <dt>Completion type</dt><dd><code>{{ lab.completion.type }}</code> on <code>{{ lab.completion.operation }}</code></dd>
+            <dt>NexaFlow data restored</dt><dd>{% for d in lab.reset.web_datasets %}<code>{{ d }}</code>{{ ', ' if not loop.last }}{% else %}—{% endfor %}</dd>
+          </dl>
+        </div>
+      </details>
+      <details class="section">
+        <summary>Activity</summary>
+        <div>
+          {% if activity %}
+            <div class="tbl-wrap">
+            <table class="tbl">
+              <thead><tr><th>When</th><th>Event</th><th>Detail</th></tr></thead>
+              <tbody>{% for a in activity %}<tr><td class="num">{{ a.ts | when }}</td><td>{{ a.kind }}</td><td>{{ a.detail }}</td></tr>{% endfor %}</tbody>
+            </table>
+            </div>
+          {% else %}
+            <p class="muted small">No activity recorded for this lab yet.</p>
+          {% endif %}
+        </div>
+      </details>
+    </section>
+
+    <div class="row between">
+      {% if prev_lab %}<a class="btn btn-secondary" href="{{ url_for('academy.lab_detail', lab_id=prev_lab.id) }}">← Previous lab</a>{% else %}<span></span>{% endif %}
+      {% if next_lab %}<a class="btn btn-secondary" href="{{ url_for('academy.lab_detail', lab_id=next_lab.id) }}">Next lab →</a>{% endif %}
+    </div>
+  </div>
+
+  <aside class="card card-pad stack sticky" id="status" data-status-url="{{ url_for('academy.api_status', lab_id=lab.id) }}">
+    <div>
+      <h2>Lab environment</h2>
+      <p class="small muted" id="env-state">
+        {%- if not state.online -%}Not running: the validator did not answer. Start the range with <code>./nexaflow up</code>.
+        {%- elif not state.worker_online -%}Not running: worker <code>{{ lab.worker }}</code> did not answer. Check <code>./nexaflow status</code>.
+        {%- else -%}Running the <strong>{{ state.mode or 'unknown' }}</strong> implementation on <code>{{ lab.worker }}</code>.{%- endif -%}
+      </p>
+    </div>
+    <div class="side-actions">
+      <form method="post" action="{{ url_for('academy.lab_launch', lab_id=lab.id) }}" target="_blank">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-primary btn-block" type="submit">Launch lab</button>
+      </form>
+      <form method="post" action="{{ url_for('academy.lab_mode', lab_id=lab.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        {% if state.mode == 'secure' %}
+          <input type="hidden" name="mode" value="vulnerable">
+          <button class="btn btn-secondary btn-block" type="submit">Run against the vulnerable build</button>
+        {% else %}
+          <input type="hidden" name="mode" value="secure">
+          <button class="btn btn-secondary btn-block" type="submit">Run against the patched build</button>
+        {% endif %}
+      </form>
+      <form method="post" action="{{ url_for('academy.lab_reset', lab_id=lab.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-danger btn-block" type="submit" data-confirm="Reset this lab? The worker is wiped and re-seeded with new values, and NexaFlow's data for this feature is restored.">Reset lab</button>
+      </form>
+      <a class="btn btn-secondary btn-block" href="{{ settings.public_app_url }}{{ lab.start_path }}" target="_blank" rel="noopener">Open NexaFlow ↗</a>
+    </div>
+    <hr class="rule">
+    <div>
+      <h2>Check your solution</h2>
+      <p class="small muted">Checked automatically every 3 seconds from what NexaFlow's worker did. Only the vulnerable build counts.</p>
+      {% set sub = state.submissions or {} %}
+      {% if not state.online %}
+        <div class="result err" id="check-result"><span class="result-title">Not running</span>{{ state.error or 'The validator did not answer.' }}</div>
+      {% elif progress.status == 'solved' or state.solved %}
+        <div class="result ok" id="check-result"><span class="result-title">Lab solved</span>Now switch to the patched build and replay your payload: it should fail while the feature keeps working.</div>
+      {% elif not state.worker_online %}
+        <div class="result err" id="check-result"><span class="result-title">Worker offline</span>{{ state.worker_error or 'The lab worker did not answer.' }}</div>
+      {% elif state.mode == 'secure' %}
+        <div class="result info" id="check-result"><span class="result-title">Patched build running</span>Completion is not recorded against the secure implementation.</div>
+      {% elif sub.designated and not sub.engine %}
+        <div class="result info" id="check-result"><span class="result-title">One step left</span>The server computed the value. Now name the template engine below.</div>
+      {% else %}
+        <div class="result fail" id="check-result"><span class="result-title">Not solved yet</span>No completion evidence yet. Use NexaFlow as {{ lab.application.accounts[0] }} and make the worker do what the objective asks.</div>
+      {% endif %}
+      <div class="log {{ '' if state.evidence else 'hidden' }}" id="check-log">{% for e in (state.evidence or [])[-4:] %}{{ e.at | when }}  {{ e.summary }}
+{% endfor %}</div>
+
+      {% if lab.submit_kind == 'engine' %}
+        <form class="submit-form" method="post" action="{{ url_for('academy.lab_submit', lab_id=lab.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="engine">Which template engine renders the preview?</label>
+          <select class="input" name="engine" id="engine" required>
+            <option value="">Choose an engine…</option>
+            {% for e in engine_choices %}<option value="{{ e }}">{{ e }}</option>{% endfor %}
+          </select>
+          <button class="btn btn-primary btn-block" type="submit">Check the engine</button>
+          <p class="small muted" id="submit-state">{% if sub.engine %}Engine identified correctly.{% elif sub.attempts %}{{ sub.attempts }} wrong answer{{ 's' if sub.attempts != 1 }} so far.{% endif %}</p>
+        </form>
+      {% elif lab.submit_kind == 'secret' %}
+        <form class="submit-form" method="post" action="{{ url_for('academy.lab_submit', lab_id=lab.id) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <label for="secret">Extracted value</label>
+          <input class="input" type="text" name="secret" id="secret" maxlength="64" autocomplete="off" spellcheck="false" required placeholder="8 characters">
+          <button class="btn btn-primary btn-block" type="submit">Check the value</button>
+          <p class="small muted" id="submit-state">{% if sub.attempts %}{{ sub.attempts }} wrong answer{{ 's' if sub.attempts != 1 }} so far.{% endif %}</p>
+        </form>
+      {% endif %}
+
+      <ul class="clean check-activity {{ '' if state.activity else 'hidden' }}" id="check-activity">
+        {% for a in (state.activity or [])[:5] %}<li><span class="num">{{ a.at | when }}</span> <code>{{ a.operation }}</code> <span class="outcome-{{ a.outcome }}">{{ a.outcome }}</span></li>{% endfor %}
+      </ul>
+      <dl class="facts check-facts">
+        <dt>Implementation</dt><dd id="lab-mode">{{ (state.mode or '—') | capitalize }}</dd>
+        <dt>Requests seen</dt><dd id="lab-ops">{{ state.observations if state.observations is not none else '—' }} since reset</dd>
+        <dt>Last reset</dt><dd id="lab-reset">{{ state.last_reset_at | when }}</dd>
+      </dl>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+id: ssti-basic-invoice-note
+number: 1
+code: SSTI-01
+title: "Invoice notes: basic template injection"
+category: basic
+difficulty: beginner
+summary: >-
+  Fixture lab used by the academy tests. NexaFlow passes `customer_note` to the Jinja2 worker.
+objective: >-
+  Make the preview show the product of {a} and {b}, computed by the server.
+application:
+  feature: "Fixture feature"
+  route: /invoices/[invoiceId]
+  endpoint: POST /invoices/<invoiceId>/preview
+  method: POST
+  vulnerable_parameter: customer_note
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /invoices/INV-2026-0142
+execution:
+  worker: render-invoice
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives: ["Recognise server-side evaluation."]
+prerequisites: ["A browser."]
+completion:
+  type: designated-value
+  operation: invoice.preview
+  condition: "Fixture condition."
+  evidence: "Fixture evidence."
+  submit: none
+reset:
+  procedure: ["Reset the worker.", "Restore NexaFlow data."]
+  web_datasets: [invoice_notes]
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/invoice_note.py::secure_preview
+  summary: "Static template."
+code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/invoice_note.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/invoice_note.py#secure
+source_to_sink: ["Browser posts `customer_note`.", "Worker renders it."]
+root_cause: "User input becomes template source."
+remediation: ["Pass input as data."]
+hints: ["Hint one.", "Hint two.", "Hint three."]
+regression_test: services/worker-python/tests/test_fixture.py
+walkthrough: walkthrough.md

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, icon %}
+{% block title %}Workflows{% endblock %}
+{% block header %}{% call page_head("Workflows", sub="Automated processes, approvals and notifications.") %}<a class="btn" href="{{ url_for('workflows.rules') }}">{{ icon('flow') }} Approval routing ({{ rules }} rules)</a>{% endcall %}{% endblock %}
+{% block content %}
+<section class="card flush"><table class="table"><thead><tr><th>Workflow</th><th>Trigger</th><th class="num">Steps</th><th>Owner</th><th>Version</th><th>Status</th></tr></thead><tbody>
+{% for w in rows %}<tr><td><a href="{{ url_for('workflows.detail', workflow_id=w.id) }}">{{ w.name }}</a><div class="muted small">{{ w.description }}</div></td><td><span class="code-chip">{{ w.trigger_event }}</span></td><td class="num">{{ w.steps }}</td><td>{{ w.owner or '–' }}</td><td>v{{ w.version }}</td><td>{{ w.status|status }}</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card flush"><div class="card-head pad"><h2>Intake forms</h2><span class="muted small">Forms that start a workflow, with field validation</span></div><table class="table"><thead><tr><th>Form</th><th>Description</th><th class="num">Fields</th><th>Status</th></tr></thead><tbody>
+{% for f in forms %}<tr><td><a href="{{ url_for('workflows.form', form_id=f.id) }}">{{ f.name }}</a></td><td class="muted">{{ f.description }}</td><td class="num">{{ f.fields }}</td><td>{{ ('active' if f.active else 'paused')|status }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

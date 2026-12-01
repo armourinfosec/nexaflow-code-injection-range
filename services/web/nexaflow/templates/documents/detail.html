@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, icon %}
+{% block title %}{{ doc.title }}{% endblock %}
+{% block header %}{% call page_head(doc.title, crumbs=[("Customer documents", url_for('documents.index'))], sub=doc.customer ~ " · " ~ (doc.layout or "No layout")) %}{{ doc.status|status }}{% endcall %}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <section class="card"><div class="card-head"><h2>Content</h2><span class="muted small">Merge fields are filled in when the PDF is produced</span></div>
+    {% if can('documents.edit') %}
+    <form class="form" method="post" action="{{ url_for('documents.save', document_id=doc.id) }}" id="document-form">{{ csrf() }}
+      <label>Title<input name="title" value="{{ doc.title }}" maxlength="160" required></label>
+      <label>Layout<select name="layout_id">{% for l in layouts %}<option value="{{ l.id }}"{% if l.id == doc.layout_id %} selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></label>
+      <label>Body<textarea name="body" rows="16" class="code">{{ doc.body }}</textarea></label>
+      <div class="form-actions"><button class="btn" type="submit">Save</button><button class="btn btn-primary" formaction="{{ url_for('documents.export', document_id=doc.id) }}">{{ icon('send') }} Save and export PDF</button></div>
+    </form>
+    {% else %}<pre class="macro-preview">{{ doc.body }}</pre>{% endif %}
+  </section>
+  <div class="stack">
+    <section class="help"><h3>Merge fields</h3><ul>{% for f in merge_fields %}<li><code>{{ f }}</code></li>{% endfor %}</ul><p class="muted small">Exports are rendered on the document service and delivered straight to the customer portal.</p></section>
+    <section class="card flush"><div class="card-head pad"><h2>Exports</h2><a class="small" href="{{ url_for('documents.exports') }}">Queue</a></div>
+      <table class="table compact" id="exports"><thead><tr><th>Requested</th><th>Status</th></tr></thead><tbody>
+      {% for e in exports %}<tr data-export-id="{{ e.id }}"><td class="small">{{ e.queued_at|datetime(true) }}<br><span class="muted">{% if e.completed_at %}completed {{ e.completed_at|datetime(true) }}{% elif e.started_at %}started {{ e.started_at|datetime(true) }}{% else %}waiting{% endif %}</span></td><td class="status">{{ e.status|status }}</td></tr>{% else %}<tr><td colspan="2" class="muted">Not exported yet.</td></tr>{% endfor %}
+      </tbody></table></section>
+  </div>
+</div>
+{% endblock %}

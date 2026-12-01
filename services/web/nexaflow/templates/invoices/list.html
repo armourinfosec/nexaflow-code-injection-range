@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, pager, icon %}
+{% block title %}Invoices{% endblock %}
+{% block header %}{% call page_head("Invoices", sub=total ~ " invoices") %}{% if can('invoices.edit') %}<a class="btn btn-primary" href="{{ url_for('invoices.new') }}">{{ icon('plus') }} New invoice</a>{% endif %}{% endcall %}{% endblock %}
+{% block content %}
+<div class="stat-strip">{% for key, label in [("all", "All"), ("open", "Open"), ("overdue", "Overdue"), ("sent", "Sent"), ("paid", "Paid"), ("draft", "Drafts"), ("void", "Void")] %}<a href="{{ url_for('invoices.index', status=key, q=q) }}" class="{{ 'on' if status == key }}">{{ label }}{% if key in counts %} <b>{{ counts[key] }}</b>{% endif %}</a>{% endfor %}</div>
+<section class="card flush">
+  <form class="filters" method="get"><input type="hidden" name="status" value="{{ status }}"><input type="search" name="q" value="{{ q }}" placeholder="Invoice number or customer"><button class="btn">Search</button></form>
+  <div class="table-scroll"><table class="table" id="invoices"><thead><tr><th>Invoice</th><th>Customer</th><th>Issued</th><th>Due</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead><tbody>
+  {% for i in rows %}<tr><td><a href="{{ url_for('invoices.detail', number=i.invoice_number) }}">{{ i.invoice_number }}</a></td><td class="truncate">{{ i.customer }}</td><td class="nowrap">{{ i.issue_date|date }}</td><td class="nowrap">{{ i.due_date|date }}</td><td class="num">{{ i.total|money }}</td><td class="num">{{ i.balance|money }}</td><td>{{ i.status|status }}</td></tr>
+  {% else %}<tr><td colspan="7"><div class="empty"><strong>No invoices found</strong></div></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="pad">{{ pager(page, pages, 'invoices.index', {'status': status, 'q': q}) }}</div>
+</section>
+{% endblock %}

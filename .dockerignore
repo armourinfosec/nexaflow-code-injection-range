@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.git
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/node_modules
+**/vendor
+services/worker-java/target
+shots/
+reports/
+**/.shots
+var/
+*.log
