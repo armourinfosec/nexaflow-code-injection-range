@@ -67,7 +67,9 @@ test('SSTI-02 secure: the same payloads stay literal text', function (): void {
     foreach ($payloads as $payload) {
         $result = email('secure', ['subject' => $payload, 'body' => $payload, 'sample' => EMAIL_SAMPLE]);
         lacks($result['html'], (string) ($a * $b));
-        lacks($result['html'], '49');
+        if (!str_contains($payload, '49')) {   // random operands can contain "49" (printed literally)
+            lacks($result['html'], '49');
+        }
         lacks($result['html'], $token);
         contains($result['html'], '{{', 'payload shown as written');
     }
