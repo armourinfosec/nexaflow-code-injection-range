@@ -98,6 +98,9 @@ subnets `172.30.56–59.0/24`, random localhost ports, its own volumes) and runs
 inspection, the NexaFlow application suite and the
 end-to-end suite. The test copy is removed afterwards; a running range and its progress are untouched.
 
+The end-to-end image includes a headless Chromium (Playwright) for the solve-notification tests, about 1.5 GB
+of extra disk while tests run; `./nexaflow down` removes it with the other images.
+
 The summary lists every suite with its passed, failed and skipped counts (read from each runner's own output
 by `tools/test_counts.py`) and a `TOTAL: N passed, N failed, N skipped` line. `ALL TEST SUITES PASSED` and
 exit code 0 mean nothing failed and nothing was skipped; a crashed suite, a suite that did not run, or one

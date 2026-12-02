@@ -23,7 +23,7 @@ import payloads as P
 from conftest import ACADEMY, APP, TIMEOUT, App, manifests, srcdoc
 
 NOTIFY_SHA256 = {
-    "notify.js": "6a4386bfca8a0b703a87784b4e99f51f47af591b056f73a9a403714db373ee37",
+    "notify.js": "98f7cbcad094c62f59d181aba97bbdc74650737a7b17788ae46a799f0937c667",
     "notify-worker.js": "97b7ce59b12ccea525d2e997b9c9140bde80375817f9ffe52469717a2e057527",
     "notify.css": "30e2dd8e1f4d5ea42e90a3015691dff5fcc66545225e95f551b790e581d9e852",
 }
@@ -112,7 +112,7 @@ def test_settings_contract_and_one_switch_for_both_origins():
         assert requests.post(f"{base}/__solve/settings", json={"in_app": "no"}, timeout=TIMEOUT).status_code == 400
         assert requests.get(f"{base}/__solve/nope", timeout=TIMEOUT).status_code == 404
     assert requests.get(f"{APP}/__solve/settings", timeout=TIMEOUT).json() == {"in_app": True}
-    # flipped from the app's pill, seen by the academy, and back
+    # flipped from the app's pill (first launch) or the academy: one switch for both origins
     assert requests.post(f"{APP}/__solve/settings", json={"in_app": False}, timeout=TIMEOUT).status_code == 204
     assert requests.get(f"{ACADEMY}/__solve/settings", timeout=TIMEOUT).json() == {"in_app": False}
     assert requests.post(f"{ACADEMY}/__solve/settings", json={"in_app": True}, timeout=TIMEOUT).status_code == 204

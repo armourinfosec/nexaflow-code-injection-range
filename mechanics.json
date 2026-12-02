@@ -246,6 +246,12 @@
    "source": "services/academy/academy/solvefeed.py (in_app starts On)"
   },
   {
+   "name": "solve messages pill in app",
+   "group": "application",
+   "value": "first launch only",
+   "source": "services/academy/academy/solve/notify.js (shared, localStorage solve-notify:launched)"
+  },
+  {
    "name": "preview and test budget",
    "group": "execution",
    "value": 5,
@@ -541,7 +547,7 @@
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 92,
+   "value": 94,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -555,7 +561,7 @@
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 662,
+   "value": 664,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

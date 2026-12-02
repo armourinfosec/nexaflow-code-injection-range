@@ -6,7 +6,7 @@
 
    It hears about solves from /__solve/events, through notify-worker.js so that all tabs of an origin share one
    connection, and shows a toast and a banner when a lab is solved. In the app it also shows the
-   "Solve messages On | Off" pill; in the academy it drives every [data-solve-switch] and [data-solve-desktop]
+   "Solve messages On | Off" pill, on the app's first launch in this browser only; in the academy it drives every [data-solve-switch] and [data-solve-desktop]
    control already on the page, changes the tab title while a solve is unseen, and raises a desktop
    notification when the learner allowed it. What it draws lives in two shadow roots (the banner at the top of
    the page, the toasts and pill at the end); it never opens a dialog and sets every lab title as text. */
@@ -18,6 +18,8 @@
   var PAGE_LAB = (me && me.getAttribute("data-lab")) || "";
   var KEY_SEEN = "solve-notify:seen";
   var KEY_CLOSED = "solve-notify:closed";
+  var KEY_LAUNCHED = "solve-notify:launched";        // localStorage: this browser has opened the app before
+  var KEY_FIRST_LAUNCH = "solve-notify:first-launch"; // sessionStorage: this tab is the app's first launch
   var TOAST_MS = 10000;
   var MAX_TOASTS = 4;
   var TITLE_PREFIX = "✓ Solved – ";
@@ -55,6 +57,19 @@
   // solved_at is part of the key: generations start again after `down`, and a browser that remembers an
   // earlier run's "lab:1" must still hear about this run's first solve.
   function solveId(solve) { return solve.lab + ":" + solve.generation + ":" + solve.solved_at; }
+
+  // The app's pill shows only on its first launch in this browser: every page of the tab that first opened the
+  // app. After that the switch is in the academy. Where storage is blocked nothing can be remembered, so every
+  // launch counts as the first and the pill always shows.
+  function isFirstLaunch() {
+    try {
+      if (window.sessionStorage.getItem(KEY_FIRST_LAUNCH) === "1") return true;
+      if (window.localStorage.getItem(KEY_LAUNCHED) === "1") return false;
+      window.localStorage.setItem(KEY_LAUNCHED, "1");
+      window.sessionStorage.setItem(KEY_FIRST_LAUNCH, "1");
+    } catch (e) { /* storage blocked */ }
+    return true;
+  }
 
   var seenAtLoad = readList(KEY_SEEN);   // a solve not seen when this page loaded is news to this page
 
@@ -116,7 +131,7 @@
     ui.toasts = el("div", "toasts");
     ui.toasts.setAttribute("aria-live", "polite");
     end.root.appendChild(ui.toasts);
-    if (SURFACE === "app") {
+    if (SURFACE === "app" && isFirstLaunch()) {
       ui.pill = el("div", "pill");
       ui.pill.setAttribute("role", "group");
       ui.pill.setAttribute("aria-label", "Solve messages");

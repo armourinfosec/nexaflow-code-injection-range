@@ -343,6 +343,10 @@ untouched.
   through the gateway, so they never see the script.
 * **The academy** loads the script on every page (with `data-lab` on a lab's page) and shows the On | Off switch
   and the Desktop alerts button on the lab page's Lab environment card and on the Progress page.
+* **In NexaFlow** the script shows the toast and the banner (when the switch is On) on every page, and the
+  "✓ Solve messages On | Off" pill on the app's **first launch only**: every page of the browser tab that first
+  opens NexaFlow (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`). Later
+  tabs show no pill; the switch is in the academy. Where the browser blocks storage, the pill shows every time.
 
 ## Published accounts (password `LAB_ACCOUNT_PASSWORD`)
 

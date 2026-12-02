@@ -356,8 +356,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     user: "10001:10001"
+    shm_size: 256m
     tmpfs:
-      - /tmp:size=32m,uid=10001,gid=10001,mode=1777
+      - /tmp:size=512m,uid=10001,gid=10001,mode=1777    # headless Chromium for the solve-notification tests
     environment:
       <<: [*service-keys, *worker-keys]
       APP_URL: http://gateway:8080
