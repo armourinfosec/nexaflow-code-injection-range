@@ -345,8 +345,10 @@ untouched.
   and the Desktop alerts button on the lab page's Lab environment card and on the Progress page.
 * **In NexaFlow** the script shows the toast and the banner (when the switch is On) on every page, and the
   "✓ Solve messages On | Off" pill on the app's **first launch only**: every page of the browser tab that first
-  opens NexaFlow (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`). Later
-  tabs show no pill; the switch is in the academy. Where the browser blocks storage, the pill shows every time.
+  opens NexaFlow (`localStorage` `solve-notify:launched`, `sessionStorage` `solve-notify:first-launch`), until the
+  learner picks On or Off in it: that sets the switch and the pill goes, not to come back on that tab's other
+  pages or reloads (the script clears the tab's `solve-notify:first-launch`). Later tabs show no pill; the switch
+  is in the academy. Where the browser blocks storage, the pill shows every time.
 
 ## Published accounts (password `LAB_ACCOUNT_PASSWORD`)
 

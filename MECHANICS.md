@@ -35,7 +35,7 @@ here is estimated.
 | Solve notification: validator poll | every 3 s, in one academy worker | `services/academy/academy/solvefeed.py` |
 | Solve notification: replay window, keepalive, stream tick | 10 min, 15 s, 0.5 s | `services/academy/academy/solvefeed.py` |
 | Solve notification: in-app switch default | On (kept in the academy store; `down` resets it) | `services/academy/academy/solvefeed.py` |
-| Solve notification: NexaFlow's On \| Off pill | first launch only (every page of the first tab that opens NexaFlow) | `services/academy/academy/solve/notify.js` (shared) |
+| Solve notification: NexaFlow's On \| Off pill | first launch only (every page of the first tab that opens NexaFlow), until On or Off is picked in it | `services/academy/academy/solve/notify.js` (shared) |
 | Solve notification: shared files cache | `Cache-Control: max-age=3600` | `services/academy/academy/solvefeed.py` |
 | Solve notification: open streams per client | 20 (gateway `limit_conn`) | `services/gateway/nginx.conf` |
 
@@ -84,7 +84,7 @@ here is estimated.
 | Validator | 30 | `services/validator/tests` |
 | Academy (incl. solve notification) | 40 | `services/academy/tests` |
 | NexaFlow application | 52 | `services/web/tests` |
-| End-to-end (13 labs on both builds, isolation, business, branding, Academy, solve notification, headless Chromium) | 94 | `tests/e2e` |
+| End-to-end (13 labs on both builds, isolation, business, branding, Academy, solve notification, headless Chromium) | 96 | `tests/e2e` |
 | Host-side isolation inspection | 260 checks across 19 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **664 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| **Total in `./nexaflow test`** | **666 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |

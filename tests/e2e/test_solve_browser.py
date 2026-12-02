@@ -2,7 +2,8 @@
 
 templates/solve-notification.md: in a fresh browser, NexaFlow's "Solve messages On | Off" pill shows on every
 page of the first tab that opens the app (a reload, another page) and not in a tab opened after it, where a
-solve with the switch On still shows the toast and the banner.
+solve with the switch On still shows the toast and the banner. Picking On or Off in the pill sets the switch and
+removes the pill, which stays gone after a reload of that tab.
 """
 from __future__ import annotations
 
@@ -52,6 +53,16 @@ def context(browser):
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})     # a fresh browser: empty storage
     yield ctx
     ctx.close()
+    requests.post(f"{ACADEMY}/__solve/settings", json={"in_app": True}, timeout=TIMEOUT)
+
+
+def in_app() -> bool:
+    return requests.get(f"{APP}/__solve/settings", timeout=TIMEOUT).json()["in_app"]
+
+
+def pick(page, choice: str) -> None:
+    """Click On or Off in the pill, as the learner does (Playwright's locators reach into open shadow roots)."""
+    page.locator("solve-notify .pill .pill-btn", has_text=choice).click()
 
 
 def poll(page, js: str, arg=None, timeout: float = 15):
@@ -125,5 +136,61 @@ def test_a_later_tab_without_the_pill_still_shows_the_solve(context, validator):
         assert "Congratulations, you solved the lab!" in later.evaluate(BANNER)
         assert poll(later, TOAST_FOR, arg=title, timeout=10), "no toast in the later tab"
         assert later.evaluate(PILL) is None                                # still no pill in that tab
+    finally:
+        validator.reset(LAB)
+
+
+def test_picking_off_in_the_pill_sets_the_switch_and_the_pill_goes_for_good(context):
+    page = context.new_page()
+    open_app(page, "/login")
+    assert page.evaluate(PILL) == "On=true Off=false"
+    pick(page, "Off")
+    deadline = time.time() + 5
+    while in_app() and time.time() < deadline:
+        time.sleep(0.2)
+    assert in_app() is False                                               # the switch is Off for the range
+    assert page.evaluate(PILL) is None                                     # the pill went at once
+    assert page.evaluate("() => sessionStorage.getItem('solve-notify:first-launch')") is None
+    page.reload()                                                          # a reload of that tab: no pill
+    assert poll(page, READY)
+    page.wait_for_timeout(1000)
+    assert page.evaluate(PILL) is None
+    open_app(page, "/register")                                            # nor on its other pages
+    page.wait_for_timeout(1000)
+    assert page.evaluate(PILL) is None
+    assert in_app() is False
+
+
+def test_picking_on_in_the_pill_removes_it_and_a_solve_still_shows(context, validator):
+    assert requests.post(f"{ACADEMY}/__solve/settings", json={"in_app": False}, timeout=TIMEOUT).status_code == 204
+    page = context.new_page()
+    open_app(page, "/login")
+    deadline = time.time() + 10                                            # the pill shows the switch as it is
+    while page.evaluate(PILL) != "On=false Off=true" and time.time() < deadline:
+        time.sleep(0.2)
+    assert page.evaluate(PILL) == "On=false Off=true"
+    pick(page, "On")
+    deadline = time.time() + 5
+    while not in_app() and time.time() < deadline:
+        time.sleep(0.2)
+    assert in_app() is True
+    assert page.evaluate(PILL) is None
+    sign_in(page)
+    open_app(page, f"/invoices/{P.INVOICE}")
+    page.wait_for_timeout(1000)
+    assert page.evaluate(PILL) is None                                     # gone on that tab's other pages too
+
+    state = validator.fresh(LAB)
+    a, b = state["challenge"]["operands"]
+    try:
+        app = App("marcus.lindqvist")
+        r = app.post(f"/invoices/{P.INVOICE}/preview", {"customer_note": P.note_exploit(a, b)},
+                     csrf_from=f"/invoices/{P.INVOICE}")
+        assert str(a * b) in srcdoc(r.text)
+        title = manifests()[LAB]["title"]
+        assert poll(page, BANNER, timeout=20), "no banner after picking On"
+        assert title in page.evaluate(BANNER)
+        assert poll(page, TOAST_FOR, arg=title, timeout=10), "no toast after picking On"
+        assert page.evaluate(PILL) is None
     finally:
         validator.reset(LAB)

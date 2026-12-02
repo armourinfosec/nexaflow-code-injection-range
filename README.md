@@ -107,9 +107,10 @@ every worker call to a validator, which checks for:
 
 When a lab is solved, the Academy shows a toast and a banner at once, and so does NexaFlow behind an
 **On | Off** switch (starts On). On NexaFlow's **first launch** in your browser (every page of the tab that
-first opens it), a small "✓ Solve messages On | Off" pill bottom left lets you choose right away; after that
-NexaFlow shows no pill and the switch is in the Academy (each lab page and the Progress page). Solves reach
-both even when no Academy page is open.
+first opens it), a small "✓ Solve messages On | Off" pill bottom left lets you choose right away; once you pick
+On or Off in it, the switch is set and the pill goes (it stays gone on that tab's other pages and reloads).
+After that NexaFlow shows no pill and the switch is in the Academy (each lab page and the Progress page).
+Solves reach both even when no Academy page is open.
 
 ## How it is built
 
@@ -151,13 +152,13 @@ This runs every suite against a separate, throwaway copy of the range and remove
   evaluations are killed;
 - the validator (30), Academy (40, including the solve notification) and NexaFlow (52) suites;
 - a host-side isolation inspection (260 checks across 19 containers);
-- 94 end-to-end tests, including two in a headless Chromium for what the learner's browser shows. They exploit every lab through the real NexaFlow routes and confirm the validator marks
+- 96 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit every lab through the real NexaFlow routes and confirm the validator marks
   it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
   working), probe isolation from inside the Python, Node.js, PHP and Java runtimes, and check that NexaFlow
   shows no training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 664 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 666 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

@@ -248,7 +248,7 @@
   {
    "name": "solve messages pill in app",
    "group": "application",
-   "value": "first launch only",
+   "value": "first launch only, until On or Off is picked in it",
    "source": "services/academy/academy/solve/notify.js (shared, localStorage solve-notify:launched)"
   },
   {
@@ -547,7 +547,7 @@
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 94,
+   "value": 96,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -561,7 +561,7 @@
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 664,
+   "value": 666,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

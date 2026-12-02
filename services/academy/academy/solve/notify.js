@@ -6,7 +6,8 @@
 
    It hears about solves from /__solve/events, through notify-worker.js so that all tabs of an origin share one
    connection, and shows a toast and a banner when a lab is solved. In the app it also shows the
-   "Solve messages On | Off" pill, on the app's first launch in this browser only; in the academy it drives every [data-solve-switch] and [data-solve-desktop]
+   "Solve messages On | Off" pill, on the app's first launch in this browser only and until the learner picks
+   On or Off in it; in the academy it drives every [data-solve-switch] and [data-solve-desktop]
    control already on the page, changes the tab title while a solve is unseen, and raises a desktop
    notification when the learner allowed it. What it draws lives in two shadow roots (the banner at the top of
    the page, the toasts and pill at the end); it never opens a dialog and sets every lab title as text. */
@@ -139,7 +140,7 @@
       ui.pillButtons = [true, false].map(function (value) {
         var b = ui.pill.appendChild(el("button", "pill-btn", value ? "On" : "Off"));
         b.type = "button";
-        b.addEventListener("click", function () { choose(value); });
+        b.addEventListener("click", function () { choose(value); dismissPill(); });
         b.solveValue = value;
         return b;
       });
@@ -216,6 +217,15 @@
         .then(function (s) { if (typeof s.in_app === "boolean") applySetting(s.in_app); })
         .catch(function () { /* the stream's next settings event corrects it */ });
     });
+  }
+
+  // Once the learner picks On or Off in the pill, the pill has done its job: it goes, and does not come back on
+  // the first launch's other pages or reloads. After that the switch is in the academy.
+  function dismissPill() {
+    try { window.sessionStorage.removeItem(KEY_FIRST_LAUNCH); } catch (e) { /* storage blocked */ }
+    if (ui.pill && ui.pill.parentNode) ui.pill.parentNode.removeChild(ui.pill);
+    ui.pill = null;
+    ui.pillButtons = null;
   }
 
   function wireAcademyControls() {
