@@ -209,6 +209,7 @@ services:
       VALIDATOR_URL: http://validator:7100
       LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
       PUBLIC_APP_URL: http://${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8580}
+      PUBLIC_ACADEMY_PORT: ${DASHBOARD_PORT:-8590}      # solve messages link back to the academy on this port
       DATABASE_PATH: /data/academy.db
     volumes:
       - academy-data:/data
@@ -365,6 +366,7 @@ services:
       ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
       LAB_ACCOUNT_PASSWORD: ${LAB_ACCOUNT_PASSWORD:-NexaFlow!2026}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-nexaflow-local-db-password}
+      PUBLIC_ACADEMY_PORT: ${DASHBOARD_PORT:-8590}
     networks: [front, core, labnet]
 
 networks:

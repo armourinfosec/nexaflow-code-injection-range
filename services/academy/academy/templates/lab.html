@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block solve_lab %} data-lab="{{ lab.id }}"{% endblock %}
 {% block title %}{{ lab.lab_code }} · {{ lab.title }}{% endblock %}
 {% block content %}
 {% set online = state.online and state.worker_online %}
@@ -191,6 +192,12 @@
         <button class="btn btn-danger btn-block" type="submit" data-confirm="Reset this lab? The worker is wiped and re-seeded with new values, and NexaFlow's data for this feature is restored.">Reset lab</button>
       </form>
       <a class="btn btn-secondary btn-block" href="{{ settings.public_app_url }}{{ lab.start_path }}" target="_blank" rel="noopener">Open NexaFlow ↗</a>
+      <div class="solve-switch" data-solve-switch role="group" aria-label="Solve message in NexaFlow">
+        <span class="small muted">Solve message in NexaFlow:</span>
+        <button type="button" class="btn btn-secondary" data-solve-value="on" aria-pressed="true">On</button>
+        <button type="button" class="btn btn-secondary" data-solve-value="off" aria-pressed="false">Off</button>
+      </div>
+      <button type="button" class="btn btn-secondary btn-block" data-solve-desktop>Desktop alerts</button>
     </div>
     <hr class="rule">
     <div>

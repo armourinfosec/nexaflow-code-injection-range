@@ -30,6 +30,9 @@ class Settings:
     account_password: str
     validator_timeout: float = 6.0
     reset_timeout: float = 90.0
+    # The academy's published port: solve notifications on NexaFlow's origin link back to the academy on the
+    # address the learner used and this port (templates/solve-notification.md).
+    public_academy_port: int = 8590
 
 
 def load_settings(**overrides) -> Settings:
@@ -49,6 +52,7 @@ def load_settings(**overrides) -> Settings:
         public_app_url=env.get("PUBLIC_APP_URL", "http://127.0.0.1:8580").rstrip("/"),
         account_password=env.get("LAB_ACCOUNT_PASSWORD", "NexaFlow!2026"),
         validator_timeout=float(env.get("VALIDATOR_TIMEOUT", "6")),
+        public_academy_port=int(env.get("PUBLIC_ACADEMY_PORT") or 8590),
     )
     for key, value in overrides.items():
         setattr(settings, key, value)

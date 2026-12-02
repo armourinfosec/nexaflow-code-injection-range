@@ -51,6 +51,15 @@ Lab completion comes from **observed behaviour**, never from matching the text o
   operands), a per-reset secret or node token that appears in the output **and in none of the inputs**, a
   render time measured by NexaFlow, or a secret the learner extracted and submitted.
 
+## Solve notification
+
+When a lab is solved, the Academy and (unless the learner switched it Off) NexaFlow show a "lab solved" toast
+and banner. The gateway adds one same-origin script tag to NexaFlow's HTML pages for this; NexaFlow's code and
+its Content-Security-Policy are unchanged, and the script draws only inside its own shadow root, sets lab titles
+as text and never opens a dialog. `/__solve/` has no authentication by design: it can only change these
+messages, and its one write (`POST /__solve/settings`) accepts `application/json` only, which a plain
+cross-site form cannot send. It never affects whether a lab is solved.
+
 ## Known limits
 
 Read these before using the range for anything beyond a personal workstation.

@@ -373,3 +373,6 @@ ol.flow li { margin-bottom: 6px; }
   .topbar .env { flex-wrap: nowrap; gap: 8px; }
   .topbar .env .pill, .topbar .env > a { white-space: nowrap; }
 }
+.solve-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.solve-switch .btn { padding: 4px 12px; }
+.solve-switch .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }

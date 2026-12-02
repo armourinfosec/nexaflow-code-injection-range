@@ -199,7 +199,8 @@ template context, the database or the environment.
 | `GET /v1/environment` | `{"web": bool, "workers": {name: {"online", "mode", "seeded"}}}` |
 
 `lab` = `{"lab_id", "worker", "mode", "worker_online", "seeded", "solved", "solved_at", "evidence": [{"at",
-"summary"}], "challenge": {...}, "submissions": {"engine": bool, "attempts": n}}`. `challenge` exposes only what
+"summary"}], "challenge": {...}, "submissions": {"engine": bool, "attempts": n}, "generation"}` (`generation`
+increases with every reset). `challenge` exposes only what
 the learner must see: `{"operands": [a, b]}` for SSTI-01 and SSTI-02, `{}` otherwise. Secrets never leave the
 validator except to their own worker.
 
@@ -313,6 +314,35 @@ walkthrough: walkthrough.md          # same folder; markdown, payloads that were
 
 Category names shown to learners: `basic` Basic SSTI · `context` Template context · `blind` Blind SSTI ·
 `advanced` Advanced SSTI · `expression` Expression evaluation · `scripting` Scripting interfaces.
+
+## Solve notification (`/__solve/`)
+
+Follows `templates/solve-notification.md`, shared by every lab. It changes how a solve is *announced*, never how
+it is *decided*: the validator's completion rules, the workers and every vulnerable or secure code path are
+untouched.
+
+* **The academy serves `/__solve/`** (`services/academy/academy/solvefeed.py`): the shared `notify.js`,
+  `notify-worker.js` and `notify.css` (copied unchanged, `Cache-Control: max-age=3600`), `GET`/`POST
+  /__solve/settings` (JSON only: a form post gets 415) and the `GET /__solve/events` stream (`settings` on
+  connect, then each lab's latest solve of the last 10 minutes while it is still that lab's current generation,
+  then new solves, setting changes and a `: keepalive` comment every 15 s). `solved_at` is recorded once, so it
+  is the same in every replay. No token, no cookie, no CORS headers.
+* **State lives in the academy's own store** (`academy-data` volume): the range-wide `in_app` switch (starts On,
+  survives `stop`, `up` and resets; `down` removes it) and the solves announced so far.
+* **Solves are announced without any academy request.** A poller reads `GET /v1/labs` from the validator every
+  3 s (one gunicorn worker holds a file lock and polls). Every stream reads the shared store twice a second, so a
+  solve recorded by one worker process reaches streams held by another; 2 workers x 32 threads keep 16 and more
+  streams from starving the academy's pages. The validator's lab view
+  carries its reset `generation`, so a reset and a new solve is a new event. The two answer-submitted labs
+  (SSTI-02, SSTI-04) are announced the same way once the validator records the solve.
+* **The gateway** proxies NexaFlow's origin `/__solve/` to the academy (`location ^~ /__solve/`, marking it with
+  `X-Solve-Origin: app` so `academy_url` points at the academy's published port on the same address), caps open
+  streams at 20 per client on both origins (`location = /__solve/events` with `limit_conn`), and adds
+  `<script src="/__solve/notify.js" data-surface="app" defer></script>` before `</body>` of every NexaFlow HTML
+  page (not to HTML sent as a download). NexaFlow's code and its Content-Security-Policy are unchanged; the validator and the workers never go
+  through the gateway, so they never see the script.
+* **The academy** loads the script on every page (with `data-lab` on a lab's page) and shows the On | Off switch
+  and the Desktop alerts button on the lab page's Lab environment card and on the Progress page.
 
 ## Published accounts (password `LAB_ACCOUNT_PASSWORD`)
 

@@ -9,6 +9,7 @@ from flask import Flask, abort, request, session
 from .catalog import Catalog
 from .clients import ValidatorClient
 from .config import Settings, load_settings
+from .solvefeed import SolveFeed
 from .store import ProgressStore
 
 __all__ = ["create_app"]
@@ -31,10 +32,14 @@ def create_app(settings: Settings | None = None, validator=None) -> Flask:
     app.extensions["validator"] = validator or ValidatorClient(
         settings.validator_url, settings.academy_token, timeout=settings.validator_timeout,
         reset_timeout=settings.reset_timeout)
+    app.extensions["solvefeed"] = SolveFeed(settings.database_path, app.extensions["catalog"],
+                                            app.extensions["validator"], settings.public_academy_port)
 
     @app.before_request
     def _csrf_protect():
-        if request.method == "POST":
+        # /__solve/ has no session or token by design (templates/solve-notification.md): it changes nothing but
+        # the solve messages, and its only write accepts JSON alone, which a plain cross-site form cannot send.
+        if request.method == "POST" and not request.path.startswith("/__solve/"):
             expected = session.get("csrf_token", "")
             supplied = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token", "")
             if not expected or not hmac.compare_digest(expected, supplied):
@@ -57,7 +62,9 @@ def create_app(settings: Settings | None = None, validator=None) -> Flask:
         response.headers.setdefault("X-Frame-Options", "DENY")
         return response
 
+    from .solvefeed import bp as solve_bp
     from .views import bp
 
     app.register_blueprint(bp)
+    app.register_blueprint(solve_bp)
     return app

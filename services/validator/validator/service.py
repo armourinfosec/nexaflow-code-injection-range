@@ -132,6 +132,7 @@ class LabService:
             "submissions": {"kind": lab.submit, "engine": state["engine_ok"],
                             "designated": state["designated_ok"], "attempts": state["attempts"]},
             "last_reset_at": state["last_reset_at"],
+            "generation": state["generation"],          # bumps on every reset (read by the solve feed)
             "observations": self.store.count(lab.lab_id),
         }
         if activity:

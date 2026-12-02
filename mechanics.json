@@ -205,6 +205,47 @@
    "unit": "s"
   },
   {
+   "name": "solve feed validator poll",
+   "group": "validation",
+   "value": 3,
+   "unit": "s",
+   "source": "services/academy/academy/solvefeed.py (POLL_SECONDS)"
+  },
+  {
+   "name": "solve replay window",
+   "group": "validation",
+   "value": 600,
+   "unit": "s",
+   "source": "services/academy/academy/solvefeed.py (REPLAY_SECONDS)"
+  },
+  {
+   "name": "solve stream keepalive",
+   "group": "validation",
+   "value": 15,
+   "unit": "s",
+   "source": "services/academy/academy/solvefeed.py (KEEPALIVE_SECONDS)"
+  },
+  {
+   "name": "solve shared files cache",
+   "group": "validation",
+   "value": 3600,
+   "unit": "s",
+   "source": "services/academy/academy/solvefeed.py (STATIC_CACHE)"
+  },
+  {
+   "name": "solve streams per client",
+   "group": "isolation",
+   "value": 20,
+   "unit": "streams",
+   "source": "services/gateway/nginx.conf (limit_conn solve_streams 20)"
+  },
+  {
+   "name": "solve messages in app by default",
+   "group": "application",
+   "value": true,
+   "source": "services/academy/academy/solvefeed.py (in_app starts On)"
+  },
+  {
    "name": "preview and test budget",
    "group": "execution",
    "value": 5,
@@ -486,7 +527,7 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 23,
+   "value": 40,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -500,7 +541,7 @@
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 80,
+   "value": 92,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -514,7 +555,7 @@
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 633,
+   "value": 662,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

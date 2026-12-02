@@ -32,6 +32,11 @@ here is estimated.
 | Validator reconciler | every 5 s | `services/validator/validator/config.py` |
 | Observation relay timeout | 2 s, fire-and-forget | `services/web/nexaflow/workers.py` |
 | Queue runner poll (exports, automation runs) | 1.5 s | `services/web/nexaflow/jobs.py` |
+| Solve notification: validator poll | every 3 s, in one academy worker | `services/academy/academy/solvefeed.py` |
+| Solve notification: replay window, keepalive, stream tick | 10 min, 15 s, 0.5 s | `services/academy/academy/solvefeed.py` |
+| Solve notification: in-app switch default | On (kept in the academy store; `down` resets it) | `services/academy/academy/solvefeed.py` |
+| Solve notification: shared files cache | `Cache-Control: max-age=3600` | `services/academy/academy/solvefeed.py` |
+| Solve notification: open streams per client | 20 (gateway `limit_conn`) | `services/gateway/nginx.conf` |
 
 ## Execution (inside lab workers only)
 
@@ -76,9 +81,9 @@ here is estimated.
 | Java worker (SSTI-05, 06, CI-04) | 38 | `services/worker-java/src/test` |
 | Node worker (CI-02, CI-05) | 31 | `services/worker-node/test` |
 | Validator | 30 | `services/validator/tests` |
-| Academy | 23 | `services/academy/tests` |
+| Academy (incl. solve notification) | 40 | `services/academy/tests` |
 | NexaFlow application | 52 | `services/web/tests` |
-| End-to-end (13 labs on both builds, isolation, business, branding, Academy) | 80 | `tests/e2e` |
+| End-to-end (13 labs on both builds, isolation, business, branding, Academy, solve notification) | 92 | `tests/e2e` |
 | Host-side isolation inspection | 260 checks across 19 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **633 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| **Total in `./nexaflow test`** | **662 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |

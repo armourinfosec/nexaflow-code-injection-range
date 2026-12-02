@@ -41,5 +41,6 @@ ENV LABS_DIR=/srv/labs \
 USER 10001:10001
 EXPOSE 8100
 VOLUME ["/data"]
-CMD ["gunicorn", "--bind", "0.0.0.0:8100", "--workers", "2", "--threads", "4", "--timeout", "120", \
+# Threaded workers: every open academy or NexaFlow page keeps one /__solve/events stream open.
+CMD ["gunicorn", "--bind", "0.0.0.0:8100", "--workers", "2", "--threads", "32", "--timeout", "120", \
      "--worker-tmp-dir", "/tmp", "--access-logfile", "-", "academy.wsgi:app"]
