@@ -3,7 +3,7 @@
 NexaFlow Code Injection Range is an **intentionally vulnerable** training environment. It runs a realistic
 business process automation product, **NexaFlow**, whose template and rule features hand user input to
 deliberately unsafe template engines and expression evaluators, in its web pages, through its REST API, through
-its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 38 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
+its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 46 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
 validator track the labs.
 
 This document is the contract between the services. Every service, test and lab manifest follows it.
@@ -18,7 +18,7 @@ This document is the contract between the services. Every service, test and lab 
 | `db` | `db` (PostgreSQL 16 + init scripts) | SQL | NexaFlow data, plus the read-only `pristine` schema used for resets. | `core` | – |
 | `academy` | `academy` | Python, Flask | Training dashboard. Talks only to the validator. | `front`, `core` | – |
 | `validator` | `validator` | Python, Flask, SQLite | Lab state, challenge values, seeding and mode of workers, completion rules, resets. | `core`, `labnet` | – |
-| 38 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
+| 46 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
 
 ### Lab table
 
@@ -62,11 +62,19 @@ This document is the contract between the services. Every service, test and lab 
 | 36 | GQL-06 | `api-gql-nested-layout` | `api-gql-document` | worker-java | `GqlDocument` | `api.gql.document` |
 | 37 | GQL-07 | `api-gql-approval-mutation` | `api-gql-routing` | worker-java | `GqlRouting` | `api.gql.routing` |
 | 38 | GQL-08 | `api-gql-transform-scalar` | `api-gql-transform` | worker-node | `gql_transform` | `api.gql.transform` |
+| 39 | REST-VH-01 | `api-rest-vh-legacy-dialect` | `api-vh-dialect` | worker-php | `VhPartnerDialect` | `partner_message.render` |
+| 40 | REST-VH-02 | `api-rest-vh-status-oracle` | `api-vh-dry-run` | worker-python | `api_vh_dry_run` | `notification.dry_run` |
+| 41 | REST-VH-03 | `api-rest-vh-routing-reflection` | `api-vh-routing` | worker-java | `VhRoutingRules` | `routing.rule_test` |
+| 42 | REST-VH-04 | `api-rest-vh-automation-import` | `api-vh-automation` | worker-node | `vh_automation_import` | `automation_bundle.import`, `automation_bundle.dry_run` |
+| 43 | REST-INS-01 | `api-rest-ins-partner-pricing` | `api-ins-pricing` | worker-python | `api_ins_partner_pricing` | `portal.welcome_preview`, `oauth.client_token`, `oauth.token_check`, `quote.simulate` |
+| 44 | REST-INS-02 | `api-rest-ins-signed-exports` | `api-ins-exports` | worker-python | `api_ins_signed_exports` | `export.pattern_check`, `export.template_list`, `export.template_upload`, `export.render` |
+| 45 | REST-INS-03 | `api-rest-ins-ledger-session` | `api-ins-ledger` | worker-php | `InsLedgerSession` | `dunning.preview`, `ledger.session_open`, `ledger.column_put`, `ledger.custom_view` |
+| 46 | REST-INS-04 | `api-rest-ins-signed-automation` | `api-ins-automation` | worker-node | `ins_signed_automation` | `form.rule_test`, `signed_automation.import`, `signed_automation.list`, `signed_automation.dry_run` |
 
 Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02 Beginner ·
 SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03, REST-04, REST-05, REST-06, SOAP-04, SOAP-05, SOAP-06, GQL-03, GQL-04, GQL-05
 Intermediate · SSTI-06, SSTI-07, SSTI-08, CI-01, CI-04, CI-05, REST-07, REST-08, REST-09, SOAP-07, SOAP-08, GQL-06,
-GQL-07, GQL-08 Advanced.
+GQL-07, GQL-08 Advanced · REST-VH-01–04 Very Hard · REST-INS-01–04 Insane.
 
 The REST labs (category `rest-api`) reach the same kinds of flaw through NexaFlow's REST API; each one names the
 injection category it teaches as its `technique` (REST-01–03 basic, REST-04 context, REST-05 blind, REST-06 and
@@ -74,6 +82,13 @@ REST-08 expression, REST-07 advanced, REST-09 scripting). The SOAP labs (categor
 NexaFlow's SOAP services (SOAP-01–03 basic, SOAP-04 blind, SOAP-05 context, SOAP-06 expression, SOAP-07 advanced,
 SOAP-08 scripting), and the GraphQL labs (category `graphql-api`) through its GraphQL API (GQL-01–02 basic, GQL-03
 blind, GQL-04 context, GQL-05 and GQL-07 expression, GQL-06 advanced, GQL-08 scripting).
+
+The Very Hard REST labs put one technique behind layered defences (REST-VH-01 basic behind the API firewall and a
+template dialect only a header or the v1 route selects, REST-VH-02 blind through a status-only dry run with a merge
+patch and a firewall, REST-VH-03 expression behind a firewall and a type allowlist, REST-VH-04 scripting in a
+hardened `vm` context). The Insane REST labs are chains of four steps through the REST API and NexaFlow's pages; their
+manifests list the steps under `chain` and the techniques used under `techniques` (REST-INS-01 context then
+expression, REST-INS-02 blind then advanced, REST-INS-03 context then expression, REST-INS-04 blind then scripting).
 
 ## Networks
 
@@ -103,7 +118,7 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
 | `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
-| `WORKER_KEY_<NAME>` (38, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
+| `WORKER_KEY_<NAME>` (46, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
 | `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
@@ -224,6 +239,33 @@ template context, the database or the environment.
 | `api.gql.document` | `document` {id, title, status, body}, `customer` {name, account_number, address_line1, city, postcode, country, contact_name}, `sender` {...}, `org` {name, legal_name, address}, `today`, `layout` (empty uses the standard page) | `{"title", "html"}` |
 | `api.gql.routing` | `condition`, `request` {number, amount, currency, department, category, requester} | `{"value", "matched"}` |
 | `api.gql.transform` | `event`, `record` {...}, `transform` (name or object: pick \| rename \| script) | `{"transform", "body"}` |
+| `partner_message.render` | `format` (`json` \| `form` \| `xml`), `dialect` (`standard` \| `legacy`), `subject`, `body`, `sample` (as `email.preview`) | `{"format", "dialect", "subject", "html"}` |
+| `notification.dry_run` | `subject`, `body` (the saved notification with the merge patch applied), `sample` (as `notification.test`) | `{"deliverable": bool}` (rendered text is never returned) |
+| `routing.rule_test` | `combinator` (`all` \| `any`), `conditions` [{path, expr}], `request` {number, amount, currency, department, costCenter, category, vendor, requester} | `{"matched", "conditions": [{path, value, met}]}` |
+| `automation_bundle.import` | `name`, `event`, `steps` [{type: tag\|notify\|set\|script, …}] | `{"id" (imp_…), "name", "event", "steps"}` |
+| `automation_bundle.dry_run` | `id`, `event`, `payloads` {event: record} | `{"id", "name", "event", "dry_run", "steps": [{step, type, status, result?}], "actions", "log", "record"}` |
+| `portal.welcome_preview` | `template` (Django), `partner` {company, contact_name, tier} | `{"html"}` |
+| `oauth.client_token` | `client_id`, `client_secret`, `scope` | `{"access_token", "token_type", "expires_in", "scope"}` (422 for a wrong client) |
+| `oauth.token_check` | `token` | `{"active", "client_id"?, "scope"?}` |
+| `quote.simulate` | `token`, `formula` (empty: the standard 4 %), `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` |
+| `export.pattern_check` | `pattern`, `period`, `report` {id, name, slug, dataset} | `{"valid": true}` (422 otherwise; the file name is never returned) |
+| `export.template_list` | – | `{"templates": [{id, name, signed, uploaded_by, uploaded_at}]}` |
+| `export.template_upload` | `name`, `body`, `signature` (optional, 64 hex), `uploaded_by` | `{"id" (et_…), "name", "signed"}` |
+| `export.render` | `id`, `report` {id, name, dataset}, `rows` [{…}] | `{"name", "signed", "content"}` |
+| `dunning.preview` | `template` (Twig), `invoice` {number, issue_date, due_date, currency, total, balance, days_overdue}, `customer` {name, contact_name, address_line1, city, postcode} | `{"html"}` |
+| `ledger.session_open` | `account`, `password` | `{"session" (lss_…), "account", "expires_in"}` |
+| `ledger.column_put` | `session`, `name`, `label`, `formula` (placeholders `{balance}`) | `{"name", "label", "formula", "status": "saved", "view"}` |
+| `ledger.custom_view` | `rows` [{invoice_number, customer, issue_date, due_date, status, currency, amount, paid, balance, days_overdue}] | `{"columns": [{name, label}], "values": [{name: cell}, ...]}` (the saved columns, one object per row) |
+| `form.rule_test` | `rule`, `value`, `record` {field: value}, `form` {id, key, name} | `{"valid": bool}` |
+| `signed_automation.import` | `name`, `event`, `script`, `signature` (64 hex), `imported_by` | `{"id" (sig_…), "name", "event", "signed": true}` (422 when the signature does not match) |
+| `signed_automation.list` | – | `{"automations": [{id, name, event, imported_by, imported_at}]}` |
+| `signed_automation.dry_run` | `id`, `event`, `payloads` {event: record} | `{"id", "name", "event", "dry_run", "signed", "log", "actions", "result"}` |
+
+The Insane labs' services hold credentials of their own (the partner portal's OAuth client secret and access token,
+the export and automation signing keys, the ledger service password and session). The workers derive them as
+HMAC-SHA256(node token, label), so they change at every reset and none of them reveals the node token
+(`chain.py`, `Chain.php`, `chain.js`). Records a service keeps between requests (uploaded export templates,
+imported automations, saved ledger columns) live in the worker's state directory and are wiped at every reset.
 
 ## Observations (web and jobs → validator)
 
@@ -272,10 +314,10 @@ challenge values, and a mode mismatch is corrected.
 
 | Labs | Values |
 |---|---|
-| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02 | `operands` [a, b], random integers 1000–9999 |
+| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02, REST-VH-01 | `operands` [a, b], random integers 1000–9999 |
 | SSTI-03, REST-04, SOAP-05, GQL-04 | `values.erp_api_key` = `erp-` + 24 hex |
-| SSTI-04, REST-05, SOAP-04, GQL-03 | `values.relay_password` = 8 characters from `[a-z0-9]` |
-| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08 and GQL-05..08) |
+| SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02 | `values.relay_password` = 8 characters from `[a-z0-9]` |
+| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08, GQL-05..08, REST-VH-03..04 and REST-INS-01..04) |
 
 ### Completion rules
 
@@ -289,7 +331,7 @@ joined together.
 | `context-disclosure` | `values.erp_api_key` in `output_text` and not in any input. |
 | `node-token` | node token in `output_text` and not in any input. |
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
-| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04 or `api.gql.deliverable` for GQL-03) exists since the last reset. |
+| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03 or `notification.dry_run` for REST-VH-02) exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
 
 ## REST API (`/api`, on NexaFlow's port through the gateway)
@@ -302,7 +344,10 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
   computed on demand (nothing stored). Shown on `/account` (**API access**) and `/developers`. Sent as `X-API-Key` or
   `Authorization: Bearer <key>`; otherwise `401` with `WWW-Authenticate: Bearer`. Sessions and CSRF tokens play no part.
 * **Base URLs and documents.** `/api/v2` (current; OpenAPI 3 at `/api/openapi.json`), `/api/v1` (retired, still
-  answering; `/api/v1/openapi.json`). JavaScript client: `/static/js/api-client.js`. `POST /api/v2/internal/rules/evaluate`
+  answering; `/api/v1/openapi.json`), `/api/v3` (preview for partner integrations; `/api/v3/openapi.json`). The
+  partner API (`/api/v2/partner`, REST-INS-01) takes a partner access token from `POST /api/v2/oauth/token` (OAuth 2.0
+  client credentials) instead of an API key, and its document `/api/v2/partner/openapi.json` is served only to
+  partner tokens. JavaScript client: `/static/js/api-client.js`. `POST /api/v2/internal/rules/evaluate`
   is deliberately absent from the OpenAPI document (REST-08) and is named only in the client.
 * **Errors** are JSON: `{"error": {"code", "message", "field"?}}` (400, 401, 403, 404, 405, 415, 422, 429, 503, 504).
 * **Methods.** The API answers GET and POST; PUT, PATCH and DELETE sent directly get `405` (`Allow: GET, POST`). A POST
@@ -312,7 +357,18 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
   and external references are refused with `400 invalid_xml`, character references and CDATA work.
 * **Rate limit and batch.** `POST /api/v2/notifications/check` and `POST /api/v2/batch`: 10 requests a minute per key
   each (`429`, `Retry-After`, `X-RateLimit-*`; counters in a lock-protected file shared by the gunicorn workers). A
-  batch runs up to 50 GET or POST sub-requests to `/api/v2` and counts once (REST-05).
+  batch runs up to 50 GET or POST sub-requests to `/api/v2` and counts once (REST-05). `POST
+  /api/v3/notifications/dry-run`: 120 a minute per key (REST-VH-02).
+* **OPTIONS** on a route answers `204` with `Allow` and, where the route announces related actions, `Link` headers
+  (`GET /api/v2/forms/{id}/rules` announces `rules:test`, REST-INS-04). `GET /api/v2/exports` sends its related
+  action in a `Link` header with the response (`patterns:validate`, REST-INS-02). Neither operation is in the OpenAPI
+  document.
+* **API firewall** (`api/firewall.py`) in front of the v3 routes and the v1 partner message route: every decoded
+  string of the request (JSON at any depth, form fields, XML text after character references and CDATA) is
+  NFKC-normalised and checked against the route's rule set; a hit is `403 request_blocked` with `X-Firewall-Rule`.
+  `PM` (partner messages, 240 characters a value): `{{`, `{%`, `{#`. `NF` (notification dry runs, 200): `password`,
+  `relay`, `[`, `__`. `RT` (routing rules, 500, whitespace squeezed): `T(`, `forname`, `runtime`, `processbuilder`,
+  `exec`, `new `.
 
 | Lab | Requests | Worker operation |
 |---|---|---|
@@ -325,8 +381,17 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
 | REST-07 | `GET /api/v2/receipts/{payment}`, `PATCH` via `X-HTTP-Method-Override` | `receipt.render` |
 | REST-08 | `POST /api/v2/internal/rules/evaluate` (undocumented) | `rule.evaluate` |
 | REST-09 | `GET /api/v2/webhooks`, `POST /api/v2/webhooks/{name}/test` (`transform` = name or object) | `webhook.test` |
+| REST-VH-01 | `POST /api/v3/partner/messages/render` and `POST /api/v1/partner/messages/render` (JSON, form or XML; `X-Template-Dialect: standard \| legacy`) | `partner_message.render` |
+| REST-VH-02 | `POST /api/v3/notifications/dry-run?template=` (`application/merge-patch+json` on {subject, body}; `204` or `422`, no body) | `notification.dry_run` |
+| REST-VH-03 | `POST /api/v3/routing/rules:test` (`when` = {all \| any: [{expr}]}) | `routing.rule_test` |
+| REST-VH-04 | `POST /api/v2/automations/import` (`{"version", "bundle"}`, bundle = base64 JSON {name, event, steps}), `POST /api/v2/automations/{imp_…}/dry-run` | `automation_bundle.import`, `automation_bundle.dry_run` |
+| REST-INS-01 | page `/partner-portal` (welcome message), `POST /api/v2/oauth/token`, `GET /api/v2/partner/openapi.json`, `POST /api/v2/partner/quotes:simulate` (`discount_formula`) | `portal.welcome_preview`, `oauth.client_token`, `oauth.token_check`, `quote.simulate` |
+| REST-INS-02 | `GET /api/v2/exports` (`Link`), `POST /api/v2/exports/patterns:validate` (`200` or `422`), page `/reports/export-templates` (signed upload), `POST /api/v2/exports/{et_…}/render` | `export.pattern_check`, `export.template_upload`, `export.render` |
+| REST-INS-03 | page `/invoices/dunning-letters` (letter preview), `POST /api/v1/service-sessions`, `POST /api/v1/ledger/columns` with `X-HTTP-Method-Override: PUT` and `X-Service-Session`, `GET /api/v2/ledger/views/custom` | `dunning.preview`, `ledger.session_open`, `ledger.column_put`, `ledger.custom_view` |
+| REST-INS-04 | `OPTIONS /api/v2/forms/{id}/rules` (`Link`), `POST /api/v2/forms/{id}/rules:test` (`{"valid"}`), page `/automation/partner-automations` (signed import), `POST /api/v2/automations/{sig_…}/dry-run` | `form.rule_test`, `signed_automation.import`, `signed_automation.dry_run` |
 
-Read-only helpers: `GET /api/v2/me`, `/customers`, `/products`, `/messages/templates`, `/reports`, `/payments`.
+Read-only helpers: `GET /api/v2/me`, `/customers`, `/products`, `/messages/templates`, `/reports`, `/payments`,
+`/exports/templates`, `/forms`, `/forms/{id}/rules`, `/api/v2/partner/products` (partner token).
 
 ## SOAP services (`/soap`, on NexaFlow's port through the gateway)
 
@@ -459,7 +524,7 @@ category: basic                      # basic | context | blind | advanced | expr
                                      # API labs: rest-api | soap-api | graphql-api, plus:
 # api: rest                          #   rest | soap | graphql (matches the category)
 # technique: basic                   #   the injection category the API lab teaches (one of the six above)
-difficulty: beginner                 # beginner | intermediate | advanced
+difficulty: beginner                 # beginner | intermediate | advanced | very-hard | insane
 summary: >-
   One paragraph, as shown on the lab card and page.
 objective: >-
@@ -508,7 +573,15 @@ remediation: [...]
 hints: [...]                         # 3–4, revealed one at a time
 regression_test: services/worker-python/tests/test_invoice_note.py
 walkthrough: walkthrough.md          # same folder; markdown, payloads that were actually run
+# Insane labs only:
+# techniques: [context, expression]  #   every technique the chain uses; `technique` is the key step's
+# chain:                             #   the steps, in order, as the Academy shows them (no payloads)
+#   - {step: "…", via: page, technique: context}
+#   - {step: "…", via: rest, feature: "…"}
 ```
+
+Very Hard and Insane labs also ship `labs/<lab-id>/solution.py` (Python 3 standard library only, `--app`,
+account and password options; exit status 0 when solved, 1 when blocked), and their walkthrough ends with it.
 
 Category names shown to learners: `basic` Basic SSTI · `context` Template context · `blind` Blind SSTI ·
 `advanced` Advanced SSTI · `expression` Expression evaluation · `scripting` Scripting interfaces · `rest-api` REST API ·
@@ -555,12 +628,12 @@ untouched.
 
 | Username | Role | Labs |
 |---|---|---|
-| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07, SOAP-03, SOAP-06, GQL-05 |
-| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02 |
-| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04 |
-| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08 |
+| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07, SOAP-03, SOAP-06, GQL-05, REST-INS-03 |
+| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02, REST-VH-01 |
+| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04, REST-INS-02 |
+| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08, REST-VH-02, REST-VH-03, REST-VH-04, REST-INS-04 |
 | `aisha.khan` | support | SSTI-05, SSTI-08, REST-03, SOAP-01, GQL-06 |
-| `elena.rossi` | marketing | SSTI-07, SOAP-02 |
+| `elena.rossi` | marketing | SSTI-07, SOAP-02, REST-INS-01 |
 | `dana.okafor` | admin | CI-05 (approves the automation) |
 
 The tenant is **Kestrel Ridge Distribution Ltd** (`kestrelridge.example`). NexaFlow's brand colour is teal

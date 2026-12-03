@@ -1,0 +1,91 @@
+id: api-rest-vh-legacy-dialect
+number: 39
+code: REST-VH-01
+title: "Partner messages v3: a dialect header behind the firewall"
+category: rest-api
+api: rest
+technique: basic
+techniques: [basic]
+difficulty: very-hard
+summary: >-
+  Version 3 of NexaFlow's API, in preview for partner integrations, renders the messages partners send to their
+  customers. Every value of a v3 request first passes an API firewall that normalises Unicode, refuses the usual
+  template delimiters wherever they appear and caps each value at 240 characters. Partners who integrated with the
+  original partner API still send templates written for the partner template engine of 2019, and v3 keeps
+  accepting them. Nothing on the Developers page says how.
+objective: >-
+  Make a partner message rendered by the v3 API contain the product of the two numbers shown on this page,
+  computed by the server: the number itself must not be in anything you send.
+application:
+  feature: "REST API v3 (preview): partner message rendering behind the API firewall"
+  route: /api/v3/partner/messages/render
+  endpoint: POST /api/v3/partner/messages/render (JSON, form or XML)
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: /api/v3
+execution:
+  worker: api-vh-dialect
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "An API firewall in front of the route (NFKC, a denylist, 240 characters a value); no template sandbox behind it"
+cwe:
+  primary: CWE-1336
+  related: [CWE-184]
+learning_objectives:
+  - "Read an API firewall's answers (403 and the rule id) to learn exactly what it refuses."
+  - "Find request options that only an older version's documentation still describes."
+  - "Fingerprint a template engine whose delimiters have been changed, from its errors and its arithmetic."
+  - "Explain why filtering delimiters is not a defence when the engine's syntax is configurable."
+prerequisites:
+  - "REST-02 (the same partner messages on v2) and SSTI-02 (Twig)."
+  - "curl or an API client that can set any header; your API key from My account."
+completion:
+  type: designated-value
+  operation: partner_message.render
+  submit: none
+  condition: >-
+    A partner message rendered by the vulnerable build contains the product of this reset's two operands, and
+    that number appears in none of the values you sent.
+  evidence: >-
+    NexaFlow relays every partner message render to the validator, which looks for the product in the rendered
+    message and makes sure you did not send it.
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-vh-dialect worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/VhPartnerDialect.php::secureRender
+  summary: >-
+    Neither dialect compiles anything: the documented merge tags, written {customer.first_name} or (legacy)
+    [[ customer.first_name ]], are replaced by their values and everything else stays literal text. The firewall
+    and the dialect header are unchanged.
+source_code:
+  vulnerable: services/worker-php/src/Labs/VhPartnerDialect.php#vulnerable
+  secure: services/worker-php/src/Labs/VhPartnerDialect.php#secure
+source_to_sink:
+  - "GET /api/v1/openapi.json documents the retired POST /api/v1/partner/messages/render with an X-Template-Dialect header: standard, or legacy for templates written for the 2019 partner engine, whose tags are [[ … ]] and [% … %]."
+  - "A client sends POST /api/v3/partner/messages/render with X-Template-Dialect: legacy and {\"template\": \"invoice-issued\", \"body\": \"… [[ a*b ]] …\"}."
+  - "firewall.screen() checks every decoded value after NFKC for {{, {% and {# and 240 characters: [[ … ]] passes."
+  - "NexaFlow sends subject, body and the dialect to api-vh-dialect as partner_message.render."
+  - "Sink: vulnerableRender() gives the legacy dialect a Twig Environment whose Lexer uses [[ ]], [% %] and [# #], then createTemplate($body)->render(); the message is returned."
+root_cause: >-
+  Partner-supplied text is compiled as a template. The firewall only knows the engine's default delimiters, and an
+  option kept for old partner templates changes them.
+remediation:
+  - "Never compile partner-supplied text: replace a fixed set of merge tags by value, in every dialect."
+  - "Treat a WAF-style denylist as monitoring, not as the fix; syntax options and encodings get past it."
+  - "Retire compatibility options together with the API version that needed them, and document what is still live."
+hints:
+  - "The firewall's 403 names a rule: try a few values and work out what PM-1001 to PM-1003 refuse."
+  - "v3 replaces an older partner route. Read every OpenAPI document NexaFlow serves, including the retired one."
+  - "Old partner templates are written in another dialect with other delimiters. How does 7*'7' come out, and which engine answers 49?"
+  - "With X-Template-Dialect: legacy, [[ a*b ]] in the body is evaluated."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

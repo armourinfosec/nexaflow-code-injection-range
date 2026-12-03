@@ -39,7 +39,10 @@ Common ways it happens in real products:
   REST-07), or a SOAP feature: an operation only the WSDL lists, a SOAPAction, another SOAP version, a fault, an
   imported schema's namespace or a WS-Security header (SOAP-01 to SOAP-05, SOAP-07), or a GraphQL feature: a
   deprecated argument, a field behind an interface, aliases, an endpoint without introspection or an argument on
-  a nested field (GQL-01 to GQL-04, GQL-06).
+  a nested field (GQL-01 to GQL-04, GQL-06);
+* the same mistakes behind layered defences: a request firewall, a second template dialect, an answer that is
+  only a status code (REST-VH-01, REST-VH-02), or as one step of a chain, where a template reads a credential
+  that the next step needs (REST-INS-01 to REST-INS-03).
 
 Output autoescaping does **not** help. It encodes the *results* of expressions, but injected template code
 is evaluated before any output is produced.

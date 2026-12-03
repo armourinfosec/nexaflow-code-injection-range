@@ -18,6 +18,7 @@ public final class Labs {
         MODULES.put("SoapClause", SoapClause::new);
         MODULES.put("GqlDocument", GqlDocument::new);
         MODULES.put("GqlRouting", GqlRouting::new);
+        MODULES.put("VhRoutingRules", VhRoutingRules::new);
     }
 
     private Labs() {}

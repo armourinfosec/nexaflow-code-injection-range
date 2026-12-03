@@ -11,7 +11,8 @@ from flask import (Blueprint, abort, current_app, flash, jsonify, redirect, rend
 from markupsafe import Markup, escape
 
 from . import mdrender
-from .catalog import (ACCOUNTS, CATEGORIES, CATEGORY_ORDER, COMPLETION_LABELS, DIFFICULTIES, ENGINE_CHOICES)
+from .catalog import (ACCOUNTS, CATEGORIES, CATEGORY_ORDER, COMPLETION_LABELS, DIFFICULTIES, DIFFICULTY_LABELS,
+                      ENGINE_CHOICES)
 from .clients import ServiceError
 from .codeview import render_region
 
@@ -65,6 +66,12 @@ def _inline_filter(text: str) -> Markup:
     """Render a single manifest line: `code` spans only, everything else escaped."""
     escaped = str(escape(text or ""))
     return Markup(re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped))
+
+
+@bp.app_template_filter("difficulty")
+def _difficulty_filter(value: str | None) -> str:
+    """Display name of a difficulty level: very-hard -> Very Hard."""
+    return DIFFICULTY_LABELS.get(str(value or ""), str(value or "").replace("-", " ").title())
 
 
 @bp.app_template_filter("when")

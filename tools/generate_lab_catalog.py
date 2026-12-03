@@ -31,7 +31,9 @@ CATEGORIES = {
     "graphql-api": "GraphQL API",
 }
 API_NAMES = {"rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
-DIFFICULTIES = ("beginner", "intermediate", "advanced")
+DIFFICULTIES = {"beginner": "Beginner", "intermediate": "Intermediate", "advanced": "Advanced",
+                "very-hard": "Very Hard", "insane": "Insane"}
+VIA = {"page": "NexaFlow page", "rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
 COMPLETION = {
     "designated-value": "Server-computed value",
     "context-disclosure": "Context secret disclosed",
@@ -62,6 +64,15 @@ def cwes(lab: dict) -> str:
     return lab["cwe"]["primary"] + (f" ({', '.join(related)})" if related else "")
 
 
+def level(lab: dict) -> str:
+    return DIFFICULTIES.get(lab["difficulty"], lab["difficulty"])
+
+
+def techniques(lab: dict) -> str:
+    names = lab.get("techniques") if lab.get("chain") else None
+    return " + ".join(CATEGORIES.get(t, t) for t in (names or [lab["technique"]]))
+
+
 def render(labs: list[dict]) -> str:
     out: list[str] = []
     out.append("# Lab catalogue\n")
@@ -77,11 +88,18 @@ def render(labs: list[dict]) -> str:
                f"{sum(1 for lab in labs if lab['code'].startswith('SSTI'))} server-side template injection (SSTI) labs, "
                f"{sum(1 for lab in labs if lab['code'].startswith('CI'))} general server-side code injection labs"
                f"{api_part}. "
-               f"Difficulty: {counts['beginner']} beginner, {counts['intermediate']} intermediate, "
-               f"{counts['advanced']} advanced. Every lab is a normal NexaFlow feature or API resource; the vulnerable "
+               f"Difficulty: {', '.join(f'{n} {level({'difficulty': d}).lower()}' for d, n in counts.items() if n)}. "
+               "Every lab is a normal NexaFlow feature or API resource; the vulnerable "
                "input is evaluated in that lab's own isolated worker container, and each lab has a secure "
                "implementation you can switch to from the training dashboard. An API lab also names the technique it "
                "teaches: one of the six injection categories.\n")
+    if counts["very-hard"] or counts["insane"]:
+        out.append("A **Very Hard** lab is one technique behind layered defences: a filter or firewall to get "
+                   "around, an answer that is only a status code, a way in only a deprecated version or an "
+                   "alternative content type reaches. An **Insane** lab is a chain of at least three steps, each "
+                   "needing the result of the one before, across at least two techniques and through the API and "
+                   "the application's pages; finding the way in is part of it, and only the last step reveals the "
+                   "objective.\n")
     out.append("Completion is verified from what the server did (a value only it could compute, a secret it "
                "disclosed, a measured delay, or a value you extracted and submitted), never by matching the payload "
                "you typed.\n")
@@ -92,9 +110,9 @@ def render(labs: list[dict]) -> str:
         app, ex = lab["application"], lab["execution"]
         category = CATEGORIES.get(lab["category"], lab["category"])
         if lab.get("technique"):
-            category += f" · {CATEGORIES.get(lab['technique'], lab['technique'])}"
+            category += f" · {techniques(lab)}"
         out.append(f"| {lab['code']} | [{cell(lab['title'])}](#{lab['code'].lower()}) | "
-                   f"{category} | {lab['difficulty'].capitalize()} | "
+                   f"{category} | {level(lab)} | "
                    f"{cell(ex['engine'])} {cell(ex.get('engine_version'))} | `{cell(app['route'])}` | "
                    f"`{cell(app['vulnerable_parameter'])}` | {cwes(lab)} | "
                    f"{COMPLETION.get(lab['completion']['type'], lab['completion']['type'])} |")
@@ -108,9 +126,10 @@ def render(labs: list[dict]) -> str:
             app, ex, comp = lab["application"], lab["execution"], lab["completion"]
             out.append(f'<a id="{lab["code"].lower()}"></a>\n')
             out.append(f"### {lab['code']} · {lab['title']}\n")
-            technique = (f" · **Technique:** {CATEGORIES.get(lab['technique'], lab['technique'])}"
-                         if lab.get("technique") else "")
-            out.append(f"**Difficulty:** {lab['difficulty'].capitalize()}{technique} · **CWE:** {cwes(lab)} · "
+            technique = ""
+            if lab.get("technique"):
+                technique = f" · **{'Techniques' if lab.get('chain') else 'Technique'}:** {techniques(lab)}"
+            out.append(f"**Difficulty:** {level(lab)}{technique} · **CWE:** {cwes(lab)} · "
                        f"**Lab id:** `{lab['id']}`\n")
             out.append(cell(lab["summary"]) + "\n")
             out.append("| | |\n|---|---|")
@@ -128,6 +147,13 @@ def render(labs: list[dict]) -> str:
             out.append(f"| Secure implementation | {cell(lab['secure_implementation']['summary'])} |")
             out.append(f"| Regression test | `{cell(lab.get('regression_test'))}` |")
             out.append("")
+            if lab.get("chain"):
+                out.append("**Chain**\n")
+                for n, step in enumerate(lab["chain"], 1):
+                    how = (CATEGORIES.get(step["technique"], step["technique"]) if step.get("technique")
+                           else step.get("feature", ""))
+                    out.append(f"{n}. {cell(step['step'])} ({VIA.get(step['via'], step['via'])}: {cell(how)})")
+                out.append("")
             out.append("**Learning objectives**\n")
             out.extend(f"- {cell(item)}" for item in lab["learning_objectives"])
             out.append("\n**Prerequisites**\n")

@@ -5,6 +5,7 @@ Run inside the image with the network disabled:
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -132,13 +133,27 @@ def test_real_manifests_load_when_present():
     for candidate in (Path("/srv/labs"), HERE.parent.parent.parent / "labs"):
         if candidate.is_dir() and list(candidate.glob("*/lab-manifest.yaml")):
             labs = load_labs(candidate)
-            assert len(labs) == 38
-            assert [lab.number for lab in labs] == list(range(1, 39))
-            assert len({lab.worker for lab in labs}) == 38
-            rest = [lab for lab in labs if lab.code.startswith("REST-")]
+            assert len(labs) == 46
+            assert [lab.number for lab in labs] == list(range(1, 47))
+            assert len({lab.worker for lab in labs}) == 46
+            rest = [lab for lab in labs if re.fullmatch(r"REST-\d{2}", lab.code)]
             assert [lab.code for lab in rest] == [f"REST-{n:02d}" for n in range(1, 10)]
             assert {lab.completion_type for lab in rest} == {"designated-value", "context-disclosure",
                                                              "submitted-secret", "node-token"}
+            # PLAN.md section 11: the Very Hard and Insane REST labs, numbers 39-46, existing completion types only.
+            hard = [lab for lab in labs if re.fullmatch(r"REST-(VH|INS)-\d{2}", lab.code)]
+            assert [(lab.number, lab.code) for lab in hard] == (
+                [(38 + n, f"REST-VH-{n:02d}") for n in range(1, 5)] + [(42 + n, f"REST-INS-{n:02d}") for n in range(1, 5)])
+            assert [(lab.completion_type, lab.submit) for lab in hard] == (
+                [("designated-value", "none"), ("submitted-secret", "secret")] + [("node-token", "none")] * 6)
+            assert [lab.operation for lab in hard] == [
+                "partner_message.render", "notification.dry_run", "routing.rule_test", "automation_bundle.dry_run",
+                "quote.simulate", "export.render", "ledger.custom_view", "signed_automation.dry_run"]
+            assert [lab.worker for lab in hard] == [
+                "api-vh-dialect", "api-vh-dry-run", "api-vh-routing", "api-vh-automation", "api-ins-pricing",
+                "api-ins-exports", "api-ins-ledger", "api-ins-automation"]
+            assert all(lab.web_datasets == () for lab in hard)
+            assert len(rest) + len(hard) == len([lab for lab in labs if lab.code.startswith("REST-")])
             soap = [lab for lab in labs if lab.code.startswith("SOAP-")]
             assert [lab.code for lab in soap] == [f"SOAP-{n:02d}" for n in range(1, 9)]
             assert {lab.completion_type for lab in soap} == {"designated-value", "context-disclosure",

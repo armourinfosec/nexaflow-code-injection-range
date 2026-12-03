@@ -9,7 +9,7 @@
 # Isolation model (docs/execution-isolation.md, docs/security-model.md):
 #   * Only `gateway` publishes ports: on 127.0.0.1 by default, or on the one address given to
 #     `./nexaflow up <address>` for that run (BIND_ADDRESS).
-#   * User-supplied templates and expressions are evaluated only inside the 38 lab workers
+#   * User-supplied templates and expressions are evaluated only inside the 46 lab workers
 #     (render-*, rules-*, calc-reports, automation-runner, api-*): one container per lab, uid 10001,
 #     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
 #     tmpfs only, no volumes, no bind mounts, no Docker socket.
@@ -76,6 +76,14 @@ x-worker-keys: &worker-keys
   WORKER_KEY_API_GQL_DOCUMENT: ${WORKER_KEY_API_GQL_DOCUMENT:-nexaflow-local-wk-api-gql-document}
   WORKER_KEY_API_GQL_ROUTING: ${WORKER_KEY_API_GQL_ROUTING:-nexaflow-local-wk-api-gql-routing}
   WORKER_KEY_API_GQL_TRANSFORM: ${WORKER_KEY_API_GQL_TRANSFORM:-nexaflow-local-wk-api-gql-transform}
+  WORKER_KEY_API_VH_DIALECT: ${WORKER_KEY_API_VH_DIALECT:-nexaflow-local-wk-api-vh-dialect}
+  WORKER_KEY_API_VH_DRY_RUN: ${WORKER_KEY_API_VH_DRY_RUN:-nexaflow-local-wk-api-vh-dry-run}
+  WORKER_KEY_API_VH_ROUTING: ${WORKER_KEY_API_VH_ROUTING:-nexaflow-local-wk-api-vh-routing}
+  WORKER_KEY_API_VH_AUTOMATION: ${WORKER_KEY_API_VH_AUTOMATION:-nexaflow-local-wk-api-vh-automation}
+  WORKER_KEY_API_INS_PRICING: ${WORKER_KEY_API_INS_PRICING:-nexaflow-local-wk-api-ins-pricing}
+  WORKER_KEY_API_INS_EXPORTS: ${WORKER_KEY_API_INS_EXPORTS:-nexaflow-local-wk-api-ins-exports}
+  WORKER_KEY_API_INS_LEDGER: ${WORKER_KEY_API_INS_LEDGER:-nexaflow-local-wk-api-ins-ledger}
+  WORKER_KEY_API_INS_AUTOMATION: ${WORKER_KEY_API_INS_AUTOMATION:-nexaflow-local-wk-api-ins-automation}
 
 # One isolated execution environment per lab.
 x-worker: &worker
@@ -509,6 +517,54 @@ services:
     pull_policy: never
     hostname: api-gql-transform
     environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_TRANSFORM:-nexaflow-local-wk-api-gql-transform}", WORKER_NAME: api-gql-transform, LAB_MODULE: gql_transform, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-dialect: # REST-VH-01 api-rest-vh-legacy-dialect   Twig, dialect switch
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-vh-dialect
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_DIALECT:-nexaflow-local-wk-api-vh-dialect}", WORKER_NAME: api-vh-dialect, LAB_MODULE: VhPartnerDialect, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-dry-run: # REST-VH-02 api-rest-vh-status-oracle   Jinja2, status oracle
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-vh-dry-run
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_DRY_RUN:-nexaflow-local-wk-api-vh-dry-run}", WORKER_NAME: api-vh-dry-run, LAB_MODULE: api_vh_dry_run, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-routing: # REST-VH-03 api-rest-vh-routing-reflection   SpEL, type allowlist
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-vh-routing
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_ROUTING:-nexaflow-local-wk-api-vh-routing}", WORKER_NAME: api-vh-routing, LAB_MODULE: VhRoutingRules, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-automation: # REST-VH-04 api-rest-vh-automation-import   Node vm, hardened
+    <<: *node-worker
+    pull_policy: never
+    hostname: api-vh-automation
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_AUTOMATION:-nexaflow-local-wk-api-vh-automation}", WORKER_NAME: api-vh-automation, LAB_MODULE: vh_automation_import, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-pricing: # REST-INS-01 api-rest-ins-partner-pricing   Django + Python eval
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-ins-pricing
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_PRICING:-nexaflow-local-wk-api-ins-pricing}", WORKER_NAME: api-ins-pricing, LAB_MODULE: api_ins_partner_pricing, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-exports: # REST-INS-02 api-rest-ins-signed-exports   Jinja2 sandbox + Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-ins-exports
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_EXPORTS:-nexaflow-local-wk-api-ins-exports}", WORKER_NAME: api-ins-exports, LAB_MODULE: api_ins_signed_exports, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-ledger: # REST-INS-03 api-rest-ins-ledger-session   Twig + PHP eval
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-ins-ledger
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_LEDGER:-nexaflow-local-wk-api-ins-ledger}", WORKER_NAME: api-ins-ledger, LAB_MODULE: InsLedgerSession, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-automation: # REST-INS-04 api-rest-ins-signed-automation   Node vm
+    <<: *node-worker
+    pull_policy: never
+    hostname: api-ins-automation
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_AUTOMATION:-nexaflow-local-wk-api-ins-automation}", WORKER_NAME: api-ins-automation, LAB_MODULE: ins_signed_automation, WORKER_STATE_DIR: /srv/worker }
 
   # ------------------------------------------------------------------ tests (profile "test")
   web-tests:

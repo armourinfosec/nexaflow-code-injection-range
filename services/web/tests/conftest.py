@@ -22,6 +22,8 @@ HERE = Path(__file__).resolve().parent
 SQL_DIR = next(p for p in (HERE.parent / "db", HERE.parents[2] / "services" / "db" / "init") if p.is_dir())
 PASSWORD = os.environ.get("LAB_ACCOUNT_PASSWORD", "NexaFlow!2026")
 TEST_DB = f"nexaflow_test_{secrets.token_hex(4)}"
+PARTNER_TOKEN = "nfp_" + "a1" * 16          # the access token the stubbed OAuth service issues and accepts
+LEDGER_SESSION = "lss_" + "b2" * 16
 
 
 def _with_db(url: str, name: str) -> str:
@@ -147,6 +149,54 @@ class ServiceStub:
             transform = params["transform"]
             return {"transform": transform if isinstance(transform, str) else next(iter(transform)),
                     "body": {"event": params["event"], "data": params["record"]}}
+        # Very Hard and Insane REST API labs
+        if op == "partner_message.render":
+            return {"subject": params["subject"], "html": f"<div>{html.escape(params['body'])}</div>"}
+        if op == "notification.dry_run":
+            return {"deliverable": bool(params["body"].strip())}
+        if op == "routing.rule_test":
+            return {"matched": True, "conditions": [{"path": c["path"], "value": True, "met": True}
+                                                    for c in params["conditions"]]}
+        if op == "automation_bundle.import":
+            return {"id": "imp_1f2e3d4c", "name": params["name"], "event": params["event"], "steps": len(params["steps"])}
+        if op in ("automation_bundle.dry_run", "signed_automation.dry_run"):
+            return {"id": params["id"], "name": "Close paid invoices", "event": params["event"] or "invoice.paid",
+                    "dry_run": True, "log": [], "actions": [{"type": "tag", "tag": "paid-in-full"}]}
+        if op == "portal.welcome_preview":
+            return {"html": f"<h2>{html.escape(params['template'])}</h2>"}
+        if op == "oauth.client_token":
+            return {"access_token": PARTNER_TOKEN, "token_type": "Bearer", "expires_in": 3600, "scope": "partner.quotes"}
+        if op == "oauth.token_check":
+            active = params["token"] == PARTNER_TOKEN
+            return {"active": True, "client_id": "kr-partner-portal", "scope": "partner.quotes"} if active else {"active": False}
+        if op == "quote.simulate":
+            return {"value": 102.24, "numeric": True}
+        if op == "export.pattern_check":
+            return {"valid": True}
+        if op == "export.template_list":
+            return {"templates": [{"id": "et_0c5a71e2", "name": "Invoice register (standard CSV)", "signed": True,
+                                   "uploaded_by": "NexaFlow export service", "uploaded_at": "2026-11-02T08:00:00Z"}]}
+        if op == "export.template_upload":
+            return {"id": "et_1a2b3c4d", "name": params["name"], "signed": bool(params["signature"])}
+        if op == "export.render":
+            return {"name": "Invoice register (standard CSV)", "signed": True,
+                    "content": "invoice_number\n" + "".join(f"{r['invoice_number']}\n" for r in params["rows"])}
+        if op == "dunning.preview":
+            return {"html": f"<p>{html.escape(params['template'])}</p>"}
+        if op == "ledger.session_open":
+            return {"session": LEDGER_SESSION, "account": params["account"], "expires_in": 1800}
+        if op == "ledger.column_put":
+            return {"name": params["name"], "label": params["label"], "formula": params["formula"], "status": "saved",
+                    "view": "/api/v2/ledger/views/custom"}
+        if op == "ledger.custom_view":
+            return {"columns": [{"name": "interest", "label": "Interest"}], "values": [{"interest": 1.5} for _ in params["rows"]]}
+        if op == "form.rule_test":
+            return {"valid": True}
+        if op == "signed_automation.import":
+            return {"id": "sig_1a2b3c4d", "name": params["name"], "event": params["event"], "signed": True}
+        if op == "signed_automation.list":
+            return {"automations": [{"id": "sig_1a2b3c4d", "name": "Partner paid", "event": "invoice.paid",
+                                     "imported_by": "Priya Raman", "imported_at": "2026-12-01T09:00:00Z"}]}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):

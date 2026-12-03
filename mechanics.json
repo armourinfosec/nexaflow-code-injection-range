@@ -4,7 +4,7 @@
   {
    "name": "labs total",
    "group": "labs",
-   "value": 38,
+   "value": 46,
    "source": "labs/*/lab-manifest.yaml",
    "unit": "labs"
   },
@@ -67,7 +67,7 @@
   {
    "name": "REST API labs",
    "group": "labs",
-   "value": 9,
+   "value": 17,
    "source": "labs/*/lab-manifest.yaml (category rest-api)",
    "unit": "labs"
   },
@@ -105,6 +105,27 @@
    "value": 14,
    "source": "labs/*/lab-manifest.yaml (difficulty)",
    "unit": "labs"
+  },
+  {
+   "name": "very hard labs",
+   "group": "labs",
+   "value": 4,
+   "source": "labs/*/lab-manifest.yaml (difficulty very-hard)",
+   "unit": "labs"
+  },
+  {
+   "name": "insane labs",
+   "group": "labs",
+   "value": 4,
+   "source": "labs/*/lab-manifest.yaml (difficulty insane)",
+   "unit": "labs"
+  },
+  {
+   "name": "insane chain steps",
+   "group": "labs",
+   "value": 4,
+   "source": "labs/*/lab-manifest.yaml (chain; at least 2 techniques)",
+   "unit": "steps"
   },
   {
    "name": "hints per lab",
@@ -187,6 +208,12 @@
    "value": 8,
    "source": "services/validator/validator/rules.py",
    "unit": "characters"
+  },
+  {
+   "name": "insane service credential derivation",
+   "group": "validation",
+   "value": "HMAC-SHA256(node token, label)",
+   "source": "services/worker-python/nexaflow_worker/labs/chain.py, services/worker-php/src/Labs/Chain.php, services/worker-node/src/labs/chain.js"
   },
   {
    "name": "timing threshold",
@@ -316,7 +343,7 @@
    "name": "node vm timeout",
    "group": "execution",
    "value": 1,
-   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js",
+   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js, vh_automation_import.js, ins_signed_automation.js (REST-INS-04 field rules 0.5 s)",
    "unit": "s"
   },
   {
@@ -461,8 +488,8 @@
   {
    "name": "idle memory",
    "group": "isolation",
-   "value": 2370,
-   "source": "docker stats on the build host (44 containers)",
+   "value": 2679,
+   "source": "docker stats on the build host (52 containers)",
    "unit": "MiB"
   },
   {
@@ -533,6 +560,41 @@
    "value": 10,
    "source": "services/web/nexaflow/api/core.py (LIMITS deliverability: 10 per 60 s per key, requests that select notificationDeliverable, aliases count once)",
    "unit": "requests per minute"
+  },
+  {
+   "name": "API v3 notification dry-run rate limit",
+   "group": "application",
+   "value": 120,
+   "unit": "requests per minute",
+   "source": "services/web/nexaflow/api/core.py (LIMITS dry-run: 120 per 60 s)"
+  },
+  {
+   "name": "API firewall value length (PM / NF / RT)",
+   "group": "application",
+   "value": "240 / 200 / 500",
+   "unit": "characters",
+   "source": "services/web/nexaflow/api/v3.py (PARTNER_RULES, DRY_RUN_RULES, ROUTING_RULES)"
+  },
+  {
+   "name": "automation import bundle size",
+   "group": "application",
+   "value": 65536,
+   "unit": "bytes",
+   "source": "services/web/nexaflow/api/automations.py (MAX_BUNDLE)"
+  },
+  {
+   "name": "partner access token lifetime",
+   "group": "application",
+   "value": 3600,
+   "unit": "s",
+   "source": "services/worker-python/nexaflow_worker/labs/api_ins_partner_pricing.py (TOKEN_TTL)"
+  },
+  {
+   "name": "ledger service session lifetime",
+   "group": "application",
+   "value": 1800,
+   "unit": "s",
+   "source": "services/worker-php/src/Labs/InsLedgerSession.php (openSession)"
   },
   {
    "name": "GraphQL endpoints",
@@ -628,28 +690,28 @@
   {
    "name": "python worker tests passing",
    "group": "tests",
-   "value": 86,
+   "value": 95,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "php worker tests passing",
    "group": "tests",
-   "value": 77,
+   "value": 86,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "java worker tests passing",
    "group": "tests",
-   "value": 80,
+   "value": 88,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "node worker tests passing",
    "group": "tests",
-   "value": 46,
+   "value": 56,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -663,35 +725,35 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 47,
+   "value": 52,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "NexaFlow application tests passing",
    "group": "tests",
-   "value": 124,
+   "value": 160,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 220,
+   "value": 299,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "host isolation checks passing",
    "group": "tests",
-   "value": 685,
+   "value": 821,
    "source": "tools/verify_isolation.py",
    "unit": "checks"
   },
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 1428,
+   "value": 1720,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

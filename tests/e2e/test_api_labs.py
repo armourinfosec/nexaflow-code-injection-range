@@ -312,7 +312,9 @@ def test_rest08_undocumented_rule_endpoint(validator, mode):
     lab = LAB["REST-08"]
     validator.fresh(lab, mode)
     doc = requests.get(f"{API}/openapi.json", timeout=TIMEOUT).json()
-    assert not [p for p in doc["paths"] if "rules" in p]
+    # The rule evaluator is in no document; the only documented "rules" path is the intake forms' field rules.
+    assert [p for p in doc["paths"] if "rules" in p] == ["/forms/{form_id}/rules"]
+    assert not [p for p in doc["paths"] if "internal" in p or "evaluate" in p]
     client = requests.get(f"{APP}/static/js/api-client.js", timeout=TIMEOUT).text
     path = re.search(r'"POST", "(/internal/[a-z/]+)"', client).group(1)
     api = Api("priya.raman")

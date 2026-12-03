@@ -54,6 +54,9 @@ A practical decision tree:
   modifying lists and dicts. In SSTI-08's secure build the traversal ends with
   *"'jinja2.runtime.Undefined object' has no attribute '\_\_subclasses\_\_'"*. Keep Jinja2 at 3.1.6 or later
   for the 2024–2025 sandbox fixes.
+* **A sandbox limits calls, not reads.** A sandboxed template can still read and compare whatever it is given.
+  REST-INS-02's file name patterns render in a `SandboxedEnvironment` with export settings that hold the signing
+  key, and a pattern that is valid only when a comparison holds reads it one bit at a time.
 
 ### Django Templates
 
@@ -78,7 +81,8 @@ A practical decision tree:
 * **Sandbox.** `SandboxExtension` with a `SecurityPolicy` lists the allowed tags, filters, functions, methods
   and properties. Inside it `map` is refused (*Filter "map" is not allowed*). The sandbox does not inspect
   what an allowed function does internally: SSTI-07's `fn(name, ...args)` helper calls any PHP function,
-  which defeats the policy.
+  which defeats the policy. Nor does a policy generated from code stay narrow: REST-INS-03's letters allow every
+  getter of the tenant classes, so the ledger connection's `getPassword()` is allowed with the rest.
 
 ### FreeMarker
 
@@ -103,3 +107,8 @@ A practical decision tree:
 | PHP `eval` | CI-03 | The whole language (`file_get_contents`, `phpversion()`, …) | Symfony ExpressionLanguage with scalar variables |
 | Spring Expression Language, `StandardEvaluationContext` | CI-04 | Type references `T(java.nio.file.Files)`, constructors `new java.util.Scanner(...)`, bean references | `SimpleEvaluationContext.forReadOnlyDataBinding()` |
 | Node `vm.runInNewContext` | CI-05 | `process` is absent inside the context, but `log.constructor.constructor('return process')()` returns the host realm's `process` | Allowlisted statement interpreter |
+| SpEL `StandardEvaluationContext` with a `TypeLocator` that allows only `Math` and `java.time` | REST-VH-03 | No other `T(...)` types, but methods on every value: `getClass()` leads to `java.lang.Class` and `java.lang.reflect.Method`, with names built from string literals | `SimpleEvaluationContext.forReadOnlyDataBinding()` |
+| Node `vm.runInContext` in a null-prototype context without code generation, with host helpers bound in | REST-VH-04 | A bound host function's prototype chain leads back to the host realm, and from there to `process` | Script steps refused; declarative steps only |
+| Python `eval` with empty builtins, behind a partner API | REST-INS-01 | As CI-01: every class, then a module that still has `open` | AST allowlist interpreter |
+| PHP `eval` of stored formulas, run when a view is read | REST-INS-03 | As CI-03, from a column saved earlier (second order) | Symfony ExpressionLanguage, checked when saved and when evaluated |
+| Node `vm` data-only context holding a secret, then `vm.runInNewContext` for signed scripts | REST-INS-04 | The rule cannot escape, but it can compare the signing key it was given (a true/false oracle); the signed script then reaches `process` as in CI-05 | Rules over value and record only; signed scripts parsed as automation statements |

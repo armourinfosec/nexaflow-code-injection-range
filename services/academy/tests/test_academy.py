@@ -17,7 +17,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 from academy import create_app, mdrender  # noqa: E402
-from academy.catalog import Catalog, ManifestError, load_manifest_file, validate_manifest  # noqa: E402
+from academy.catalog import (API_CATEGORIES, DIFFICULTIES, DIFFICULTY_LABELS, Catalog, ManifestError,  # noqa: E402
+                             load_manifest_file, validate_manifest)
 from academy.clients import ServiceError  # noqa: E402
 from academy.codeview import extract_region, render_region  # noqa: E402
 from academy.config import load_settings  # noqa: E402
@@ -66,11 +67,27 @@ EXPECTED = {
     "api-gql-nested-layout": ("GQL-06", 36, "advanced"),
     "api-gql-approval-mutation": ("GQL-07", 37, "advanced"),
     "api-gql-transform-scalar": ("GQL-08", 38, "advanced"),
+    # PLAN.md section 11.2: the Very Hard and Insane REST API labs.
+    "api-rest-vh-legacy-dialect": ("REST-VH-01", 39, "very-hard"),
+    "api-rest-vh-status-oracle": ("REST-VH-02", 40, "very-hard"),
+    "api-rest-vh-routing-reflection": ("REST-VH-03", 41, "very-hard"),
+    "api-rest-vh-automation-import": ("REST-VH-04", 42, "very-hard"),
+    "api-rest-ins-partner-pricing": ("REST-INS-01", 43, "insane"),
+    "api-rest-ins-signed-exports": ("REST-INS-02", 44, "insane"),
+    "api-rest-ins-ledger-session": ("REST-INS-03", 45, "insane"),
+    "api-rest-ins-signed-automation": ("REST-INS-04", 46, "insane"),
 }
 # PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
 EXPECTED_TECHNIQUES = {
     "REST-01": "basic", "REST-02": "basic", "REST-03": "basic", "REST-04": "context", "REST-05": "blind",
     "REST-06": "expression", "REST-07": "advanced", "REST-08": "expression", "REST-09": "scripting",
+    "REST-VH-01": "basic", "REST-VH-02": "blind", "REST-VH-03": "expression", "REST-VH-04": "scripting",
+    "REST-INS-01": "expression", "REST-INS-02": "advanced", "REST-INS-03": "expression", "REST-INS-04": "scripting",
+}
+# PLAN.md section 11.4: every technique an Insane REST lab's chain uses (the key step's technique last).
+EXPECTED_CHAIN_TECHNIQUES = {
+    "REST-INS-01": ["context", "expression"], "REST-INS-02": ["blind", "advanced"],
+    "REST-INS-03": ["context", "expression"], "REST-INS-04": ["blind", "scripting"],
 }
 # PLAN.md section 10.3: the technique each SOAP API lab teaches, and the service its entry point names.
 EXPECTED_SOAP = {
@@ -92,8 +109,8 @@ SHARED_SHA256 = {
     "brand/armour-infosec-shield-32.png": "61afef09126604281f5f6c8ec6664509dc75204077d96e71b345a0bda9db1be2",
     "brand/armour-infosec-shield-192.png": "2f1b6e6a5abbd967dd295373f2f1be8f5cc429423329004df544d22946590fbb",
 }
-SHARED_CSS_SHA256 = "ce69c82f6a81e00ced85bec0251179411dd5182bca961064816f0e28c9daf827"
-SHARED_CSS_LENGTH = 13782
+SHARED_CSS_SHA256 = "681b5f38473207a95249ae240fc3c22694dc10376f6e610da6b096732e843e71"
+SHARED_CSS_LENGTH = 13960
 
 BRAND_LOGO = ('<img class="brand-logo" src="/static/brand/armour-infosec-on-dark-320.png" alt="Armour Infosec" '
               'width="157" height="24">')
@@ -234,19 +251,20 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 38
-    assert [lab.number for lab in catalog.labs] == list(range(1, 39))
+    assert len(catalog.labs) == 46
+    assert [lab.number for lab in catalog.labs] == list(range(1, 47))
     assert {lab.id for lab in catalog.labs} == set(EXPECTED)
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
-    counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in ("beginner", "intermediate", "advanced")}
-    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14}
-    assert len({lab.worker for lab in catalog.labs}) == 38
+    counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in DIFFICULTIES}
+    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14, "very-hard": 4, "insane": 4}
+    assert len({lab.worker for lab in catalog.labs}) == 46
     rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
-    assert all(lab.data["api"] == "rest" and lab.entry_point == "/api/v2" for lab in rest)
+    assert all(lab.data["api"] == "rest" and lab.entry_point in ("/api/v2", "/api/v3") for lab in rest)
+    assert all(lab.entry_point == "/api/v2" for lab in rest if lab.difficulty not in ("very-hard", "insane"))
     soap = [lab for lab in catalog.labs if lab.category == "soap-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in soap} == {c: t for c, (t, _) in EXPECTED_SOAP.items()}
     for lab in soap:
@@ -267,6 +285,23 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     api_labs = rest + soap + gql
     assert {lab.data["technique"] for lab in api_labs} == {"basic", "context", "blind", "advanced", "expression",
                                                            "scripting"}
+    hard = [lab for lab in catalog.labs if lab.difficulty in ("very-hard", "insane")]
+    assert all(lab.category in API_CATEGORIES for lab in hard)
+    for lab in hard:
+        techniques = lab.data.get("techniques")
+        assert isinstance(techniques, list) and lab.data["technique"] in techniques, lab.id
+        assert lab.data["completion"]["type"] in ("designated-value", "context-disclosure", "submitted-secret",
+                                                  "node-token"), lab.id
+        assert 3 <= len(lab.hints) <= 4, lab.id
+    for lab in (lab for lab in hard if lab.difficulty == "insane"):
+        assert lab.data["techniques"] == EXPECTED_CHAIN_TECHNIQUES[lab.lab_code], lab.id
+        chain = lab.data.get("chain")
+        assert isinstance(chain, list) and len(chain) >= 3, lab.id
+        assert all({"step", "via"} <= set(step) for step in chain), lab.id
+        assert {step["via"] for step in chain} - {"rest"}, f"{lab.id}: a chain also uses a page or another API"
+        assert chain[-1]["via"] == "rest", f"{lab.id}: the key step is on the lab's own API"
+    for lab in (lab for lab in hard if lab.difficulty == "very-hard"):
+        assert "chain" not in lab.data and lab.data["techniques"] == [lab.data["technique"]], lab.id
 
 
 def test_real_manifest_sources_resolve():
@@ -328,6 +363,134 @@ def test_api_categories_follow_the_existing_ones():
     from academy.catalog import CATEGORY_ORDER, TECHNIQUES
     assert CATEGORY_ORDER[:6] == list(TECHNIQUES)
     assert CATEGORY_ORDER[6:] == ["rest-api", "soap-api", "graphql-api"]
+
+
+# ---------------------------------------------------------------------------- difficulty levels
+def _hard_labs_dir(tmp_path: Path) -> Path:
+    """The fixture labs plus a Very Hard and an Insane copy of the REST fixture lab."""
+    import shutil
+    labs = tmp_path / "labs"
+    shutil.copytree(FIXTURES / "labs", labs)
+    source = (FIXTURES / "labs" / "api-rest-quote-notes" / "lab-manifest.yaml").read_text(encoding="utf-8")
+    for lab_id, number, code, level in (("api-rest-vh-fixture", 39, "REST-VH-01", "very-hard"),
+                                        ("api-rest-ins-fixture", 43, "REST-INS-01", "insane")):
+        text = (source.replace("id: api-rest-quote-notes", f"id: {lab_id}")
+                .replace("number: 14", f"number: {number}").replace("code: REST-01", f"code: {code}")
+                .replace("difficulty: beginner", f"difficulty: {level}")
+                .replace("worker: api-quote-notes", f"worker: {lab_id}-worker"))
+        assert f"difficulty: {level}" in text and f"id: {lab_id}" in text
+        (labs / lab_id).mkdir()
+        (labs / lab_id / "lab-manifest.yaml").write_text(text, encoding="utf-8")
+        (labs / lab_id / "walkthrough.md").write_text(f"# {code}\n\nSteps.\n", encoding="utf-8")
+    return labs
+
+
+@pytest.fixture()
+def hard_env(tmp_path):
+    from academy import views
+
+    views._invalidate()
+    settings = load_settings(database_path=tmp_path / "academy.db", labs_dir=_hard_labs_dir(tmp_path),
+                             sources_dir=FIXTURES / "sources", secret_key="test",
+                             public_app_url="http://127.0.0.1:8580")
+    validator = FakeValidator(Catalog(settings.labs_dir))
+    app = create_app(settings, validator=validator)
+    app.config["TESTING"] = True
+    yield app, validator
+    views._invalidate()
+
+
+def test_difficulty_levels_are_ordered_and_named():
+    assert DIFFICULTIES == ("beginner", "intermediate", "advanced", "very-hard", "insane")
+    assert [DIFFICULTY_LABELS[d] for d in DIFFICULTIES] == ["Beginner", "Intermediate", "Advanced", "Very Hard",
+                                                            "Insane"]
+    good = load_manifest_file(FIXTURES / "labs" / "api-rest-quote-notes" / "lab-manifest.yaml")
+    for level in ("very-hard", "insane"):
+        validate_manifest({**good, "difficulty": level})
+    for level in ("Very Hard", "very_hard", "veryhard", "Insane", "expert"):
+        with pytest.raises(ManifestError):
+            validate_manifest({**good, "difficulty": level})
+
+
+def test_catalog_bars_filter_and_badges_know_the_two_levels(hard_env):
+    app, _ = hard_env
+    client = app.test_client()
+    html = client.get("/").get_data(as_text=True)
+    hero = html.split('<div class="stat-row">', 1)[1].split("</section>", 1)[0]
+    bars = re.findall(r'<div class="bar-line"><span>([^<]+)</span>.*?<span class="muted">(\d+)/(\d+)</span>', hero)
+    assert bars == [("Beginner", "0", "3"), ("Intermediate", "0", "1"), ("Advanced", "0", "1"),
+                    ("Very Hard", "0", "1"), ("Insane", "0", "1")]
+    select = html.split('id="f-difficulty"', 1)[1].split("</select>", 1)[0]
+    assert re.findall(r'<option value="([^"]*)"[^>]*>([^<]+)</option>', select) == [
+        ("", "All difficulties"), ("beginner", "Beginner"), ("intermediate", "Intermediate"),
+        ("advanced", "Advanced"), ("very-hard", "Very Hard"), ("insane", "Insane")]
+    assert re.findall(r'<span class="lab-num">([^<]+)</span>', html) == [
+        "SSTI-01", "SSTI-02", "SSTI-04", "CI-05", "REST-01", "REST-VH-01", "REST-INS-01"]
+    for lab_id, badge in (("api-rest-vh-fixture", '<span class="badge b-very-hard">Very Hard</span>'),
+                          ("api-rest-ins-fixture", '<span class="badge b-insane">Insane</span>')):
+        card = html.split(f'href="/labs/{lab_id}"', 1)[1].split("</a>", 1)[0]
+        assert badge in card, lab_id
+        assert badge in client.get(f"/labs/{lab_id}").get_data(as_text=True), lab_id
+    assert 'data-difficulty="very-hard"' in html and 'data-difficulty="insane"' in html
+    assert "Very-hard" not in html and "Very-Hard" not in html
+    for level, codes in (("very-hard", ["REST-VH-01"]), ("insane", ["REST-INS-01"])):
+        page = client.get(f"/?difficulty={level}").get_data(as_text=True)
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', page) == codes, level
+        assert re.search(rf'<option value="{level}" selected>', page), level
+
+
+def test_progress_page_and_totals_count_the_two_levels(hard_env):
+    app, validator = hard_env
+    client = app.test_client()
+    html = client.get("/progress").get_data(as_text=True)
+    assert "0 of 7 labs solved." in html
+    # the small-screen badge and the table badge
+    assert re.findall(r'<span class="badge b-very-hard( show-sm)?">Very Hard</span>', html) == [" show-sm", ""]
+    assert re.findall(r'<span class="badge b-insane( show-sm)?">Insane</span>', html) == [" show-sm", ""]
+    validator.states["api-rest-ins-fixture"].update(solved=True, evidence=[{"at": "2026-12-03T10:00:00Z",
+                                                                            "summary": "done"}])
+    from academy import views
+    views._invalidate()
+    html = client.get("/").get_data(as_text=True)
+    hero = html.split('<div class="stat-row">', 1)[1].split("</section>", 1)[0]
+    assert "<strong>1 / 7</strong>" in hero
+    bars = re.findall(r'<div class="bar-line"><span>([^<]+)</span>.*?<span class="muted">(\d+)/(\d+)</span>', hero)
+    assert bars[-2:] == [("Very Hard", "0", "1"), ("Insane", "1", "1")]
+    assert "1 of 7 labs solved." in client.get("/progress").get_data(as_text=True)
+
+
+def _theme_tokens(css: str) -> dict[str, dict[str, str]]:
+    """Colour tokens of the light theme, the explicit dark theme and the system dark theme."""
+    blocks = {"light": css.split(":root {", 1)[1].split("}", 1)[0],
+              "dark": css.split(':root[data-theme="dark"] {', 1)[1].split("}", 1)[0],
+              "system-dark": css.split(':root:not([data-theme="light"]) {', 1)[1].split("}", 1)[0]}
+    return {name: dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b", block)) for name, block in blocks.items()}
+
+
+def _contrast(fg: str, bg: str) -> float:
+    def luminance(colour: str) -> float:
+        channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    high, low = sorted((luminance(fg), luminance(bg)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_very_hard_and_insane_badges_are_readable_in_both_themes():
+    css = (ACADEMY_PKG / "static" / "academy.css").read_text(encoding="utf-8")
+    shared = css[:SHARED_CSS_LENGTH]
+    assert ".b-very-hard { background: var(--violet-bg); color: var(--violet); }" in shared
+    assert ".b-insane { background: var(--insane-bg); color: var(--insane); }" in shared
+    tokens = _theme_tokens(shared)
+    for theme, values in tokens.items():
+        assert _contrast(values["violet"], values["violet-bg"]) >= 4.5, theme
+        insane, insane_bg = values.get("insane", tokens["light"]["insane"]), values.get("insane-bg",
+                                                                                          tokens["light"]["insane-bg"])
+        assert _contrast(insane, insane_bg) >= 4.5, theme
+        assert _contrast(insane_bg, values.get("surface", tokens["light"].get("surface", "#ffffff"))) >= 1.5, theme
+    assert tokens["dark"]["violet"] == tokens["system-dark"]["violet"]
+    lab_css = css.split("/* lab-specific */", 1)[1]
+    assert ".b-very-hard" not in lab_css and ".b-insane" not in lab_css
 
 
 def test_api_category_chip_filters_the_api_labs(env):
@@ -417,7 +580,7 @@ def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
     client = app.test_client()
     try:
         index = client.get("/").get_data(as_text=True)
-        assert index.index("REST API (9)") < index.index("SOAP API (8)") < index.index("GraphQL API (8)")
+        assert index.index("REST API (17)") < index.index("SOAP API (8)") < index.index("GraphQL API (8)")
         listed = client.get("/?category=graphql-api").get_data(as_text=True)
         assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"GQL-0{n}" for n in range(1, 9)]
         for lab in (lab for lab in catalog.labs if lab.category == "graphql-api"):
@@ -430,6 +593,70 @@ def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
             assert "<dt>API</dt><dd>GraphQL API" in details, lab.id
             assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
             assert f"<dt>Technique</dt><dd>{lab.technique_title}</dd>" in details, lab.id
+    finally:
+        views._invalidate()
+
+
+# The parts of each Very Hard and Insane REST lab that finding is part of: none may show on the lab page outside
+# the hint button and the collapsed walkthrough, source-to-sink and source sections.
+HARD_WAY_IN = {
+    "REST-VH-01": ("X-Template-Dialect", "[[", "/api/v1", "7*'7'"),
+    "REST-VH-02": ("merge-patch", "mail_relay", "attr(", "'mail_re'"),
+    "REST-VH-03": ("when.all", "when.any", "expr", "forName", "invoke", "TypeLocator("),
+    "REST-VH-04": ("bundle", "steps[", "getPrototypeOf", "Proxy forwards"),
+    "REST-INS-01": ("welcome_template", "client_secret", "discount_formula", "quotes:simulate", "/oauth/token",
+                    "partner/openapi", "portal.oauth"),
+    "REST-INS-02": ("patterns:validate", "signing_key", "Link:", "HMAC", "cycler"),
+    "REST-INS-03": ("letter_template", "ledger_service", "service-sessions", "ledger/columns", "Method-Override",
+                    "X-Service-Session", "views/custom", "svc-ledger", "getPassword"),
+    "REST-INS-04": ("rules:test", "OPTIONS", "signingKey", "partner-automations", "HMAC", "log.constructor"),
+}
+
+
+def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
+    """The real Very Hard and Insane REST manifests: cards and lab pages carry the REST API, technique and level
+    badges; the lab page does not name the vulnerable input or the way in (no field names in the summary, the
+    objective or the application details), and hints wait behind the hint button."""
+    from academy import views
+
+    labs_dir, sources = real_labs_dir(), real_sources_dir()
+    if labs_dir is None or sources is None:
+        pytest.skip("real manifests or worker sources not present")
+    views._invalidate()
+    settings = load_settings(database_path=tmp_path / "academy.db", labs_dir=labs_dir, sources_dir=sources,
+                             secret_key="test", public_app_url="http://127.0.0.1:8580")
+    catalog = Catalog(settings.labs_dir)
+    app = create_app(settings, validator=FakeValidator(catalog))
+    app.config["TESTING"] = True
+    client = app.test_client()
+    try:
+        index = client.get("/").get_data(as_text=True)
+        listed = client.get("/?category=rest-api").get_data(as_text=True)
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == (
+            [f"REST-0{n}" for n in range(1, 10)] + [f"REST-VH-0{n}" for n in range(1, 5)]
+            + [f"REST-INS-0{n}" for n in range(1, 5)])
+        hard = [lab for lab in catalog.labs if lab.difficulty in ("very-hard", "insane")]
+        assert sorted(lab.lab_code for lab in hard) == sorted(HARD_WAY_IN)
+        for lab in hard:
+            card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
+            badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
+            level = (f"b-{lab.difficulty}", DIFFICULTY_LABELS[lab.difficulty])
+            assert badges[:3] == [("b-cat", "REST API"), ("b-technique", lab.technique_title), level], lab.id
+            page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
+            details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
+            assert "<dt>API</dt><dd>REST API" in details, lab.id
+            assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
+            assert f'<span class="badge b-{lab.difficulty}">{DIFFICULTY_LABELS[lab.difficulty]}</span>' in page
+            application = lab.data["application"]
+            assert application["vulnerable_parameter"] == "Not named: finding it is part of this level", lab.id
+            assert application["other_parameters"] == [], lab.id
+            shown = " ".join([lab.data["summary"], lab.data["objective"], str(application)])
+            visible = re.sub(r"<details.*?</details>", "", page, flags=re.S)
+            assert "Hints (" in page and not any(hint in visible for hint in lab.hints), lab.id
+            for word in HARD_WAY_IN[lab.lab_code]:
+                mention = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")
+                assert not mention.search(shown), (lab.id, word)
+                assert not mention.search(visible), (lab.id, word)
     finally:
         views._invalidate()
 

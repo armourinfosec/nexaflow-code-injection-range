@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Partner automations{% endblock %}
+{% block header %}{{ page_head("Partner automations", sub="Automations published by connected integrations. Only automations signed by their integration can be imported.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="partner-automation-list"><div class="card-head pad"><h2>Imported</h2><span class="muted small">Dry-run one with POST /api/v2/automations/{id}/dry-run</span></div>
+      {% if automations is none %}<div class="pad">{{ alert('error', 'The automation service is temporarily unavailable.') }}</div>
+      {% elif not automations %}<p class="pad muted">No partner automations imported yet.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Event</th><th>Imported</th></tr></thead><tbody>
+      {% for a in automations %}<tr><td class="mono small">{{ a.id }}</td><td>{{ a.name }} <span class="pill pill-ok">Signed</span></td><td class="mono small">{{ a.event }}</td><td class="muted small">{{ a.imported_by }} · {{ a.imported_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Import a signed automation</h2></div>
+      <form class="form" method="post" action="{{ url_for('automation_imports.import_signed') }}" id="partner-automation-form">{{ csrf() }}
+        <div class="form-row"><label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>Event<select name="event">{% for e in events %}<option{% if e == form.get('event') %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label></div>
+        <label>Script<textarea name="script" rows="8" class="code short">{{ form.get('script') or example }}</textarea></label>
+        <label>Signature<input name="signature" class="mono" maxlength="64" required value="{{ form.get('signature', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('upload') }} Import</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Signatures</h3>
+    <p class="small">An integration signs each automation it publishes: the signature is the HMAC-SHA256 of the script, keyed with the integration's automation signing key, in lowercase hex. Each integration keeps its key in its own settings; NexaFlow never displays it.</p>
+    <p class="small">Signed automations are trusted: they run with the event's <code>record</code> and the automation helpers (<code>log</code>, <code>actions.tag</code>, <code>actions.notify</code>, <code>actions.set</code>).</p></aside>
+</div>
+{% endblock %}

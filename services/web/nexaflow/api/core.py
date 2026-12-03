@@ -79,6 +79,7 @@ class Route:
     batch: bool = True
     limit: str | None = None
     formats: tuple = ("json",)
+    links: object = None             # OPTIONS: fn(path params) -> list of Link header values
 
 
 class Router:
@@ -88,11 +89,11 @@ class Router:
         self.routes: list[Route] = []
 
     def route(self, method: str, pattern: str, *, public: bool = False, batch: bool = True, limit: str | None = None,
-              formats: tuple = ("json",)):
+              formats: tuple = ("json",), links=None):
         regex = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern) + "/?$")
 
         def decorator(fn):
-            self.routes.append(Route(method, pattern, regex, fn, public, batch, limit, formats))
+            self.routes.append(Route(method, pattern, regex, fn, public, batch, limit, formats, links))
             return fn
         return decorator
 
@@ -112,6 +113,15 @@ class Router:
 
     def methods_for(self, path: str) -> list[str]:
         return sorted({r.method for r in self.routes if r.regex.match(path)})
+
+    def links_for(self, path: str) -> list[str]:
+        """Link header values the routes of this path announce to OPTIONS requests."""
+        out: list[str] = []
+        for r in self.routes:
+            m = r.regex.match(path)
+            if m and r.links is not None:
+                out.extend(v for v in r.links(**m.groupdict()) if v not in out)
+        return out
 
 
 router = Router()
@@ -183,7 +193,8 @@ def read_body(route: Route) -> tuple[object, str]:
 
 # ---------------------------------------------------------------------------- rate limits
 LIMITS = {"checks": (10, 60), "batch": (10, 60),          # name -> (requests, seconds), per API key
-          "deliverability": (10, 60)}                          # GraphQL notificationDeliverable
+          "deliverability": (10, 60),                          # GraphQL notificationDeliverable
+          "dry-run": (120, 60)}                                # v3 notification dry runs
 
 
 def rate_limit(name: str, req: ApiRequest) -> None:

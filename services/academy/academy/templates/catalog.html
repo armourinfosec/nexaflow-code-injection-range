@@ -32,7 +32,7 @@
     </div>
     <div class="spacer"></div>
     <div class="bars">
-      {% for d, tally in difficulty_stats %}{{ bar_line(d | capitalize, tally) }}{% endfor %}
+      {% for d, tally in difficulty_stats %}{{ bar_line(d | difficulty, tally) }}{% endfor %}
     </div>
   </div>
 </section>
@@ -47,7 +47,7 @@
   <div class="controls">
     <select class="input" name="difficulty" id="f-difficulty" aria-label="Difficulty">
       <option value="">All difficulties</option>
-      {% for d in difficulties %}<option value="{{ d }}" {{ 'selected' if d == active_difficulty }}>{{ d | capitalize }}</option>{% endfor %}
+      {% for d in difficulties %}<option value="{{ d }}" {{ 'selected' if d == active_difficulty }}>{{ d | difficulty }}</option>{% endfor %}
     </select>
     <select class="input" name="status" id="f-status" aria-label="Status">
       <option value="">Any status</option>
@@ -79,7 +79,7 @@
       <div class="meta">
         <span class="badge b-cat">{{ lab.category_title }}</span>
         {% if lab.technique_title %}<span class="badge b-technique">{{ lab.technique_title }}</span>{% endif %}
-        <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | capitalize }}</span>
+        <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | difficulty }}</span>
         <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
         <span class="badge b-cat">{{ lab.engine }}</span>
       </div>

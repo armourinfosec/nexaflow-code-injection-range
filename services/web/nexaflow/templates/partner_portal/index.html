@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}Partner portal{% endblock %}
+{% block header %}{{ page_head("Partner portal", sub="The distributor portal partners sign in to, and the application it uses to call NexaFlow.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><div class="card-head"><h2>Welcome message</h2><span class="muted small">Shown to a partner after their first sign-in</span></div>
+      <form class="form" method="post" action="{{ url_for('partner_portal.preview') }}" id="welcome-form">{{ csrf() }}
+        <label>Message<textarea name="welcome_template" rows="7" class="code short">{{ template }}</textarea></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('eye') }} Preview</button></div>
+      </form>
+    </section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">For {{ partner.contact_name }} ({{ partner.company }})</span></div>
+      {% if preview.ok %}{{ doc_frame(preview.result.get('html', ''), "Welcome message preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+    <section class="card" id="portal-application"><div class="card-head"><h2>Portal application</h2><span class="muted small">OAuth 2.0 client credentials</span></div>
+      <table class="table compact"><tbody>
+        <tr><th>Portal</th><td>{{ portal.name }} · <span class="mono small">{{ portal.url }}</span></td></tr>
+        <tr><th>Client ID</th><td class="mono">{{ portal.client_id }}</td></tr>
+        <tr><th>Client secret</th><td><span class="mono">••••••••••••••••••••••••</span> <span class="muted small">Held by the partner OAuth service, never displayed.</span></td></tr>
+        <tr><th>Token endpoint</th><td class="mono">POST {{ portal.token_url }}</td></tr>
+        <tr><th>Grant and scope</th><td>client_credentials · <span class="mono small">{{ portal.scope }}</span></td></tr>
+        <tr><th>Partner API</th><td class="mono">{{ portal.api_url }}</td></tr>
+      </tbody></table>
+    </section>
+  </div>
+  <aside class="help"><h3>Available values</h3><ul>
+    <li><code>{% raw %}{{ portal.name }}{% endraw %}</code>, <code>{% raw %}{{ portal.url }}{% endraw %}</code>, <code>{% raw %}{{ portal.support_email }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ portal.oauth.client_id }}{% endraw %}</code>, <code>{% raw %}{{ portal.oauth.token_url }}{% endraw %}</code>: the portal application, for partners who connect their own systems</li>
+    <li><code>{% raw %}{{ partner.company }}{% endraw %}</code>, <code>{% raw %}{{ partner.contact_name }}{% endraw %}</code>, <code>{% raw %}{{ partner.tier }}{% endraw %}</code></li></ul>
+    <p class="muted small">The message accepts HTML and the reporting template language's filters, for example <code>{% raw %}{{ partner.company|upper }}{% endraw %}</code>.</p></aside>
+</div>
+{% endblock %}

@@ -26,7 +26,9 @@ process.once('message', (job) => {
     const lab = require(path.join(__dirname, 'labs', `${job.module}.js`));
     const fn = lab[job.fn];
     if (typeof fn !== 'function') throw new Error('invalid job');
-    const result = fn(job.params && typeof job.params === 'object' ? job.params : {}, job.context || {});
+    // Labs that keep records or derive per-reset secrets get the worker's state directory as a third argument.
+    const worker = { stateDir: typeof job.stateDir === 'string' ? job.stateDir : '/srv/worker' };
+    const result = fn(job.params && typeof job.params === 'object' ? job.params : {}, job.context || {}, worker);
     message = { ok: true, result };
   } catch (err) {
     const userFacing = Boolean(err && err.userFacing);

@@ -13,7 +13,7 @@
     <span class="badge b-{{ display_status }}" id="progress-badge">{{ status_labels[display_status] }}</span>
     <span class="badge b-cat">{{ lab.category_title }}</span>
     {% if lab.technique_title %}<span class="badge b-technique">{{ lab.technique_title }}</span>{% endif %}
-    <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | capitalize }}</span>
+    <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | difficulty }}</span>
     <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
     {% for r in lab.cwe.related or [] %}<span class="badge b-cwe">{{ r }}</span>{% endfor %}
     <span class="badge b-cat">{{ lab.engine }}</span>

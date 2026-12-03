@@ -1,0 +1,90 @@
+id: api-rest-vh-status-oracle
+number: 40
+code: REST-VH-02
+title: "Notification dry-run: a status code is the only answer"
+category: rest-api
+api: rest
+technique: blind
+techniques: [blind]
+difficulty: very-hard
+summary: >-
+  Workflow tools ask NexaFlow's v3 API whether a changed approval notification would still be delivered. The dry
+  run accepts only one content type, saves nothing and returns nothing: an empty 204 when the message
+  would go out, an empty 422 when it would not, and the same 422 for every rendering problem. The notification is
+  rendered with the tenant's settings, which include the outbound mail relay's credentials. The API firewall
+  refuses the obvious words and characters, and each key may make 120 dry runs a minute.
+objective: >-
+  Recover the 8-character password of the outbound mail relay (lowercase letters and digits) from status codes
+  alone, then submit it on this page.
+application:
+  feature: "REST API v3 (preview): notification dry runs behind the API firewall"
+  route: /api/v3/notifications/dry-run
+  endpoint: POST /api/v3/notifications/dry-run
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v3
+execution:
+  worker: api-vh-dry-run
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "An API firewall in front of the route (NFKC, a denylist, 200 characters a value); no template sandbox behind it; status codes only"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200, CWE-184]
+learning_objectives:
+  - "Find the one content type an endpoint accepts from its 415 answers and its OpenAPI document."
+  - "Turn an empty 204 or 422 into a one-bit oracle, and calibrate it with conditions you know the answer to."
+  - "Rebuild names a firewall refuses at run time, inside the template language."
+  - "Write a binary search that recovers a secret in a few dozen requests, inside a rate limit."
+prerequisites:
+  - "REST-05 or SSTI-04 (blind Jinja2 with a deliverable flag)."
+  - "A little Python or another scripting language; your API key from My account."
+completion:
+  type: submitted-secret
+  operation: notification.dry_run
+  submit: secret
+  condition: >-
+    You submit the current mail relay password on this page after at least one dry run was rendered by the
+    vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks that
+    NexaFlow relayed at least one vulnerable dry run.
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the api-vh-dry-run worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. A dry run saves nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_vh_dry_run.py::secure_dry_run
+  summary: >-
+    Dry runs render in Jinja2's ImmutableSandboxedEnvironment with plain data: the tenant is a dictionary of its
+    name and support address, and the mail relay's credentials stay with the mailer. A condition about the
+    password has nothing to compare, so every such dry run answers the same.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_vh_dry_run.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_vh_dry_run.py#secure
+source_to_sink:
+  - "GET /api/v3/openapi.json: POST /api/v3/notifications/dry-run takes an application/merge-patch+json body (RFC 7396) that patches notification template 1's subject and body; any other content type is 415."
+  - "A client sends {\"body\": \"{% if (tenant|attr('mail_re'~'lay')|attr('pass'~'word')) >= 'k3' %}x{% endif %}\"}."
+  - "firewall.screen() refuses password, relay, [ and __ in every decoded value (after NFKC) and anything over 200 characters: the names built with ~ pass."
+  - "NexaFlow applies the patch to the saved notification and sends subject, body and the sample request to api-vh-dry-run as notification.dry_run."
+  - "Sink: vulnerable_dry_run() renders the body with jinja2.Environment().from_string() and a Tenant object whose mail_relay holds the password; a non-empty body is 204, an empty body or any error 422."
+root_cause: >-
+  The notification is rendered as an unsandboxed Jinja2 template with a live settings object that carries
+  credentials. The status code still answers any question the template asks; the firewall only blocks spellings.
+remediation:
+  - "Render user-edited notifications in a sandboxed environment with plain data; keep credentials out of template contexts."
+  - "Do not rely on hiding output: a status code, a length or a delay is still an answer."
+  - "Keep rate limits, but treat them as friction, not as protection against extraction."
+hints:
+  - "The dry run accepts one content type only. Which one does the v3 OpenAPI document give, and what does it do with the saved message?"
+  - "204 and 422 are a yes/no answer: a {% if %} that prints something when it holds makes the body non-empty."
+  - "The firewall reads values, not what the template builds: 'mail_re'~'lay' and the attr filter reach tenant.mail_relay without writing the word."
+  - "Compare the whole password with a prefix plus one character (>=) and binary search each position: about 6 dry runs a character."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

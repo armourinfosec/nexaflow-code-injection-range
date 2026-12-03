@@ -1,0 +1,90 @@
+id: api-rest-vh-routing-reflection
+number: 41
+code: REST-VH-03
+title: "Routing rules v3: a type allowlist that forgets getClass()"
+category: rest-api
+api: rest
+technique: expression
+techniques: [expression]
+difficulty: very-hard
+summary: >-
+  The v3 workflow API lets the approval designer test a routing rule against a purchase request before the rule is
+  published: each condition of the rule is evaluated and its value returned. Since REST-08 the rules service only
+  resolves the types a routing condition needs (java.lang.Math and java.time), and an API firewall refuses the
+  usual ways into the Java runtime, with whitespace removed and case ignored, up to 500 characters a value.
+objective: >-
+  Make a rule test return the routing service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API v3 (preview): routing rule tests behind the API firewall"
+  route: /api/v3/routing/rules:test
+  endpoint: POST /api/v3/routing/rules:test
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v3
+execution:
+  worker: api-vh-routing
+  image: worker-java
+  engine: "Spring Expression Language (SpEL)"
+  engine_version: "spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "An API firewall in front of the route (a denylist after whitespace is removed, 500 characters a value); StandardEvaluationContext with a TypeLocator that resolves only java.lang.Math and java.time.*"
+cwe:
+  primary: CWE-95
+  related: [CWE-917, CWE-184]
+learning_objectives:
+  - "Fingerprint an evaluation context from what it resolves and what it refuses."
+  - "Explain why restricting type references does not restrict method calls on the values an expression already has."
+  - "Reach java.lang.Class through an instance and call methods reflectively, with names assembled at run time."
+  - "Explain what SimpleEvaluationContext.forReadOnlyDataBinding() removes."
+prerequisites:
+  - "REST-08 and CI-04 (SpEL with StandardEvaluationContext)."
+  - "curl or an API client; your API key from My account."
+completion:
+  type: node-token
+  operation: routing.rule_test
+  submit: none
+  condition: >-
+    A rule test run by the vulnerable build returns this reset's node token for api-vh-routing, and the token is
+    not part of the conditions you sent.
+  evidence: >-
+    NexaFlow relays every rule test (your conditions and the values returned) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the routing service.
+reset:
+  procedure:
+    - "The api-vh-routing workspace is wiped, a new node token is written and the rule executor restarts; the mode is kept."
+    - "The lab's observations are cleared. A rule test saves nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhRoutingRules.java::evaluateSecure
+  summary: >-
+    Conditions are evaluated with SimpleEvaluationContext.forReadOnlyDataBinding() against the typed purchase
+    request: its read-only properties and SpEL's operators only, with no type references, constructors, bean
+    references, method calls or reflection. Every condition must be a Boolean. The firewall is unchanged.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhRoutingRules.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhRoutingRules.java#secure
+source_to_sink:
+  - "GET /api/v3/openapi.json documents POST /api/v3/routing/rules:test: a rule {\"when\": {\"all\": [{\"expr\": \"amount > 25000\"}, …]}} and an optional purchase request number."
+  - "A client sends {\"when\": {\"all\": [{\"expr\": \"''.getClass().getClass().getMethod('for'.concat('Name'), ''.getClass()).invoke(null, 'java.nio.file.Files').readString(…)\"}]}}."
+  - "firewall.screen() refuses T(, forname, runtime, processbuilder, exec and new followed by a space (case-insensitive, whitespace removed) and anything over 500 characters: 'for'.concat('Name') passes."
+  - "NexaFlow loads the purchase request and sends each condition's path and expression to api-vh-routing as routing.rule_test."
+  - "Sink: evaluateVulnerable() runs expression.getValue(new StandardEvaluationContext(request)) with RoutingTypeLocator; T(...) is limited, but methods on any value, including java.lang.Class, are not; each condition's value is returned."
+root_cause: >-
+  The condition is evaluated with StandardEvaluationContext, which calls any method on any object. The type
+  allowlist only governs T(...) references, and every string literal leads to java.lang.Class; the firewall only
+  blocks spellings.
+remediation:
+  - "Evaluate user-supplied SpEL only with SimpleEvaluationContext.forReadOnlyDataBinding() and a Boolean result."
+  - "Do not treat a TypeLocator or a denylist as a sandbox: method resolution and reflection stay open."
+  - "Better, store routing conditions as data (field, operator, value) and evaluate them without an expression language."
+hints:
+  - "The v3 OpenAPI document gives the rule format. Break a condition and read the error: which expression language is it, and what does T(java.lang.Math).max(1, 2) return?"
+  - "The firewall's 403 names a rule (RT-3001 to RT-3006). Whitespace and case do not help, but strings can be built at run time."
+  - "Types are restricted only when you name them. ''.getClass() is a java.lang.Class, and so is its getClass()."
+  - "Class.forName is a method: getMethod('for'.concat('Name'), ''.getClass()).invoke(null, 'java.nio.file.Files') gives you Files without T(."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

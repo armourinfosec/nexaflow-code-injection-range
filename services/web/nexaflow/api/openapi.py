@@ -5,6 +5,7 @@ from .core import ApiRequest, router
 
 ERROR = {"$ref": "#/components/schemas/Error"}
 SECURITY = [{"ApiKey": []}, {"Bearer": []}]
+MERGE_PATCH = "application/merge-patch+json"
 SECURITY_SCHEMES = {
     "ApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key",
                "description": "Your personal API key, shown under My account and on the Developers page."},
@@ -218,6 +219,63 @@ def v2_document() -> dict:
                 "transform": {"type": "string", "enum": ["standard", "flat", "minimal", "slack"]}}},
                 {"event": "invoice.paid", "transform": "flat"}, False),
             "responses": {"200": _ok("The request NexaFlow would send."), **_errors(400, 401, 403, 404, 422)}}},
+        "/ledger/views/custom": {"get": {
+            "summary": "Custom ledger view", "operationId": "getCustomLedgerView", "tags": ["Finance"],
+            "description": "The invoice ledger (every invoice except drafts, oldest first) with the computed columns "
+                           "the finance team shares (for example monthly interest), each calculated for every row.",
+            "parameters": [{"name": "limit", "in": "query", "schema": {"type": "integer", "default": 20,
+                                                                         "maximum": 50}}],
+            "responses": {"200": _ok("The shared columns and the rows with their values."),
+                          **_errors(400, 401, 403, 422)}}},
+        "/exports": {"get": {
+            "summary": "Recent report exports", "operationId": "listExports", "tags": ["Reports"],
+            "responses": {"200": _ok("Recent export files and the workspace's export settings."),
+                          **_errors(401, 403)}}},
+        "/exports/templates": {"get": {
+            "summary": "Export templates", "operationId": "listExportTemplates", "tags": ["Reports"],
+            "description": "Layouts for report exports, uploaded under Reports → Export templates, and whether each "
+                           "one is signed.",
+            "responses": {"200": _ok("The export templates."), **_errors(401, 403)}}},
+        "/exports/{template_id}/render": {"post": {
+            "summary": "Export a report with a template", "operationId": "renderExport", "tags": ["Reports"],
+            "parameters": [_path_param("template_id", "Export template id (GET /exports/templates).",
+                                       "et_0c5a71e2")],
+            "requestBody": _json_body({"type": "object", "properties": {
+                "report": {"type": "integer", "default": 1, "description": "Saved report id (GET /reports)."}}},
+                {"report": 1}, False),
+            "responses": {"200": _ok("The exported file's content."), **_errors(401, 403, 404, 422)}}},
+        "/automations/import": {"post": {
+            "summary": "Import an automation", "operationId": "importAutomation", "tags": ["Automation"],
+            "description": "Imports an automation exported from another NexaFlow workspace. The export file is a JSON "
+                           "document whose bundle is the automation (name, event and steps) as base64-encoded "
+                           "JSON. Steps are set, tag and notify; exports from older workspaces can also contain "
+                           "script steps. Imported automations are not switched on: try one with a dry run.",
+            "requestBody": _json_body({"type": "object", "required": ["format", "version", "bundle"], "properties": {
+                "format": {"type": "string", "enum": ["nexaflow.automation-export"]},
+                "version": {"type": "integer", "enum": [1, 2]},
+                "bundle": {"type": "string", "format": "byte", "description": (
+                    "Base64 of {\"name\": \"…\", \"event\": \"invoice.paid\", \"steps\": [{\"type\": \"tag\", "
+                    "\"tag\": \"paid-in-full\"}]}. Events: invoice.paid, invoice.overdue, "
+                    "purchase_request.approved.")}}}),
+            "responses": {"201": _ok("The imported automation's id and its dry-run URL."),
+                          **_errors(400, 401, 403, 422)}}},
+        "/automations/{automation_id}/dry-run": {"post": {
+            "summary": "Dry-run an imported automation", "operationId": "dryRunAutomation", "tags": ["Automation"],
+            "description": "Plays an imported automation against the most recent event of its kind and reports each "
+                           "step's outcome and the actions it would take. Nothing is changed.",
+            "parameters": [_path_param("automation_id", "Imported automation id.", "imp_1f2e3d4c")],
+            "requestBody": _json_body({"type": "object", "properties": {
+                "event": {"type": "string", "description": "Another event to play it against."}}}, {}, False),
+            "responses": {"200": _ok("The steps, actions and log of the dry run."),
+                          **_errors(400, 401, 403, 404, 422)}}},
+        "/forms": {"get": {
+            "summary": "Intake forms", "operationId": "listForms", "tags": ["Automation"],
+            "responses": {"200": _ok("The intake forms."), **_errors(401, 403)}}},
+        "/forms/{form_id}/rules": {"get": {
+            "summary": "An intake form's field rules", "operationId": "getFormRules", "tags": ["Automation"],
+            "parameters": [_path_param("form_id", "Form id (GET /forms).", "1")],
+            "responses": {"200": _ok("The form, its integration and its fields' validation rules."),
+                          **_errors(401, 403, 404)}}},
     }
     for item in paths.values():
         for op in item.values():
@@ -240,7 +298,7 @@ def v2_document() -> dict:
         "servers": [{"url": "/api/v2"}],
         "security": SECURITY,
         "tags": [{"name": n} for n in ("Account", "Customers", "Sales", "Messages", "Reports", "Workflows", "Batch",
-                                       "Finance", "Webhooks")],
+                                       "Finance", "Webhooks", "Automation")],
         "paths": paths,
         "components": {"securitySchemes": SECURITY_SCHEMES, "schemas": {"Error": ERROR_SCHEMA, "QuoteNote": note}},
     }
@@ -264,7 +322,127 @@ def v1_document() -> dict:
                                 "support line (up to 2,000 characters).",
                  "schema": {"type": "string"}, "example": "Questions? Call accounts on +44 113 496 0712."}],
             "responses": {"200": _ok("The statement (statement_html) and its balance."), **_errors(400, 401, 403, 404)},
-            "security": SECURITY}}},
+            "security": SECURITY}},
+            "/partner/messages/render": {"post": {
+                "summary": "Render a partner message", "operationId": "renderPartnerMessageV1", "deprecated": True,
+                "description": "Renders a message template for a partner channel with the partner's own subject and "
+                               "body. Replaced by POST /api/v3/partner/messages/render. Partners whose templates were "
+                               "written for the 2019 partner template engine send them unchanged with "
+                               "X-Template-Dialect: legacy: in that dialect values are written [[ customer.first_name ]] "
+                               "and logic [% if ... %] ... [% endif %].",
+                "parameters": [{"name": "X-Template-Dialect", "in": "header", "required": False,
+                                "description": "standard (default) or legacy, for templates made for the 2019 partner "
+                                               "template engine.",
+                                "schema": {"type": "string", "enum": ["standard", "legacy"], "default": "standard"}}],
+                "requestBody": {"required": True, "content": {
+                    "application/json": {"schema": {"type": "object", "required": ["template"], "properties": {
+                        "template": {"type": "string", "example": "invoice-issued"}, "subject": {"type": "string"},
+                        "body": {"type": "string"}, "customer": {"type": "string"}}}},
+                    "application/xml": {"schema": {"type": "object", "xml": {"name": "message"}}}}},
+                "responses": {"200": _ok("The rendered subject and message (html)."),
+                              **_errors(400, 401, 403, 404, 415, 422)},
+                "security": SECURITY}},
+            "/service-sessions": {"post": {
+                "summary": "Open a service account session", "operationId": "openServiceSession", "deprecated": True,
+                "description": "Service accounts (for example the ledger service account svc-ledger) open a session "
+                               "of 30 minutes with their password. The session is sent in X-Service-Session.",
+                "requestBody": _json_body({"type": "object", "required": ["account", "password"], "properties": {
+                    "account": {"type": "string", "example": "svc-ledger"}, "password": {"type": "string"}}}),
+                "responses": {"201": _ok("The session and its lifetime."), **_errors(400, 401)},
+                "security": []}},
+            "/ledger/columns": {"put": {
+                "summary": "Save a shared ledger column", "operationId": "putLedgerColumn", "deprecated": True,
+                "description": "Saves a computed column for the finance team's custom ledger view (GET "
+                               "/api/v2/ledger/views/custom). The formula uses the ledger fields in braces, for "
+                               "example round({balance} * 0.08 / 12, 2). Ledger service account only. Send it as POST "
+                               "with X-HTTP-Method-Override: PUT.",
+                "parameters": [{"name": "X-Service-Session", "in": "header", "required": True,
+                                "schema": {"type": "string"}},
+                               {"name": "X-HTTP-Method-Override", "in": "header", "required": False,
+                                "schema": {"type": "string", "enum": ["PUT"]}}],
+                "requestBody": _json_body({"type": "object", "required": ["name", "formula"], "properties": {
+                    "name": {"type": "string", "example": "monthly_interest"}, "label": {"type": "string"},
+                    "formula": {"type": "string", "maxLength": 500, "example": "round({balance} * 0.08 / 12, 2)"}}}),
+                "responses": {"200": _ok("The saved column."), **_errors(400, 401, 422)},
+                "security": []}}},
+        "components": {"securitySchemes": SECURITY_SCHEMES, "schemas": {"Error": ERROR_SCHEMA}},
+    }
+
+
+def v3_document() -> dict:
+    message = {"type": "object", "required": ["template"], "properties": {
+        "template": {"type": "string", "description": "Key of a message template (GET /api/v2/messages/templates).",
+                     "example": "invoice-issued"},
+        "subject": {"type": "string", "maxLength": 240}, "body": {"type": "string", "maxLength": 240,
+                                                                  "description": "Merge tags such as {customer.first_name}."},
+        "customer": {"type": "string", "description": "Account number of the sample recipient."}}}
+    condition = {"type": "object", "required": ["expr"], "properties": {
+        "expr": {"type": "string", "maxLength": 500, "example": "amount > 25000"}, "label": {"type": "string"}}}
+    paths = {
+        "/partner/messages/render": {"post": {
+            "summary": "Render a partner message", "operationId": "renderPartnerMessage", "tags": ["Partners"],
+            "description": "Renders a message template, or the partner's own subject and body (merge tags only), for "
+                           "a sample customer. JSON, form posts and the XML message format are accepted. Every value "
+                           "is checked by the API firewall; values are limited to 240 characters.",
+            "requestBody": {"required": True, "content": {
+                "application/json": {"schema": message, "example": {
+                    "template": "invoice-issued", "body": "Hi {customer.first_name}, invoice {invoice.number} is ready."}},
+                "application/x-www-form-urlencoded": {"schema": message},
+                "application/xml": {"schema": {"type": "object", "xml": {"name": "message"},
+                                               "properties": message["properties"]}}}},
+            "responses": {"200": _ok("The rendered subject and message (html)."),
+                          "403": {"description": "Blocked by the API firewall.",
+                                  "content": {"application/json": {"schema": ERROR}}},
+                          **_errors(400, 401, 404, 415, 422)}}},
+        "/notifications/dry-run": {"post": {
+            "summary": "Dry-run a workflow notification", "operationId": "dryRunNotification",
+            "tags": ["Workflows"],
+            "description": "Applies a JSON merge patch (RFC 7396) to a saved notification template's subject and "
+                           "body, renders it for a purchase request and reports whether it would be delivered: 204 "
+                           "when it would be sent, 422 when it would not (or could not be rendered). Nothing is "
+                           "returned and nothing is saved. 120 dry runs a minute per key.",
+            "parameters": [{"name": "template", "in": "query", "schema": {"type": "integer", "default": 1}},
+                           {"name": "request", "in": "query", "schema": {"type": "string"},
+                            "description": "Purchase request number (default: the latest request)."}],
+            "requestBody": {"required": True, "content": {MERGE_PATCH: {"schema": {"type": "object", "properties": {
+                "subject": {"type": "string", "nullable": True, "maxLength": 200},
+                "body": {"type": "string", "nullable": True, "maxLength": 200}}},
+                "example": {"body": "{% if request.amount > 10000 %}Please approve {{ request.number }} today.{% endif %}"}}}},
+            "responses": {"204": {"description": "The notification would be delivered."},
+                          "403": {"description": "Blocked by the API firewall.",
+                                  "content": {"application/json": {"schema": ERROR}}},
+                          "415": {"description": "The body is not a JSON merge patch."},
+                          "422": {"description": "The notification would not be delivered."},
+                          **_errors(400, 401, 404, 429)}}},
+        "/routing/rules:test": {"post": {
+            "summary": "Test a routing rule", "operationId": "testRoutingRule", "tags": ["Workflows"],
+            "description": "Evaluates a routing rule's conditions against a purchase request and returns each "
+                           "condition's value. Conditions use the request's fields (number, amount, currency, "
+                           "department, costCenter, category, vendor, requester), comparisons, matches (a regular "
+                           "expression) and and / or / not.",
+            "requestBody": _json_body({"type": "object", "required": ["when"], "properties": {
+                "request": {"type": "string", "example": "PR-2026-0042"},
+                "when": {"type": "object", "properties": {"all": {"type": "array", "items": condition},
+                                                          "any": {"type": "array", "items": condition}}}}},
+                {"when": {"all": [{"expr": "amount > 25000"}, {"expr": "department == 'Finance'"}]}}),
+            "responses": {"200": _ok("Whether the rule matches, and each condition's value."),
+                          "403": {"description": "Blocked by the API firewall.",
+                                  "content": {"application/json": {"schema": ERROR}}},
+                          **_errors(400, 401, 404, 422)}}},
+    }
+    for item in paths.values():
+        for op in item.values():
+            op.setdefault("security", SECURITY)
+    return {
+        "openapi": "3.0.3",
+        "info": {"title": "NexaFlow API v3 (preview)", "version": "3.0.0-preview.4",
+                 "description": "Preview of version 3 for partner integrations. Requests pass the API firewall, "
+                                "which answers 403 with the rule's id when a value is not accepted. Authentication "
+                                "is the same API key as v2."},
+        "servers": [{"url": "/api/v3"}],
+        "security": SECURITY,
+        "tags": [{"name": "Partners"}, {"name": "Workflows"}],
+        "paths": paths,
         "components": {"securitySchemes": SECURITY_SCHEMES, "schemas": {"Error": ERROR_SCHEMA}},
     }
 
@@ -282,3 +460,8 @@ def openapi_v2_alias(req: ApiRequest):
 @router.route("GET", "/v1/openapi.json", public=True, batch=False)
 def openapi_v1(req: ApiRequest):
     return v1_document()
+
+
+@router.route("GET", "/v3/openapi.json", public=True, batch=False)
+def openapi_v3(req: ApiRequest):
+    return v3_document()

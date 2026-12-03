@@ -25,7 +25,8 @@ WORKERS=(render-invoice render-mail render-reports render-notify render-docs ren
          api-batch-notify api-ledger-cursor api-receipt-template api-internal-rules api-webhook-transform
          api-soap-letter api-soap-email api-soap-statement api-soap-validate api-soap-report api-soap-rating
          api-soap-clause api-soap-transform api-gql-title api-gql-snippet api-gql-deliverable api-gql-layout
-         api-gql-columns api-gql-document api-gql-routing api-gql-transform)
+         api-gql-columns api-gql-document api-gql-routing api-gql-transform api-vh-dialect api-vh-dry-run
+         api-vh-routing api-vh-automation api-ins-pricing api-ins-exports api-ins-ledger api-ins-automation)
 
 # lab id -> worker container
 lab_worker() {
@@ -68,6 +69,14 @@ lab_worker() {
     api-gql-nested-layout)            echo api-gql-document ;;
     api-gql-approval-mutation)        echo api-gql-routing ;;
     api-gql-transform-scalar)         echo api-gql-transform ;;
+    api-rest-vh-legacy-dialect)       echo api-vh-dialect ;;
+    api-rest-vh-status-oracle)        echo api-vh-dry-run ;;
+    api-rest-vh-routing-reflection)   echo api-vh-routing ;;
+    api-rest-vh-automation-import)    echo api-vh-automation ;;
+    api-rest-ins-partner-pricing)     echo api-ins-pricing ;;
+    api-rest-ins-signed-exports)      echo api-ins-exports ;;
+    api-rest-ins-ledger-session)      echo api-ins-ledger ;;
+    api-rest-ins-signed-automation)   echo api-ins-automation ;;
     *) return 1 ;;
   esac
 }
@@ -362,13 +371,13 @@ case "$cmd" in
     }
     run_suite "Launcher address switch and test summary" unittest \
       python3 -m unittest discover -s tests/launcher
-    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01, REST-01, REST-04, REST-05, REST-07, SOAP-01, SOAP-04, SOAP-05, SOAP-06, GQL-01, GQL-03, GQL-04)" pytest \
+    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01, REST-01, REST-04, REST-05, REST-07, SOAP-01, SOAP-04, SOAP-05, SOAP-06, GQL-01, GQL-03, GQL-04, REST-VH-02, REST-INS-01, REST-INS-02)" pytest \
       run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
-    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03, REST-02, REST-06, SOAP-02, GQL-02, GQL-05)" php \
+    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03, REST-02, REST-06, SOAP-02, GQL-02, GQL-05, REST-VH-01, REST-INS-03)" php \
       run_isolated_image nexaflow-codeinj-range/worker-php:1.0 php tests/run.php
-    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04, REST-03, REST-08, SOAP-03, SOAP-07, GQL-06, GQL-07)" junit \
+    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04, REST-03, REST-08, SOAP-03, SOAP-07, GQL-06, GQL-07, REST-VH-03)" junit \
       run_isolated_image nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
-    run_suite "Node worker regression (CI-02, CI-05, REST-09, SOAP-08, GQL-08)" node \
+    run_suite "Node worker regression (CI-02, CI-05, REST-09, SOAP-08, GQL-08, REST-VH-04, REST-INS-04)" node \
       run_isolated_image nexaflow-codeinj-range/worker-node:1.0 -e NF_TEST_STATE_DIR=/srv/worker -e NF_EXPECT_ISOLATED=1 \
         node --test --test-concurrency=1 'test/*.test.js'
     run_suite "Validator" pytest \

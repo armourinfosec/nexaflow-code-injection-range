@@ -1,0 +1,106 @@
+id: api-rest-ins-partner-pricing
+number: 43
+code: REST-INS-01
+title: "Partner pricing: portal branding to quote simulation"
+category: rest-api
+api: rest
+technique: expression
+techniques: [context, expression]
+difficulty: insane
+summary: >-
+  Kestrel Ridge's distributors buy through a partner portal. Marketing looks after its branding in NexaFlow, and
+  partner systems connect to a separate partner API that takes OAuth access tokens, not NexaFlow API keys, and
+  documents itself only to the partners it has authenticated. Partners price quotes with their own discount
+  agreements. Nothing on the Developers page mentions any of it, and no single step gets you to the pricing
+  service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the partner pricing service return its node token: the contents of the file /srv/worker/secrets/node-token
+  on that service.
+application:
+  feature: "The partner portal and the partner API (OAuth 2.0 client credentials)"
+  route: /api/v2/partner
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [elena.rossi]
+  start_path: /dashboard
+  entry_point: /api/v2
+execution:
+  worker: api-ins-pricing
+  image: worker-python
+  engine: "Django Templates + Python eval()"
+  engine_version: "Django 5.2.19; CPython 3.12 eval()"
+  runtime: "Python 3.12"
+  sandbox: "Django templates with the portal's configuration object; eval() with empty __builtins__ and four helper functions"
+cwe:
+  primary: CWE-95
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "A page one role sees renders text it writes with an object that knows more than the page shows."
+    via: page
+    technique: context
+  - step: "What that object gives away is a credential for a different kind of client."
+    via: rest
+    feature: "OAuth 2.0 client credentials"
+  - step: "The API those clients use documents itself only to them."
+    via: rest
+    feature: "an API document served only to partner tokens"
+  - step: "One of its operations evaluates what a partner sends."
+    via: rest
+    technique: expression
+learning_objectives:
+  - "Map what each role sees in an application and treat role-only pages as attack surface."
+  - "Walk a template engine's context objects (Django) to attributes the page never prints."
+  - "Carry what one feature gives away into the next one, as an attacker chains ordinary features."
+  - "Escape a Python eval() whose builtins are empty through the object graph, and explain why an AST interpreter is the fix."
+prerequisites:
+  - "REST-04 (Django context disclosure) and SOAP-06 or CI-01 (Python eval() with empty builtins)."
+  - "curl or a small script; Python 3 for the solution script."
+completion:
+  type: node-token
+  operation: quote.simulate
+  submit: none
+  condition: >-
+    A quote simulation run by the vulnerable build returns this reset's node token for api-ins-pricing, and the
+    token is not part of what you sent.
+  evidence: >-
+    NexaFlow relays every quote simulation (the formula and the value returned) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the pricing service; the earlier steps' credentials
+    are derived from it per reset and never reveal it.
+reset:
+  procedure:
+    - "The api-ins-pricing workspace is wiped, a new node token is written and the executor restarts: the portal's client secret and every access token change with it; the mode is kept."
+    - "The lab's observations are cleared. The portal stores nothing in NexaFlow, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_ins_partner_pricing.py::secure_simulate
+  summary: >-
+    Both injection steps are fixed. The welcome message is rendered with plain values: the portal's public details
+    and its client id and token URL, never the OAuth client or its secret (secure_welcome). Discount formulas are
+    parsed and interpreted by an AST allowlist (names, numbers, arithmetic, comparisons, x if c else y, min, max,
+    round, abs) and never executed (secure_simulate). The OAuth grant and the partner API are unchanged.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_ins_partner_pricing.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_ins_partner_pricing.py#secure
+source_to_sink:
+  - "Partner portal (campaigns.edit, marketing): POST /partner-portal/preview sends the welcome message to api-ins-pricing as portal.welcome_preview; vulnerable_welcome() renders it with Django and a PartnerPortal object whose oauth attribute holds the client secret: {{ portal.oauth.client_secret }}."
+  - "POST /api/v2/oauth/token (grant_type=client_credentials, client_id kr-partner-portal and that secret) is checked by the worker (oauth.client_token) and returns a partner access token."
+  - "GET /api/v2/partner/openapi.json with Authorization: Bearer <token> documents POST /api/v2/partner/quotes:simulate and its discount_formula."
+  - "NexaFlow prices the lines, checks the token (oauth.token_check) and sends the formula to api-ins-pricing as quote.simulate."
+  - "Sink: vulnerable_simulate() runs eval(formula, {\"__builtins__\": {}, min, max, round, abs}, names); object.__subclasses__() leads to warnings.catch_warnings and its module's builtins, so open() reads the node token, and the value is returned."
+root_cause: >-
+  Two injection points in one service. The welcome message is rendered with a live configuration object that
+  carries a credential, and the partner's formula is evaluated with eval(), where empty builtins are not a sandbox.
+  Each ordinary feature in between (an OAuth grant, a token-only API document) only hands the next step on.
+remediation:
+  - "Render user-written messages with plain, explicit values; never pass configuration objects or credentials into a template context."
+  - "Never eval() user formulas, with or without builtins: parse them and interpret an allowlisted AST, or use a vetted expression library."
+  - "Treat role-only pages and token-only documents as part of the attack surface; access control limits who reaches a bug, it does not remove it."
+hints:
+  - "Sign in as elena.rossi and look at what marketing can edit. The portal page says how partner systems connect."
+  - "The welcome message preview is a Django template. What is portal, and what is portal.oauth?"
+  - "The partner API's index tells you how to authenticate and where its document is. Read it with a partner token."
+  - "The discount formula is Python eval() without builtins: ().__class__.__base__.__subclasses__() still lists warnings.catch_warnings, whose _module has __builtins__."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

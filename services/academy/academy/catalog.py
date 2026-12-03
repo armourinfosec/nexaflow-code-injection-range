@@ -40,7 +40,9 @@ CATEGORY_ORDER = list(CATEGORIES)
 API_CATEGORIES = {"rest-api": "rest", "soap-api": "soap", "graphql-api": "graphql"}
 API_NAMES = {"rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
 TECHNIQUES = ("basic", "context", "blind", "advanced", "expression", "scripting")
-DIFFICULTIES = ("beginner", "intermediate", "advanced")
+DIFFICULTIES = ("beginner", "intermediate", "advanced", "very-hard", "insane")
+DIFFICULTY_LABELS = {"beginner": "Beginner", "intermediate": "Intermediate", "advanced": "Advanced",
+                     "very-hard": "Very Hard", "insane": "Insane"}
 COMPLETION_TYPES = ("designated-value", "context-disclosure", "node-token", "node-token-event",
                     "submitted-secret", "timing")
 COMPLETION_LABELS = {

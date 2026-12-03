@@ -1,0 +1,91 @@
+id: api-rest-vh-automation-import
+number: 42
+code: REST-VH-04
+title: "Automation import: a hardened sandbox and a host-realm helper"
+category: rest-api
+api: rest
+technique: scripting
+techniques: [scripting]
+difficulty: very-hard
+summary: >-
+  Automations exported from another NexaFlow workspace can be imported through the v2 API and dry-run against a
+  recent event before anyone switches them on. Exports from older workspaces may still contain steps written in
+  JavaScript, and the automation service runs those in what its developers call a hardened sandbox: a context with
+  no prototype and no code generation, the event data cloned inside it, a keyword filter, and helper functions that
+  hide their constructors.
+objective: >-
+  Make a dry run return the automation service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API v2: automation imports and dry runs"
+  route: /api/v2/automations
+  endpoint: "POST /api/v2/automations/import, then POST /api/v2/automations/{id}/dry-run"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-vh-automation
+  image: worker-node
+  engine: "node:vm (hardened context, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per dry run"
+  sandbox: "vm.createContext(Object.create(null)) with codeGeneration {strings: false, wasm: false}, JSON-cloned frozen data, a keyword filter after NFKC, and helpers wrapped in a Proxy that hides constructor, prototype and __proto__"
+cwe:
+  primary: CWE-94
+  related: [CWE-184]
+learning_objectives:
+  - "Read an import format from an API document and build a valid export file by hand."
+  - "Probe a hardened node:vm context: what exists, what code generation is allowed, what the filter refuses."
+  - "Explain why functions passed into a context lead back to the host realm, and what a wrapper would have to hide."
+  - "Explain why node:vm is not a security boundary, and why declarative steps are the fix."
+prerequisites:
+  - "REST-09 and CI-05 (node:vm with host objects in the context)."
+  - "A little JavaScript; curl or an API client and base64; your API key from My account."
+completion:
+  type: node-token
+  operation: automation_bundle.dry_run
+  submit: none
+  condition: >-
+    A dry run by the vulnerable build returns this reset's node token for api-vh-automation, and the token is not
+    part of the automation you imported.
+  evidence: >-
+    NexaFlow relays every dry run (the automation's steps and the result) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the automation service.
+reset:
+  procedure:
+    - "The api-vh-automation workspace is wiped (the imported automations with it), a new node token is written and the executor restarts; the mode is kept."
+    - "The lab's observations are cleared. Imports are kept by the automation service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/vh_automation_import.js::secureImport
+  summary: >-
+    Automations are data: set, tag and notify steps. Script steps are refused when an export is imported
+    (secureImport) and when a dry run meets one (secureDryRun), so no JavaScript from an export file is stored or
+    run. Imports and dry runs of declarative automations are unchanged.
+source_code:
+  vulnerable: services/worker-node/src/labs/vh_automation_import.js#vulnerable
+  secure: services/worker-node/src/labs/vh_automation_import.js#secure
+source_to_sink:
+  - "GET /api/openapi.json documents POST /api/v2/automations/import: a nexaflow.automation-export file (version 1 or 2) whose bundle is the base64-encoded automation {name, event, steps}; exports from older workspaces can contain script steps."
+  - "A client imports {\"format\": \"nexaflow.automation-export\", \"version\": 2, \"bundle\": base64({\"name\": …, \"event\": \"invoice.paid\", \"steps\": [{\"type\": \"script\", \"source\": \"Object.getPrototypeOf(helpers.round)['con'+'structor'](…)\"}]})}."
+  - "NexaFlow decodes and checks the bundle and sends it to api-vh-automation as automation_bundle.import, which stores it as imp_…."
+  - "POST /api/v2/automations/imp_…/dry-run: NexaFlow sends the id and the latest event's data as automation_bundle.dry_run."
+  - "Sink: hardenedScript() runs the step with vm.runInContext(); helpers.round is a host-realm function behind a Proxy that hides constructor but forwards getPrototypeOf, so Object.getPrototypeOf(helpers.round) is the host's Function.prototype and its constructor compiles code in the host realm; the step's value is returned."
+root_cause: >-
+  Code from an import file is run with node:vm, which is not a security boundary. Every function passed in from
+  the host leads back to the host realm, and hiding a few property names does not change that; the keyword filter
+  only blocks spellings.
+remediation:
+  - "Do not run JavaScript from import files: convert script steps to declarative steps, or refuse them."
+  - "If scripting is a requirement, run it out of process in a dedicated isolate with no capabilities, network or secrets (a separate container, microVM or WebAssembly runtime), never with node:vm."
+  - "Never pass host functions or objects into an untrusted context; a Proxy that hides names does not hide prototypes."
+hints:
+  - "The v2 OpenAPI document describes the export file. Import an automation with a script step and dry-run it: what is this, and what is missing?"
+  - "Probe the context: process.version, Function('1'), helpers.round.constructor. Which answers come from a filter, which from the context?"
+  - "The helpers were created outside the context. A Proxy hides the properties it lists, but which trap gives you the prototype?"
+  - "Object.getPrototypeOf(helpers.round)['con'+'structor']('return pro'+'cess')() is the host's process."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

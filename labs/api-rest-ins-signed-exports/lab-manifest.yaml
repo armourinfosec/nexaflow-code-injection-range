@@ -1,0 +1,106 @@
+id: api-rest-ins-signed-exports
+number: 44
+code: REST-INS-02
+title: "Signed exports: a pattern oracle to a trusted template"
+category: rest-api
+api: rest
+technique: advanced
+techniques: [blind, advanced]
+difficulty: insane
+summary: >-
+  NexaFlow exports reports through a separate export service. Analysts upload export templates, and templates the
+  export service publishes itself carry a signature made with the workspace's export signing key: signed templates
+  are trusted, unsigned ones render in restricted mode. The export API is documented, but not all of it, and the
+  service is careful about what it answers. No single step gets you to the export service's files: each one needs
+  what the step before it gave you.
+objective: >-
+  Make the export service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "Report exports: the export API and Reports → Export templates"
+  route: /api/v2/exports
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-ins-exports
+  image: worker-python
+  engine: "Jinja2 sandbox + Jinja2"
+  engine_version: "Jinja2 3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "SandboxedEnvironment for checks and unsigned templates; a plain Environment for signed templates"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94, CWE-200]
+chain:
+  - step: "A response carries more than its body: it points to an operation the document leaves out."
+    via: rest
+    feature: "a related action announced in a response header"
+  - step: "That operation answers only yes or no, but it renders with settings that hold a secret."
+    via: rest
+    technique: blind
+  - step: "The secret is what makes an upload trusted."
+    via: page
+    feature: "signed template uploads"
+  - step: "Trusted templates are rendered differently."
+    via: rest
+    technique: advanced
+learning_objectives:
+  - "Find operations an API document leaves out."
+  - "Build a one-bit oracle from a yes/no answer and extract a secret with a binary search."
+  - "Turn a leaked key into the trust an application gives its own artefacts."
+  - "Explain why a signature proves origin, not safety, and why every template must be sandboxed data."
+prerequisites:
+  - "REST-05 (blind Jinja2) and SSTI-07 (Jinja2 sandbox vs plain Environment)."
+  - "Python 3 or another scripting language for the search; your API key from My account."
+completion:
+  type: node-token
+  operation: export.render
+  submit: none
+  condition: >-
+    An export rendered by the vulnerable build returns this reset's node token for api-ins-exports, and the token
+    is not part of the template you uploaded.
+  evidence: >-
+    NexaFlow relays every export render (the template id and the content returned) to the validator, which looks
+    for this reset's node token. The token exists only in a file on the export service; the signing key is derived
+    from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-exports workspace is wiped (the uploaded templates with it), a new node token is written and the executor restarts: the export signing key changes with it; the mode is kept."
+    - "The lab's observations are cleared. Templates are kept by the export service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_ins_signed_exports.py::secure_render
+  summary: >-
+    Both injection steps are fixed. File name patterns render in an ImmutableSandboxedEnvironment with plain data
+    that holds the export format only, so the signing key never reaches a pattern (secure_pattern_check). Every
+    template, signed or not, renders in the same ImmutableSandboxedEnvironment (secure_render): a signature proves
+    who published a template, not that it is safe. Uploads and signatures are unchanged.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_ins_signed_exports.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_ins_signed_exports.py#secure
+source_to_sink:
+  - "GET /api/v2/exports answers with Link: </api/v2/exports/patterns:validate>; rel=\"https://api.nexaflow.example/rels/validate-pattern\"; the route is in no OpenAPI document."
+  - "POST /api/v2/exports/patterns:validate {\"pattern\": \"export{% if exports.signing_key >= '7c' %}{% else %}/{% endif %}.csv\"} goes to api-ins-exports as export.pattern_check; vulnerable_pattern_check() renders it in a SandboxedEnvironment with ExportSettings, whose signing_key is the export key: 200 for a valid file name, 422 otherwise."
+  - "Reports → Export templates (reports.edit): POST /reports/export-templates with a body and HMAC-SHA256(key, body) goes to api-ins-exports as export.template_upload, which stores it as signed."
+  - "POST /api/v2/exports/et_…/render: NexaFlow loads the report's rows and sends the template id to api-ins-exports as export.render."
+  - "Sink: vulnerable_render() renders signed templates with jinja2.Environment(): {{ cycler.__init__.__globals__.__builtins__.open(…).read() }} reads the node token, and the content is returned."
+root_cause: >-
+  Two injection points in one service. A secret sits in the context of a sandboxed check whose yes/no answer still
+  leaks it, and the signature that secret makes decides whether user-uploaded template code leaves the sandbox.
+  Trust was given to whoever holds a key instead of to what the template may do.
+remediation:
+  - "Keep secrets out of every template context, sandboxed or not; a sandbox does not stop a template from reading what it is given."
+  - "Render every template, signed or not, in the same sandbox with plain data; a signature is provenance, not a permission."
+  - "Document every route, including those announced in headers, and review them like the rest of the API."
+hints:
+  - "Read the response headers of the export API, not only its bodies."
+  - "The pattern check answers 200 or 422 and nothing else. Which pattern is valid only when a condition holds? What does exports hold?"
+  - "exports.signing_key is a 20-character hex string: a binary search with >= takes 4 checks a character. Then sign your own template with HMAC-SHA256."
+  - "Signed templates render outside the sandbox: {{ cycler.__init__.__globals__.__builtins__ }} has open()."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

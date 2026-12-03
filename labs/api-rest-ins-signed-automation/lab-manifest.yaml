@@ -1,0 +1,107 @@
+id: api-rest-ins-signed-automation
+number: 46
+code: REST-INS-04
+title: "Signed automations: a rule oracle to a trusted dry run"
+category: rest-api
+api: rest
+technique: scripting
+techniques: [blind, scripting]
+difficulty: insane
+summary: >-
+  NexaFlow's intake forms are connected to an integration that publishes automations for their events. Each
+  automation it publishes is signed with the integration's automation signing key, and signed automations are
+  trusted: operations can import them into NexaFlow and dry-run them like any other. The form API is documented,
+  but an API can say more than its document does, and the form service answers its questions with a single yes or
+  no. No single step gets you to the automation service's files: each one needs what the step before it gave you.
+objective: >-
+  Make an automation dry run return the automation service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "Intake form rules, partner automations and automation dry runs"
+  route: /api/v2/forms
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-ins-automation
+  image: worker-node
+  engine: "node:vm (data-only context, then vm.runInNewContext, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per operation"
+  sandbox: "Field rules: a null-prototype context with code generation off and the data cloned inside it; signed automations: vm.runInNewContext with the host's helper functions bound into the context"
+cwe:
+  primary: CWE-94
+  related: [CWE-200]
+chain:
+  - step: "Ask a resource what else it can do: the answer names an operation the document leaves out."
+    via: rest
+    feature: "related actions announced on OPTIONS"
+  - step: "That operation answers only yes or no, but what it runs can see more than the form."
+    via: rest
+    technique: blind
+  - step: "What it gives away is what makes an automation trusted."
+    via: page
+    feature: "signed automation imports"
+  - step: "Trusted automations run with more than data."
+    via: rest
+    technique: scripting
+learning_objectives:
+  - "Ask an API what else a resource supports, beyond what its document lists."
+  - "Turn a true/false answer into a binary search over a secret."
+  - "Turn a leaked key into the trust an application gives signed content."
+  - "Explain why host functions in a node:vm context are an escape, and why a signature proves origin, not safety."
+prerequisites:
+  - "REST-09 and CI-02 (node:vm rules and host objects in the context); REST-05 helps with the blind step."
+  - "Python 3 or another scripting language for the search; your API key from My account."
+completion:
+  type: node-token
+  operation: signed_automation.dry_run
+  submit: none
+  condition: >-
+    A dry run of a signed automation by the vulnerable build returns this reset's node token for
+    api-ins-automation, and the token is not part of the automation you imported.
+  evidence: >-
+    NexaFlow relays every dry run (the automation and the result) to the validator, which looks for this reset's
+    node token. The token exists only in a file on the automation service; the signing key is derived from it per
+    reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-automation workspace is wiped (the imported automations with it), a new node token is written and the executor restarts: the automation signing key changes with it; the mode is kept."
+    - "The lab's observations are cleared. Automations are kept by the automation service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/ins_signed_automation.js::secureDryRun
+  summary: >-
+    Both injection steps are fixed. Field rules are parsed into allow-listed operations over the value and the
+    record (secureRuleTest): the form's integration settings and the signing key are not names a rule can use.
+    Signed automations are parsed as automation statements (log, actions.tag/notify/set, if) and dispatched to
+    fixed handlers (secureDryRun): no JavaScript runs. Imports and signatures are unchanged.
+source_code:
+  vulnerable: services/worker-node/src/labs/ins_signed_automation.js#vulnerable
+  secure: services/worker-node/src/labs/ins_signed_automation.js#secure
+source_to_sink:
+  - "OPTIONS /api/v2/forms/1/rules answers 204 with Allow: GET and Link: </api/v2/forms/1/rules:test>; rel=\"https://api.nexaflow.example/rels/rule-test\"; title=\"Test a field rule against this form\"; method=\"POST\"; the route is in no OpenAPI document."
+  - "POST /api/v2/forms/1/rules:test {\"rule\": \"form.integration.signingKey >= '7c'\", \"value\": …} goes to api-ins-automation as form.rule_test; vulnerableRuleTest() runs the rule in a data-only vm context whose form.integration holds the signing key, and answers {\"valid\": true|false}."
+  - "Partner automations (automation.edit, operations): POST /automation/partner-automations with a script and HMAC-SHA256(key, script) goes to api-ins-automation as signed_automation.import, which stores it as sig_…."
+  - "POST /api/v2/automations/sig_…/dry-run: NexaFlow sends the id and the latest event's data as signed_automation.dry_run."
+  - "Sink: vulnerableDryRun() runs the script with vm.runInNewContext() and the host's log and actions functions in the context: log.constructor.constructor('return process')() is the host's process, and the script's value is returned."
+root_cause: >-
+  Two injection points in one service. A rule meant to see a form field can see the integration's signing key and
+  answers a yes/no question about it, and the signature that key makes decides whether a script runs as
+  JavaScript with host functions in its context. node:vm is not a security boundary, and a signature is not a
+  permission.
+remediation:
+  - "Give rules and templates only the data they are about; keep keys and integration settings out of every evaluation context."
+  - "Never run JavaScript with node:vm for user or partner input; express automations as declarative statements dispatched to fixed handlers."
+  - "Document every route, including those announced on OPTIONS or in Link headers, and review them like the rest of the API."
+hints:
+  - "Sign in as priya.raman and read the form API. Then ask a form's rules what else they support (OPTIONS)."
+  - "The rule test answers {\"valid\": true|false}. What can a rule see besides value? Compare the rules the API lists with what the form object holds."
+  - "form.integration.signingKey is a 20-character hex string: a binary search with >= takes 4 checks a character. Sign your own automation with HMAC-SHA256."
+  - "Signed automations run with the host's helpers in the context: log.constructor.constructor('return process')() is the host's process."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

@@ -130,7 +130,7 @@ function execute(fnName, params, context, budgetMs, mode) {
     child.once('exit', () => settle({ kind: 'crash' }));
     child.once('error', () => settle({ kind: 'crash' }));
     try {
-      child.send({ module: LAB_MODULE, fn: fnName, params, context });
+      child.send({ module: LAB_MODULE, fn: fnName, params, context, stateDir: STATE_DIR });
     } catch (_) {
       killGroup(child);
       settle({ kind: 'crash' });

@@ -61,13 +61,37 @@ SERVICES = {
     "api.gql.document": "api-gql-document",
     "api.gql.routing": "api-gql-routing",
     "api.gql.transform": "api-gql-transform",
+    # REST API v3 and the partner, export, ledger and automation services
+    "partner_message.render": "api-vh-dialect",
+    "notification.dry_run": "api-vh-dry-run",
+    "routing.rule_test": "api-vh-routing",
+    "automation_bundle.import": "api-vh-automation",
+    "automation_bundle.dry_run": "api-vh-automation",
+    "portal.welcome_preview": "api-ins-pricing",
+    "oauth.client_token": "api-ins-pricing",
+    "oauth.token_check": "api-ins-pricing",
+    "quote.simulate": "api-ins-pricing",
+    "export.pattern_check": "api-ins-exports",
+    "export.template_list": "api-ins-exports",
+    "export.template_upload": "api-ins-exports",
+    "export.render": "api-ins-exports",
+    "dunning.preview": "api-ins-ledger",
+    "ledger.session_open": "api-ins-ledger",
+    "ledger.column_put": "api-ins-ledger",
+    "ledger.custom_view": "api-ins-ledger",
+    "form.rule_test": "api-ins-automation",
+    "signed_automation.import": "api-ins-automation",
+    "signed_automation.list": "api-ins-automation",
+    "signed_automation.dry_run": "api-ins-automation",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
 TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0, "routing.test": 8.0,
             "report.compute": 12.0, "automation.run": 10.0, "automation.lint": 8.0, "ledger.compute": 8.0,
             "rule.evaluate": 8.0, "webhook.test": 8.0, "api.soap.rating": 8.0, "api.soap.transform": 8.0,
-            "api.gql.columns": 8.0, "api.gql.routing": 8.0, "api.gql.transform": 8.0}
+            "api.gql.columns": 8.0, "api.gql.routing": 8.0, "api.gql.transform": 8.0,
+            "routing.rule_test": 8.0, "automation_bundle.dry_run": 8.0, "quote.simulate": 8.0,
+            "ledger.custom_view": 8.0, "form.rule_test": 8.0, "signed_automation.dry_run": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

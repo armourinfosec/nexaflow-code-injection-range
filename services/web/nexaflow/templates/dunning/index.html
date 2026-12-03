@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}Dunning letters{% endblock %}
+{% block header %}{{ page_head("Dunning letters", crumbs=[("Invoices", url_for('invoices.index'))], sub="Payment reminders sent for overdue invoices. Letters are laid out with the document template language.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('dunning.preview') }}" id="dunning-form">{{ csrf() }}
+      <label>Overdue invoice<select name="invoice">{% for i in invoices %}<option value="{{ i.invoice_number }}"{% if i.invoice_number == selected %} selected{% endif %}>{{ i.invoice_number }} · {{ i.customer }} · {{ i.days_overdue }} days</option>{% endfor %}</select></label>
+      <label>Letter<textarea name="letter_template" rows="9" class="code short">{{ template }}</textarea></label>
+      <div class="form-actions"><button class="btn btn-primary">{{ icon('eye') }} Preview letter</button></div>
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">{{ selected }}</span></div>
+      {% if preview.ok %}{{ doc_frame(preview.result.get('html', ''), "Dunning letter preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Available values</h3><ul>
+    <li><code>{% raw %}{{ customer.name }}{% endraw %}</code>, <code>customer.contact_name</code>, <code>customer.address_line1</code>, <code>customer.city</code>, <code>customer.postcode</code></li>
+    <li><code>{% raw %}{{ invoice.number }}{% endraw %}</code>, <code>invoice.due_date</code>, <code>invoice.total</code>, <code>invoice.balance</code>, <code>invoice.days_overdue</code>, <code>invoice.currency</code></li>
+    <li><code>{% raw %}{{ tenant.name }}{% endraw %}</code>, <code>tenant.settings.accounts_email</code>, <code>tenant.settings.late_interest</code></li>
+    <li><code>tenant.settings.ledger_service.status</code>: whether the ledger integration is connected</li></ul>
+    <p class="muted small">Letters accept HTML, conditions (<code>{% raw %}{% if invoice.days_overdue > 60 %}{% endraw %}</code>) and filters such as <code>upper</code> and <code>date</code>.</p></aside>
+</div>
+{% endblock %}

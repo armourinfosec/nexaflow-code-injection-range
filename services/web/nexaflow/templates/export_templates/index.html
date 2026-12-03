@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Export templates{% endblock %}
+{% block header %}{{ page_head("Export templates", crumbs=[("Reports", url_for('reports.index'))], sub="Layouts for report exports. The export service keeps them and renders them for the API and scheduled exports.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="export-template-list"><div class="card-head pad"><h2>Templates</h2><span class="muted small">Render one with POST /api/v2/exports/{id}/render</span></div>
+      {% if templates is none %}<div class="pad">{{ alert('error', 'The export service is temporarily unavailable.') }}</div>
+      {% elif not templates %}<p class="pad muted">No templates uploaded yet. Exports use the standard CSV layout.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Signature</th><th>Uploaded</th></tr></thead><tbody>
+      {% for t in templates %}<tr><td class="mono small">{{ t.id }}</td><td>{{ t.name }}</td><td>{% if t.signed %}<span class="pill pill-ok">Signed</span>{% else %}<span class="pill">Unsigned</span>{% endif %}</td><td class="muted small">{{ t.uploaded_by }} · {{ t.uploaded_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Upload a template</h2></div>
+      <form class="form" method="post" action="{{ url_for('export_templates.upload') }}" id="export-template-form">{{ csrf() }}
+        <label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>Template<textarea name="body" rows="8" class="code short">{{ form.get('body') or example }}</textarea></label>
+        <label>Signature <span class="muted small">(hex, optional)</span><input name="signature" class="mono" maxlength="64" value="{{ form.get('signature', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('upload') }} Upload</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Signed templates</h3>
+    <p class="small">Templates published by the export service are signed. The signature is the HMAC-SHA256 of the template body, keyed with the workspace's export signing key, in lowercase hex.</p>
+    <p class="small">Signed templates can use the whole template language, including the export helpers. Unsigned templates run in restricted mode: values, filters, conditions and loops only.</p>
+    <p class="muted small">Export signing key: <span class="mono">●●●●●●●●</span> (export settings, held by the export service).</p>
+    <h3>Values</h3><ul><li><code>{% raw %}{{ report.name }}{% endraw %}</code>, <code>{% raw %}{{ report.dataset }}{% endraw %}</code></li><li><code>{% raw %}{% for row in rows %}{% endraw %}</code> with <code>row.invoice_number</code>, <code>row.customer</code>, <code>row.total</code>, <code>row.status</code></li></ul></aside>
+</div>
+{% endblock %}

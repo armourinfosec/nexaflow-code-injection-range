@@ -13,10 +13,11 @@
   </section>
   <section class="card"><div class="card-head"><h2>Base URLs and documents</h2></div>
     <table class="table compact"><thead><tr><th>Version</th><th>Base URL</th><th>OpenAPI document</th></tr></thead><tbody>
+      <tr><td>v3 <span class="muted small">preview</span></td><td><code class="code-inline">/api/v3</code></td><td><a href="/api/v3/openapi.json">/api/v3/openapi.json</a></td></tr>
       <tr><td>v2 <span class="code-chip">current</span></td><td><code class="code-inline">/api/v2</code></td><td><a href="/api/openapi.json">/api/openapi.json</a></td></tr>
       <tr><td>v1 <span class="muted small">retired</span></td><td><code class="code-inline">/api/v1</code></td><td><a href="/api/v1/openapi.json">/api/v1/openapi.json</a></td></tr>
     </tbody></table>
-    <p class="muted small">Version 1 is retired and is switched off on 31 March 2027. Move remaining integrations to v2.</p>
+    <p class="muted small">Version 1 is retired and is switched off on 31 March 2027. Move remaining integrations to v2. Version 3 is in preview for partner integrations; its requests pass the API firewall first.</p>
     <h3>JavaScript client</h3>
     <p class="small">A small client for browsers and Node.js 18+: <a href="{{ url_for('static', filename='js/api-client.js') }}">/static/js/api-client.js</a>.</p>
     <pre class="code-sample">const client = new NexaFlowClient({ baseUrl: "{{ base_url }}", apiKey: "{{ api_key }}" });
@@ -29,6 +30,7 @@ const page = await client.ledger({ limit: 20 });</pre>
     <li>Request and response bodies are JSON (<code class="code-inline">Content-Type: application/json</code>). The message preview also accepts form posts and the XML message format of the original partner integration.</li>
     <li>Errors are JSON: <code class="code-inline">{"error": {"code": "invalid_request", "message": "…", "field": "notes"}}</code>.</li>
     <li>The API gateway accepts <code class="code-inline">GET</code> and <code class="code-inline">POST</code>. Send <code class="code-inline">PATCH</code>, <code class="code-inline">PUT</code> and <code class="code-inline">DELETE</code> as <code class="code-inline">POST</code> with an <code class="code-inline">X-HTTP-Method-Override</code> header naming the method.</li>
+    <li><code class="code-inline">OPTIONS</code> on a resource answers with the methods it accepts (<code class="code-inline">Allow</code>) and, where there are any, related actions as <code class="code-inline">Link</code> headers.</li>
     <li>Lists and the ledger are paged: pass <code class="code-inline">limit</code>, and for the ledger the <code class="code-inline">next_cursor</code> of the previous page as <code class="code-inline">cursor</code>.</li>
     <li>Notification checks and batches are limited to 10 requests a minute per key (<code class="code-inline">429</code> with <code class="code-inline">Retry-After</code>). <code class="code-inline">POST /api/v2/batch</code> runs up to 50 requests in one call.</li>
   </ul>
@@ -51,6 +53,15 @@ const page = await client.ledger({ limit: 20 });</pre>
     <tr><td class="mono small">GET /api/v2/receipts/{payment}</td><td>Payment receipt; PATCH previews a receipt template draft</td></tr>
     <tr><td class="mono small">GET /api/v2/webhooks</td><td>Webhooks and their transforms</td></tr>
     <tr><td class="mono small">POST /api/v2/webhooks/{name}/test</td><td>Build a webhook delivery without sending it</td></tr>
+    <tr><td class="mono small">GET /api/v2/exports</td><td>Recent report exports and the export settings</td></tr>
+    <tr><td class="mono small">GET /api/v2/exports/templates</td><td>Export templates</td></tr>
+    <tr><td class="mono small">POST /api/v2/automations/import</td><td>Import an automation exported from another workspace</td></tr>
+    <tr><td class="mono small">POST /api/v2/automations/{id}/dry-run</td><td>Play an imported automation against a recent event</td></tr>
+    <tr><td class="mono small">GET /api/v2/forms</td><td>Intake forms</td></tr>
+    <tr><td class="mono small">GET /api/v2/forms/{id}/rules</td><td>An intake form's field rules</td></tr>
+    <tr><td class="mono small">POST /api/v3/partner/messages/render</td><td>Render a partner message (v3 preview)</td></tr>
+    <tr><td class="mono small">POST /api/v3/notifications/dry-run</td><td>Dry-run a workflow notification (v3 preview)</td></tr>
+    <tr><td class="mono small">POST /api/v3/routing/rules:test</td><td>Test a routing rule's conditions (v3 preview)</td></tr>
   </tbody></table>
 </section>
 <section class="card" id="graphql-api"><div class="card-head"><h2>GraphQL API</h2></div>

@@ -22,4 +22,7 @@ LAB_MODULES = (
     "api_gql_title",
     "api_gql_deliverable",
     "api_gql_layout",
+    "api_vh_dry_run",
+    "api_ins_partner_pricing",
+    "api_ins_signed_exports",
 )

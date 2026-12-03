@@ -463,17 +463,19 @@ def _engine(name: str) -> str:
 def test_api_labs_cover_every_technique_and_engine():
     api_labs = {lab_id: m for lab_id, m in manifests().items() if m["category"] in ("rest-api", "soap-api",
                                                                                      "graphql-api")}
-    assert len(api_labs) == 25
+    assert len(api_labs) == 33
     assert {m["technique"] for m in api_labs.values()} == {"advanced", "basic", "blind", "context", "expression",
                                                             "scripting"}
     assert {_engine(m["execution"]["engine"]) for m in api_labs.values()} == set(ENGINES.values())
     by_api = {kind: sorted(m["code"] for m in api_labs.values() if m["api"] == kind) for kind in ("rest", "soap",
                                                                                                     "graphql")}
-    assert by_api == {"rest": [f"REST-{n:02d}" for n in range(1, 10)], "soap": [f"SOAP-{n:02d}" for n in range(1, 9)],
-                      "graphql": [f"GQL-{n:02d}" for n in range(1, 9)]}
+    assert by_api == {"rest": sorted([f"REST-{n:02d}" for n in range(1, 10)] + [f"REST-VH-{n:02d}" for n in range(1, 5)]
+                                     + [f"REST-INS-{n:02d}" for n in range(1, 5)]),
+                      "soap": [f"SOAP-{n:02d}" for n in range(1, 9)], "graphql": [f"GQL-{n:02d}" for n in range(1, 9)]}
     levels = {(m["api"], m["difficulty"]) for m in api_labs.values()}
     counts = {key: sum(1 for m in api_labs.values() if (m["api"], m["difficulty"]) == key) for key in levels}
     assert counts == {("rest", "beginner"): 3, ("rest", "intermediate"): 3, ("rest", "advanced"): 3,
+                      ("rest", "very-hard"): 4, ("rest", "insane"): 4,
                       ("soap", "beginner"): 3, ("soap", "intermediate"): 3, ("soap", "advanced"): 2,
                       ("graphql", "beginner"): 2, ("graphql", "intermediate"): 3, ("graphql", "advanced"): 3}
     gql = [m for m in api_labs.values() if m["api"] == "graphql"]

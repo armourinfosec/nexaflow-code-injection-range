@@ -49,15 +49,20 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * SSTI-02 also needs the engine named in **Check your solution**. SSTI-04 needs the extracted password
   submitted there.
 * CI-05 counts only runs triggered by a payment (an event), not by anything else.
-* REST-05, SOAP-04 and GQL-03 need the extracted password submitted in **Check your solution**, like SSTI-04.
-* After `./nexaflow reset <lab-id>` the operands, secrets and node token change.
+* REST-05, SOAP-04, GQL-03 and REST-VH-02 need the extracted password submitted in **Check your solution**, like
+  SSTI-04.
+* After `./nexaflow reset <lab-id>` the operands, secrets and node token change, and so do the credentials and
+  keys the Insane labs' services derive from the node token: start the chain again from its first step.
 
-## The REST API answers 401, 405 or 429
+## The REST API answers 401, 403, 405, 415 or 429
 
 * `401`: send your key (NexaFlow → My account → *API access*) in the `X-API-Key` header, or as
   `Authorization: Bearer <key>`. Keys are per account and carry that account's role, so use the lab's account.
 * `405`: the API accepts GET and POST only; PATCH, PUT and DELETE go as POST with `X-HTTP-Method-Override`.
-* `429`: notification checks and batches allow 10 requests a minute per key; wait for `Retry-After` seconds.
+* `429`: notification checks and batches allow 10 requests a minute per key, v3 notification dry runs 120; wait
+  for `Retry-After` seconds.
+* `403 request_blocked`: a v3 route's API firewall refused a value; `X-Firewall-Rule` names the rule.
+* `415`: send JSON as `application/json`; v3 notification dry runs take `application/merge-patch+json` only.
 * `400 invalid_xml`: XML bodies may not contain a `<!DOCTYPE>` or entities.
 
 ## A SOAP service answers with a fault

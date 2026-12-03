@@ -22,7 +22,7 @@ be vulnerable: authentication, sessions, CSRF protection and roles are implement
 ## Controls
 
 1. **Placement.** No user-supplied template or code is evaluated in NexaFlow, the queue runner, the Academy
-   or the validator. Only the 38 lab workers evaluate. The REST API (`/api`), the SOAP services (`/soap`) and
+   or the validator. Only the 46 lab workers evaluate. The REST API (`/api`), the SOAP services (`/soap`) and
    the GraphQL API (`/graphql`, `/graphql/partner`) only parse requests and call the lab's worker; XML bodies
    and SOAP envelopes are parsed with defusedxml (no DTDs, no entities), and GraphQL documents are limited in
    size, tokens, depth and fields before they are executed.

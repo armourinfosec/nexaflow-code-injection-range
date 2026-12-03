@@ -1,0 +1,108 @@
+id: api-rest-ins-ledger-session
+number: 45
+code: REST-INS-03
+title: "Ledger columns: a dunning letter to a stored formula"
+category: rest-api
+api: rest
+technique: expression
+techniques: [context, expression]
+difficulty: insane
+summary: >-
+  The finance team's ledger runs on a separate ledger service. Finance writes payment reminders in NexaFlow, the
+  ledger integration has its own service account, and the team shares computed columns in a custom ledger view.
+  Some of this only exists in the API's older version, which is deprecated but still answers. No single step gets
+  you to the ledger service's files: each one needs what the step before it gave you, and the last one happens
+  when someone simply looks at the ledger.
+objective: >-
+  Make the custom ledger view return the ledger service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "Finance: dunning letters, the ledger service account and the custom ledger view"
+  route: /api/v2/ledger
+  endpoint: "Not named: finding it is part of this level"
+  method: GET
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /dashboard
+  entry_point: /api/v2
+execution:
+  worker: api-ins-ledger
+  image: worker-php
+  engine: "Twig + PHP eval()"
+  engine_version: "Twig 3.31.1; PHP 8.3.37 eval()"
+  runtime: "PHP 8.3.37"
+  sandbox: "Twig's sandbox with a SecurityPolicy that allows every getter of the tenant's classes; stored formulas run with eval() and no sandbox"
+cwe:
+  primary: CWE-95
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "A page one role sees renders text it writes in a sandbox whose policy trusts more than it should."
+    via: page
+    technique: context
+  - step: "What the page gives away opens a session for an account that is not a person."
+    via: rest
+    feature: "service account sessions in the older API version"
+  - step: "That account may change something everyone's view uses, if you ask the way the older API expects."
+    via: rest
+    feature: "a shared setting saved through a method override"
+  - step: "Whatever was saved runs when the view is read."
+    via: rest
+    technique: expression
+learning_objectives:
+  - "Read a sandbox policy's effect from the outside: which objects and getters a template may reach."
+  - "Use deprecated API features as they were documented, where the current version no longer offers them."
+  - "Plant a second-order payload: input stored by one request and evaluated by another."
+  - "Explain why eval() of stored formulas is the root cause, and what an expression language without PHP changes."
+prerequisites:
+  - "SSTI-02 or REST-04 (template context disclosure) and REST-06 (PHP eval() of ledger formulas)."
+  - "curl or a small script; Python 3 for the solution script."
+completion:
+  type: node-token
+  operation: ledger.custom_view
+  submit: none
+  condition: >-
+    A custom ledger view computed by the vulnerable build returns this reset's node token for api-ins-ledger, and
+    the token is not part of the request that read the view.
+  evidence: >-
+    NexaFlow relays every custom view (the request and the values returned) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the ledger service; the service password and sessions
+    are derived from it per reset and never reveal it.
+reset:
+  procedure:
+    - "The api-ins-ledger workspace is wiped (the shared columns with it), a new node token is written and the executor restarts: the service account password and its sessions change with it; the mode is kept."
+    - "The lab's observations are cleared. Columns are kept by the ledger service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/InsLedgerSession.php::secureCustomView
+  summary: >-
+    Both injection steps are fixed. Dunning letters render in the sandbox with plain arrays and a policy that
+    allows no methods: the ledger connection's status, never its credentials (secureDunning). Column formulas are
+    parsed with the reporting expression language (Symfony ExpressionLanguage over the ledger fields) when they are
+    saved (securePutColumn) and evaluated with it in the view (secureCustomView); nothing is eval'd. Service
+    sessions and the method override are unchanged.
+source_code:
+  vulnerable: services/worker-php/src/Labs/InsLedgerSession.php#vulnerable
+  secure: services/worker-php/src/Labs/InsLedgerSession.php#secure
+source_to_sink:
+  - "Invoices → Dunning letters (invoices.edit, finance): POST /invoices/dunning-letters/preview sends the letter to api-ins-ledger as dunning.preview; vulnerableDunning() renders it in Twig's sandbox with a LedgerTenant whose policy allows every get* method, so {{ tenant.settings.ledger_service.password }} prints the svc-ledger password."
+  - "GET /api/v1/openapi.json documents POST /api/v1/service-sessions and PUT /api/v1/ledger/columns (send it as POST with X-HTTP-Method-Override: PUT and X-Service-Session)."
+  - "POST /api/v1/service-sessions {\"account\": \"svc-ledger\", \"password\": …} is checked by the worker (ledger.session_open) and returns a session."
+  - "POST /api/v1/ledger/columns with X-HTTP-Method-Override: PUT and {\"name\": \"audit\", \"formula\": \"file_get_contents(…)\"} goes to api-ins-ledger as ledger.column_put; putColumn() stores the formula as written."
+  - "GET /api/v2/ledger/views/custom (any finance API key): NexaFlow reads the invoice rows and sends them to api-ins-ledger as ledger.custom_view."
+  - "Sink: vulnerableCustomView() replaces {field} with each row's value and runs eval('return ' . $expression . ';') for every stored column; the values are returned with the rows."
+root_cause: >-
+  Two injection points in one service. The letter sandbox's policy is generated from the tenant classes' getters, so
+  it allows a getter that returns a credential, and shared column formulas are stored as written and later run as
+  PHP with eval(). The deprecated routes in between are ordinary features that only hand the next step on.
+remediation:
+  - "Give templates plain values; write sandbox policies as explicit allowlists and never derive them from a class's methods."
+  - "Never eval() formulas: parse them with an expression language over named fields, and validate them when they are saved as well as when they run."
+  - "Retire deprecated routes and service-account flows with the API version that needed them; keep service credentials out of the application's objects."
+hints:
+  - "Sign in as marcus.lindqvist and look at what finance can write. What is tenant in a dunning letter, and what does tenant.settings hold?"
+  - "The sandbox allows the tenant's getters. A getter that returns the ledger connection's password is still a getter."
+  - "The v1 OpenAPI document lists what the ledger service account can do, and how a PUT must be sent."
+  - "A saved column runs as PHP for every row when anyone reads the custom view: file_get_contents('/srv/worker/secrets/node-token')."
+regression_test: tests/e2e/test_hard_rest_labs.py
+walkthrough: walkthrough.md

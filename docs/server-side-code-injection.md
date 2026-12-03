@@ -4,8 +4,8 @@
 
 | Class | What the attacker controls | Interpreter | CWE | Labs |
 |---|---|---|---|---|
-| **Server-side template injection** | Part of a template | A template engine (Jinja2, Django, Twig, FreeMarker) | CWE-1336 | SSTI-01 to SSTI-08, REST-01 to REST-05, REST-07, SOAP-01 to SOAP-05, SOAP-07, GQL-01 to GQL-04, GQL-06 |
-| **Code / eval injection** | Part of an expression or program in the application's own language | The language runtime (`eval`, `new Function`, `vm`, SpEL) | CWE-94, CWE-95 (CWE-917 for expression languages) | CI-01 to CI-05, REST-06, REST-08, REST-09, SOAP-06, SOAP-08, GQL-05, GQL-07, GQL-08 |
+| **Server-side template injection** | Part of a template | A template engine (Jinja2, Django, Twig, FreeMarker) | CWE-1336 | SSTI-01 to SSTI-08, REST-01 to REST-05, REST-07, SOAP-01 to SOAP-05, SOAP-07, GQL-01 to GQL-04, GQL-06, REST-VH-01, REST-VH-02, REST-INS-02 (and the first steps of REST-INS-01 and REST-INS-03) |
+| **Code / eval injection** | Part of an expression or program in the application's own language | The language runtime (`eval`, `new Function`, `vm`, SpEL) | CWE-94, CWE-95 (CWE-917 for expression languages) | CI-01 to CI-05, REST-06, REST-08, REST-09, SOAP-06, SOAP-08, GQL-05, GQL-07, GQL-08, REST-VH-03, REST-VH-04, REST-INS-01, REST-INS-03, REST-INS-04 |
 | **OS command injection** | Part of a shell command line | `/bin/sh`, `cmd.exe` | CWE-78 | Not in this range; see NexaOps OS Command Injection Range |
 
 The distinction is **which interpreter parses the attacker's text**. In this range no objective needs an

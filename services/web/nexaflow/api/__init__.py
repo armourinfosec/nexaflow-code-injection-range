@@ -10,7 +10,7 @@ import logging
 
 from flask import Blueprint, Response, g, jsonify, request
 
-from . import openapi, v1, v2  # noqa: F401 - registers the routes
+from . import automations, exports, ledger, openapi, partner, v1, v2, v3  # noqa: F401 - registers the routes
 from .core import ApiError, ApiRequest, authenticate, rate_limit, read_body, router
 
 log = logging.getLogger("nexaflow.api")
@@ -57,7 +57,11 @@ def dispatch(subpath: str):
             methods = router.methods_for(path)
             if not methods:
                 raise ApiError(404, "not_found", "There is no such API resource.")
-            return Response(status=204, headers={"Allow": ", ".join(methods)})
+            headers = {"Allow": ", ".join(methods)}
+            links = router.links_for(path)
+            if links:
+                headers["Link"] = ", ".join(links)
+            return Response(status=204, headers=headers)
         route, params = router.match(req.method, path)
         if not route.public:
             req.user = authenticate()
@@ -73,6 +77,8 @@ def dispatch(subpath: str):
     status = 200
     if isinstance(payload, tuple):
         status, payload = payload
+    if payload is None:                      # a status-only answer (204, or an error the route leaves bodiless)
+        return Response(status=status, headers=req.response_headers)
     resp = jsonify(payload)
     resp.status_code = status
     resp.headers.update(req.response_headers)

@@ -244,7 +244,7 @@ def self_test(out: Path) -> int:
             return 1
         services = [s for s in iso.compose("ps", "--services", "--status", "running", timeout=60).stdout.split() if s]
         record("start", True, f"{len(services)} containers running and healthy after {time.time() - started:.0f} s "
-                              "(gateway, NexaFlow, jobs, PostgreSQL, Academy, validator, 38 lab workers)")
+                              "(gateway, NexaFlow, jobs, PostgreSQL, Academy, validator, 46 lab workers)")
         app, academy = Browser(iso.port("gateway", 8080)), Browser(iso.port("gateway", 8090))
         _run_steps(app, academy, iso.password, record)
     except Exception as exc:  # report, never crash without a result file
@@ -325,7 +325,7 @@ def _run_steps(app: Browser, academy: Browser, password: str, record) -> None:
     _, catalog = academy.get("/")
     progress = re.search(r"<strong>(\d+) / (\d+)</strong>", catalog)
     cards = catalog.count('class="card lab-card')
-    record("hud", len(tiles) == 3 and bool(progress) and progress.group(1) == "1" and cards == 38,
+    record("hud", len(tiles) == 3 and bool(progress) and progress.group(1) == "1" and cards == 46,
            f"NexaFlow dashboard tiles {tiles}; Academy shows "
            f"{progress.group(1) + ' / ' + progress.group(2) if progress else 'no'} labs solved and {cards} lab cards")
 

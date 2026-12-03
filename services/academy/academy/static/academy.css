@@ -28,6 +28,7 @@
   --green: #15803d; --green-bg: #dcfce7;
   --blue: #1d4ed8; --blue-bg: #dbeafe;
   --violet: #6d28d9; --violet-bg: #ede9fe;
+  --insane: #fff1f2; --insane-bg: #881337;
   --danger-border: #fca5a5;
   --ok-text: #14532d; --ok-border: #bbf7d0;
   --fail-bg: #fff7ed; --fail-text: #7c2d12; --fail-border: #fed7aa;
@@ -182,6 +183,8 @@ main.container { padding-top: 26px; padding-bottom: 30px; min-height: 70vh; }
 .b-beginner { background: var(--green-bg); color: var(--green); }
 .b-intermediate { background: var(--amber-bg); color: var(--amber); }
 .b-advanced { background: var(--red-bg); color: var(--red); }
+.b-very-hard { background: var(--violet-bg); color: var(--violet); }
+.b-insane { background: var(--insane-bg); color: var(--insane); }
 .b-cat { background: var(--accent-50); color: var(--accent-600); }
 .b-cwe { background: var(--subtle); color: var(--cwe-text); font-family: var(--mono); font-weight: 600; }
 .b-solved { background: var(--green-bg); color: var(--green); }
