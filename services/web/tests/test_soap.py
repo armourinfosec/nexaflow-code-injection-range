@@ -87,9 +87,15 @@ def test_every_service_publishes_a_wsdl(app):
         "DocumentService": {"ListDocuments", "GetDocument", "RenderLetter", "RenderStatement"},
         "TemplateService": {"ListTemplates", "PreviewTemplate", "PreviewEmail", "ValidateTemplate"},
         "ReportService": {"ListReports", "RenderHeader"},
-        "RatingService": {"GetCustomerRating", "QuoteDiscount"},
-        "ContractService": {"ListClauses", "RenderClause"},
-        "AutomationService": {"ListEvents", "RunTransforms"},
+        "RatingService": {"GetCustomerRating", "QuoteDiscount", "ValidateRateCard", "QuoteWithRateCard"},
+        "ContractService": {"ListClauses", "RenderClause", "GetContractsOffice", "CheckApprovalCondition",
+                            "RenderCountersigned"},
+        "AutomationService": {"ListEvents", "RunTransforms", "DescribeTrigger", "FireTrigger"},
+        "ApprovalService": {"ListApprovals", "PreviewNotice", "EvaluateRouting"},
+        "v2/DocumentService": {"ListDocuments", "RenderCoverNote"},
+        "v2/TemplateService": {"GetDigestSchedule", "QueueDigest"},
+        "v2/ReportService": {"ListReports", "RenderFooter"},
+        "v2/RatingService": {"GetCustomerRating", "QuoteDiscountV2"},
     }
     assert set(SERVICES) == set(expected)
     for name, ops in expected.items():
@@ -98,7 +104,7 @@ def test_every_service_publishes_a_wsdl(app):
             assert resp.status_code == 200 and resp.mimetype == "text/xml", name
         text = resp.get_data(as_text=True)
         doc = ET.fromstring(resp.get_data())
-        assert doc.tag == f"{{{WSDL}}}definitions" and doc.get("name") == name
+        assert doc.tag == f"{{{WSDL}}}definitions" and doc.get("name") == name.removeprefix("v2/")
         listed = {o.get("name") for o in doc.iter(f"{{{WSDL}}}operation")}
         assert listed == ops, name
         address = doc.find(f".//{{{WSDL}}}port/{{http://schemas.xmlsoap.org/wsdl/soap/}}address")
@@ -431,7 +437,11 @@ def test_developers_page_lists_the_soap_services(login):
     for name in SERVICES:
         assert f"/soap/{name}?wsdl" in page, name
     for documented in ("ListDocuments", "PreviewTemplate", "ValidateTemplate", "RenderHeader", "QuoteDiscount",
-                       "RenderClause", "RunTransforms", "UsernameToken"):
+                       "RenderClause", "RunTransforms", "UsernameToken", "QuoteWithRateCard", "GetContractsOffice",
+                       "FireTrigger", "ListApprovals", "RenderCoverNote", "QueueDigest", "RenderFooter",
+                       "QuoteDiscountV2"):
         assert documented in page, documented
-    for unlisted in ("RenderLetter", "RenderStatement", "PreviewEmail", "layout:2019"):
+    for unlisted in ("RenderLetter", "RenderStatement", "PreviewEmail", "layout:2019", "CheckApprovalCondition",
+                     "RenderCountersigned", "ValidateRateCard", "DescribeTrigger", "PreviewNotice", "EvaluateRouting",
+                     "ServiceAccountPolicy", "approvals-bridge", "MTOM", "xop", "multipart", "UTF-16"):
         assert unlisted not in page, unlisted

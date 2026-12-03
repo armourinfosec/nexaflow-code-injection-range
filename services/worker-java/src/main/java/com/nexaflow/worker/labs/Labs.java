@@ -19,6 +19,8 @@ public final class Labs {
         MODULES.put("GqlDocument", GqlDocument::new);
         MODULES.put("GqlRouting", GqlRouting::new);
         MODULES.put("VhRoutingRules", VhRoutingRules::new);
+        MODULES.put("InsCountersigned", InsCountersigned::new);
+        MODULES.put("InsApprovalBridge", InsApprovalBridge::new);
     }
 
     private Labs() {}

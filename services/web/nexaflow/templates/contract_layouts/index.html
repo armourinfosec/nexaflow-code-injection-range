@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Contract layouts{% endblock %}
+{% block header %}{{ page_head("Contract layouts", sub="Agreement layouts kept by the contract service. Layouts countersigned by the contracts office are printed as approved agreements.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="contract-layout-list"><div class="card-head pad"><h2>Layouts</h2><span class="muted small">Print one with ContractService RenderCountersigned</span></div>
+      {% if layouts is none %}<div class="pad">{{ alert('error', 'The contract service is temporarily unavailable.') }}</div>
+      {% elif not layouts %}<p class="pad muted">No contract layouts uploaded yet. Agreements use the standard clause library.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Status</th><th>Uploaded</th></tr></thead><tbody>
+      {% for l in layouts %}<tr><td class="mono small">{{ l.id }}</td><td>{{ l.name }}</td><td>{% if l.countersigned %}<span class="pill pill-ok">Countersigned</span>{% else %}<span class="pill">Draft</span>{% endif %}</td><td class="muted small">{{ l.uploaded_by }} · {{ l.uploaded_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Upload a layout</h2></div>
+      <form class="form" method="post" action="{{ url_for('contract_layouts.upload') }}" id="contract-layout-form">{{ csrf() }}
+        <label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>Layout<textarea name="body" rows="8" class="code short">{{ form.get('body') or example }}</textarea></label>
+        <label>Countersignature <span class="muted small">(hex, optional)</span><input name="countersignature" class="mono" maxlength="64" value="{{ form.get('countersignature', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('upload') }} Upload</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Countersigned layouts</h3>
+    <p class="small">The contracts office countersigns each layout it approves. The countersignature is the HMAC-SHA256 of the layout, keyed with the office's countersign key, in lowercase hex.</p>
+    <p class="small">Countersigned layouts are printed with the full document template language, including the contract service's extensions. Draft layouts are printed in restricted mode: values, conditions and lists only.</p>
+    <p class="muted small">Countersign key: <span class="mono">●●●●●●●●</span> (contracts office policy, held by the contract service).</p>
+    <h3>Values</h3><ul><li><code>${contract.number}</code>, <code>${contract.value}</code>, <code>${contract.term_months}</code></li><li><code>${customer.name}</code>, <code>${customer.account_number}</code></li><li><code>${org.legal_name}</code>, <code>${generated_on}</code>, <code>${signatory}</code></li></ul></aside>
+</div>
+{% endblock %}

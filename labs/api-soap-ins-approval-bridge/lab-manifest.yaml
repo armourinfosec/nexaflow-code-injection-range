@@ -1,0 +1,103 @@
+id: api-soap-ins-approval-bridge
+number: 52
+code: SOAP-INS-02
+title: "Approval bridge: a notice template to a service account"
+category: soap-api
+api: soap
+technique: expression
+techniques: [context, expression]
+difficulty: insane
+summary: >-
+  Purchase requests raised in the company's ERP reach NexaFlow approvers through an approval bridge, an
+  integration that calls NexaFlow's ApprovalService with a service account of its own instead of a person's API
+  key. Operations staff manage the approval integrations; everyone else only sees the approvals themselves. The
+  approval service's documentation is short, and the operations it does not document are the interesting ones.
+  No single step gets you to the approval service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the approval service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "SOAP ApprovalService and Operations → Approval integrations"
+  route: /soap/ApprovalService
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/soap/ApprovalService?wsdl"
+execution:
+  worker: api-ins-bridge
+  image: worker-java
+  engine: "FreeMarker + SpEL"
+  engine_version: "FreeMarker 2.3.34; spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "Notices: FreeMarker with the safer class resolver and ?api off, plain hashes; the bridge's routing conditions: SpEL with a full evaluation context, behind the service account's password"
+cwe:
+  primary: CWE-917
+  related: [CWE-1336, CWE-200, CWE-95]
+chain:
+  - step: "A page only operations sees names the integration's service account and the service it calls."
+    via: page
+    feature: "approval integrations"
+  - step: "An operation only the WSDL lists previews notices with more in their data than the documentation says."
+    via: soap
+    technique: context
+  - step: "With the account's password, the bridge's own operation evaluates what it is sent."
+    via: soap
+    technique: expression
+learning_objectives:
+  - "Use a role-only page and a service's WSDL together to map an integration."
+  - "List the data a FreeMarker template is given, and read a credential from it."
+  - "Authenticate as an integration's service account with WS-Security."
+  - "Escalate a Spring expression evaluated with a full context to file access."
+prerequisites:
+  - "SOAP-07 (WS-Security and FreeMarker) and GQL-07 or CI-04 (SpEL)."
+  - "curl or Python for the SOAP requests; your API key from My account."
+completion:
+  type: node-token
+  operation: approval.bridge_route
+  submit: none
+  condition: >-
+    A routing condition evaluated by the vulnerable build returns this reset's node token for api-ins-bridge, and
+    the token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every routing evaluation (the account, the condition and the result) to the validator, which
+    looks for this reset's node token. The token exists only in a file on the approval service; the service
+    account's password is derived from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-bridge worker is wiped and re-seeded with a new node token: the service account's password changes with it; the mode is kept."
+    - "The lab's observations are cleared. The approval service stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsApprovalBridge.java::secureRoute
+  summary: >-
+    Both injection steps are fixed. Notices are rendered with data that describes the bridge without its password
+    (secureNoticePreview): the password stays with the code that checks it. Routing conditions are evaluated with
+    SimpleEvaluationContext.forReadOnlyDataBinding() and must be booleans (secureRoute): no type references, no
+    constructors, no method calls. The service account and its password check are unchanged.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsApprovalBridge.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsApprovalBridge.java#secure
+source_to_sink:
+  - "Operations → Approval integrations (workflows.edit) shows the ERP approval bridge: service account approvals-bridge, endpoint /soap/ApprovalService, WS-Security UsernameToken (PasswordText), the password held by the approval service."
+  - "GET /soap/ApprovalService?wsdl lists PreviewNotice and EvaluateRouting; the Developers page documents ListApprovals only. EvaluateRouting's binding references ServiceAccountPolicy (a UsernameToken)."
+  - "PreviewNotice (X-API-Key) with <template>${notice.bridge.password}</template> goes to api-ins-bridge as approval.notice_preview; vulnerableNoticePreview() renders it with FreeMarker and a notice whose bridge hash holds the service account's password."
+  - "EvaluateRouting with a UsernameToken (approvals-bridge and that password) goes to api-ins-bridge as approval.bridge_route; bridgeRoute() checks the account and the password."
+  - "Sink: vulnerableRoute() evaluates the condition with a StandardEvaluationContext: T(java.nio.file.Files).readString(T(java.nio.file.Path).of('/srv/worker/secrets/node-token')) returns the node token as the result."
+root_cause: >-
+  Two injection points behind one integration. A notice template, an ordinary feature, is rendered with data that
+  holds a service account's password; the account's own operation then evaluates Spring expressions with a full
+  evaluation context, on the assumption that only the bridge can call it.
+remediation:
+  - "Keep credentials out of template data; describe an integration with what users may see."
+  - "Evaluate routing conditions with SimpleEvaluationContext and a boolean result, whoever the caller is."
+  - "Authentication decides who may call an operation, not what its input may do."
+hints:
+  - "Operations staff see more than the approvals list. Which account does the ERP use, and which service does it call?"
+  - "Compare the ApprovalService WSDL with the Developers page. The notice preview's data has more than the documentation lists: <#list notice.bridge?keys as k>${k} </#list>."
+  - "EvaluateRouting wants a WS-Security UsernameToken: the bridge's account name and the password you read, as PasswordText."
+  - "The bridge's conditions are SpEL with a full evaluation context: T(java.nio.file.Files).readString(...) reads a file."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

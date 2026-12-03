@@ -1,0 +1,91 @@
+id: api-soap-vh-digest-timing
+number: 49
+code: SOAP-VH-03
+title: "Digest queue: the same answer, a different time"
+category: soap-api
+api: soap
+technique: blind
+techniques: [blind]
+difficulty: very-hard
+summary: >-
+  Approvers get a daily digest of the purchase requests waiting for them, and operations can queue a digest with
+  their own subject and body through version 2 of NexaFlow's TemplateService. The answer never changes: the
+  service says the digest was accepted, whatever the template does, and keeps rendering problems to itself. The
+  digest is rendered with the tenant's settings, which include the outbound mail relay's credentials, before it
+  is queued. An XML gateway refuses the obvious words and characters and keeps every value short.
+objective: >-
+  Recover the 8-character password of the outbound mail relay (lowercase letters and digits) from the digest
+  queue, then submit it on this page.
+application:
+  feature: "SOAP TemplateService v2: the approvals digest, behind the XML gateway"
+  route: /soap/v2/TemplateService
+  endpoint: "POST /soap/v2/TemplateService (SOAPAction urn:nexaflow:templates:v2#QueueDigest)"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/soap/v2/TemplateService?wsdl"
+execution:
+  worker: api-vh-digest
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37, one executor process per render"
+  sandbox: "An XML gateway in front of the service (parsed values, NFKC, a denylist, 300 characters a value); no template sandbox behind it; the answer is always the same"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200, CWE-208]
+learning_objectives:
+  - "Recognise an operation whose answer never changes but whose work happens before it answers."
+  - "Build a timing oracle: make a condition cost measurable time only when it holds, and calibrate it against conditions you know the answer to."
+  - "Rebuild names a gateway refuses inside the template language."
+  - "Recover a secret with a binary search per character, in a few dozen requests."
+prerequisites:
+  - "SOAP-02 (Twig in a SOAP e-mail preview) and SOAP-04 or REST-VH-02 (blind extraction with a one-bit answer)."
+  - "Python or another scripting language that can time requests; your API key from My account."
+completion:
+  type: submitted-secret
+  operation: digest.queue
+  submit: secret
+  condition: >-
+    You submit the current mail relay password on this page after at least one digest was rendered by the
+    vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks that
+    NexaFlow relayed at least one digest rendered by the vulnerable build.
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the api-vh-digest worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Queued digests are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/VhDigestQueue.php::secureQueue
+  summary: >-
+    Digests are data-only: the documented merge fields ({{ approvals }}, {{ approver.full_name }},
+    {{ workflow.name }}, {{ tenant.name }} and a few others) are replaced by value and everything else is printed
+    as text. Nothing is compiled, no loop or condition runs, and the mail relay's settings are the mailer's
+    business: they are not in the digest's data.
+source_code:
+  vulnerable: services/worker-php/src/Labs/VhDigestQueue.php#vulnerable
+  secure: services/worker-php/src/Labs/VhDigestQueue.php#secure
+source_to_sink:
+  - "POST /soap/v2/TemplateService (QueueDigest) with a <body> such as {% if attribute(attribute(tenant,'mail_'~'relay'),'pass'~'word')|slice(0,1) >= 'k' %}{% for a in 1..40000 %}{% for b in 1..1000 %}{% endfor %}{% endfor %}{% endif %}."
+  - "MessageRules.screen() (the gateway) refuses password, mail_relay and [ in every parsed value (after NFKC) and anything over 300 characters: names built with ~ and slice() pass."
+  - "queue_digest() sends the subject, the body and the pending requests to api-vh-digest as digest.queue and waits for it, then answers <accepted>true</accepted> whatever happened."
+  - "Sink: VhDigestQueue::vulnerableQueue() renders the body with a plain Twig Environment and a tenant whose mail_relay holds the password, before queuing: when the condition holds, the nested loop costs more than a second; render errors are swallowed."
+root_cause: >-
+  The digest is rendered as an unsandboxed Twig template with the tenant's live settings, credentials included.
+  Hiding the answer and the errors does not hide the work: the time the render takes still answers any question
+  the template asks.
+remediation:
+  - "Render user-edited digests as data-only templates; keep credentials out of template contexts."
+  - "Do not rely on hiding output: a delay is an answer too. Render asynchronously with a cost limit if templates must stay."
+  - "Treat gateway denylists as friction, not as protection against extraction."
+hints:
+  - "The answer and the errors are always the same. Is the time to answer?"
+  - "Make the body expensive only when a condition holds: a nested {% for %} over a range of numbers takes about a second. Calibrate it with a condition that is always true and one that is always false."
+  - "Rebuild the refused names inside Twig: attribute() with names joined by ~ reaches the tenant's mail relay settings, and slice() reads one character without brackets."
+  - "Compare one character at a time with >= and binary search the alphabet 0-9a-z: about six digests a character."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

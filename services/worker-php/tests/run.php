@@ -19,6 +19,7 @@ require __DIR__ . '/GqlSnippetTest.php';
 require __DIR__ . '/GqlColumnsTest.php';
 require __DIR__ . '/VhPartnerDialectTest.php';
 require __DIR__ . '/InsLedgerSessionTest.php';
+require __DIR__ . '/VhDigestQueueTest.php';
 require __DIR__ . '/ServerTest.php';
 
 echo "NexaFlow PHP worker tests (PHP " . PHP_VERSION . ", Twig " . \Twig\Environment::VERSION . ")\n";

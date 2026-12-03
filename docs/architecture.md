@@ -3,7 +3,7 @@
 NexaFlow Code Injection Range is an **intentionally vulnerable** training environment. It runs a realistic
 business process automation product, **NexaFlow**, whose template and rule features hand user input to
 deliberately unsafe template engines and expression evaluators, in its web pages, through its REST API, through
-its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 46 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
+its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 54 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
 validator track the labs.
 
 This document is the contract between the services. Every service, test and lab manifest follows it.
@@ -18,7 +18,7 @@ This document is the contract between the services. Every service, test and lab 
 | `db` | `db` (PostgreSQL 16 + init scripts) | SQL | NexaFlow data, plus the read-only `pristine` schema used for resets. | `core` | – |
 | `academy` | `academy` | Python, Flask | Training dashboard. Talks only to the validator. | `front`, `core` | – |
 | `validator` | `validator` | Python, Flask, SQLite | Lab state, challenge values, seeding and mode of workers, completion rules, resets. | `core`, `labnet` | – |
-| 46 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
+| 54 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
 
 ### Lab table
 
@@ -70,11 +70,19 @@ This document is the contract between the services. Every service, test and lab 
 | 44 | REST-INS-02 | `api-rest-ins-signed-exports` | `api-ins-exports` | worker-python | `api_ins_signed_exports` | `export.pattern_check`, `export.template_list`, `export.template_upload`, `export.render` |
 | 45 | REST-INS-03 | `api-rest-ins-ledger-session` | `api-ins-ledger` | worker-php | `InsLedgerSession` | `dunning.preview`, `ledger.session_open`, `ledger.column_put`, `ledger.custom_view` |
 | 46 | REST-INS-04 | `api-rest-ins-signed-automation` | `api-ins-automation` | worker-node | `ins_signed_automation` | `form.rule_test`, `signed_automation.import`, `signed_automation.list`, `signed_automation.dry_run` |
+| 47 | SOAP-VH-01 | `api-soap-vh-mtom-cover-note` | `api-vh-cover-note` | worker-python | `api_vh_cover_note` | `cover_note.render` |
+| 48 | SOAP-VH-02 | `api-soap-vh-utf16-footer` | `api-vh-footer` | worker-python | `api_vh_footer` | `report_footer.render` |
+| 49 | SOAP-VH-03 | `api-soap-vh-digest-timing` | `api-vh-digest` | worker-php | `VhDigestQueue` | `digest.queue` |
+| 50 | SOAP-VH-04 | `api-soap-vh-rating-nfkc` | `api-vh-rating` | worker-python | `api_vh_rating` | `rating.quote_v2` |
+| 51 | SOAP-INS-01 | `api-soap-ins-countersigned` | `api-ins-contracts` | worker-java | `InsCountersigned` | `contract.approval_check`, `contract_layout.upload`, `contract_layout.list`, `contract.render_countersigned` |
+| 52 | SOAP-INS-02 | `api-soap-ins-approval-bridge` | `api-ins-bridge` | worker-java | `InsApprovalBridge` | `approval.notice_preview`, `approval.bridge_route` |
+| 53 | SOAP-INS-03 | `api-soap-ins-rate-cards` | `api-ins-rate-cards` | worker-python | `api_ins_rate_cards` | `rate_card.validate`, `rate_card.import`, `rate_card.list`, `rate_card.quote` |
+| 54 | SOAP-INS-04 | `api-soap-ins-partner-triggers` | `api-ins-triggers` | worker-node | `ins_partner_triggers` | `trigger.describe`, `trigger.register`, `trigger.list`, `trigger.fire` |
 
 Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02 Beginner ·
 SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03, REST-04, REST-05, REST-06, SOAP-04, SOAP-05, SOAP-06, GQL-03, GQL-04, GQL-05
 Intermediate · SSTI-06, SSTI-07, SSTI-08, CI-01, CI-04, CI-05, REST-07, REST-08, REST-09, SOAP-07, SOAP-08, GQL-06,
-GQL-07, GQL-08 Advanced · REST-VH-01–04 Very Hard · REST-INS-01–04 Insane.
+GQL-07, GQL-08 Advanced · REST-VH-01–04, SOAP-VH-01–04 Very Hard · REST-INS-01–04, SOAP-INS-01–04 Insane.
 
 The REST labs (category `rest-api`) reach the same kinds of flaw through NexaFlow's REST API; each one names the
 injection category it teaches as its `technique` (REST-01–03 basic, REST-04 context, REST-05 blind, REST-06 and
@@ -89,6 +97,14 @@ patch and a firewall, REST-VH-03 expression behind a firewall and a type allowli
 hardened `vm` context). The Insane REST labs are chains of four steps through the REST API and NexaFlow's pages; their
 manifests list the steps under `chain` and the techniques used under `techniques` (REST-INS-01 context then
 expression, REST-INS-02 blind then advanced, REST-INS-03 context then expression, REST-INS-04 blind then scripting).
+
+The Very Hard SOAP labs put one technique behind the XML firewall of a version 2 service (SOAP-VH-01 basic behind
+rules on the parsed message, past which an MTOM attachment travels; SOAP-VH-02 context behind rules on the raw
+request, which read it as UTF-8; SOAP-VH-03 blind through a digest queue that always answers the same, with a
+calibrated timing oracle; SOAP-VH-04 expression behind rules that do not normalise identifiers). The Insane SOAP
+labs are chains of three or four steps through the SOAP services, operations only their WSDLs list, and NexaFlow's
+pages (SOAP-INS-01 blind then advanced, SOAP-INS-02 context then expression, SOAP-INS-03 blind then expression,
+SOAP-INS-04 context then scripting).
 
 ## Networks
 
@@ -118,7 +134,7 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
 | `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
-| `WORKER_KEY_<NAME>` (46, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
+| `WORKER_KEY_<NAME>` (54, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
 | `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
@@ -260,12 +276,33 @@ template context, the database or the environment.
 | `signed_automation.import` | `name`, `event`, `script`, `signature` (64 hex), `imported_by` | `{"id" (sig_…), "name", "event", "signed": true}` (422 when the signature does not match) |
 | `signed_automation.list` | – | `{"automations": [{id, name, event, imported_by, imported_at}]}` |
 | `signed_automation.dry_run` | `id`, `event`, `payloads` {event: record} | `{"id", "name", "event", "dry_run", "signed", "log", "actions", "result"}` |
+| `cover_note.render` | `subject`, `note`, `letter` {date, reference}, `customer` {name, address_line1, city, postcode, country, contact_name}, `sender` {full_name, title, company, email}, `org` {...} | `{"html"}` |
+| `report_footer.render` | `footer`, `report` {id, title, dataset, period, row_count, generated_at, owner} | `{"footer_html"}` |
+| `digest.queue` | `subject`, `body`, `sample` {approvals [{number, amount, currency, department, requester, vendor, …}], approver {full_name, email}, workflow {name}} | `{"queued": true, "digest"}` (NexaFlow answers *accepted* whatever the result) |
+| `rating.quote_v2` | `formula`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` |
+| `contract.approval_check` | `condition`, `approval` {contract {number, value, termMonths, currency, paymentDays, startDate}, customer {name, accountNumber, segment}, requestedBy} | `{"approved": bool}` |
+| `contract_layout.upload` | `name`, `body`, `countersignature` (optional, 64 hex), `uploaded_by` | `{"id" (cl_…), "name", "countersigned"}` (422 when the countersignature does not match) |
+| `contract_layout.list` | – | `{"layouts": [{id, name, countersigned, uploaded_by, uploaded_at}]}` |
+| `contract.render_countersigned` | `id`, `signatory`, `customer` {name, account_number, address_line1, city, postcode}, `contract` {number, start_date, term_months, value, currency, payment_days}, `org` {name, legal_name, address}, `generated_on` | `{"id", "name", "countersigned", "html"}` |
+| `approval.notice_preview` | `template`, `notice` {request {number, amount, currency, department, cost_center, vendor, description, requester}, approver {full_name, email}, channel} | `{"html"}` |
+| `approval.bridge_route` | `account`, `password` (the UsernameToken), `condition`, `request` {number, amount, currency, department, costCenter, vendor, category, requester} | `{"authenticated": false}` or `{"authenticated": true, "matched", "value"}` |
+| `rate_card.validate` | `description`, `partner` (code), `card` {name, tier, currency} | `{"valid": true}` (422 *The description is not valid: <exception>* otherwise) |
+| `rate_card.import` | `name`, `csv` (partner_code, partner_key, tier, min_quantity, discount_formula), `imported_by` | `{"id" (rc_…), "name", "partner_code", "tiers"}` (422 *Row n: …* otherwise) |
+| `rate_card.list` | – | `{"cards": [{id, name, partner_code, partner_name, tiers, imported_by, imported_at}], "partners": [{code, name}]}` |
+| `rate_card.quote` | `id`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"card", "tier", "value", "numeric"}` |
+| `trigger.describe` | `event`, `description`, `record` {...} | `{"text"}` |
+| `trigger.register` | `name`, `event`, `script`, `secret` (optional, the integration's webhook secret), `registered_by` | `{"id" (trg_…), "name", "event", "verified"}` (422 when the secret does not match) |
+| `trigger.list` | – | `{"triggers": [{id, name, event, verified, registered_by, registered_at}]}` |
+| `trigger.fire` | `id`, `records` {event: record} | `{"id", "name", "event", "verified", "log", "actions", "result"}` |
 
 The Insane labs' services hold credentials of their own (the partner portal's OAuth client secret and access token,
-the export and automation signing keys, the ledger service password and session). The workers derive them as
+the export and automation signing keys, the ledger service password and session, the contracts office's countersign
+key, the approval bridge's password, the partners' rate card keys, the integration's webhook secret). The workers
+derive them as
 HMAC-SHA256(node token, label), so they change at every reset and none of them reveals the node token
 (`chain.py`, `Chain.php`, `chain.js`). Records a service keeps between requests (uploaded export templates,
-imported automations, saved ledger columns) live in the worker's state directory and are wiped at every reset.
+imported automations, saved ledger columns, contract layouts, rate cards, partner triggers) live in the worker's
+state directory and are wiped at every reset.
 
 ## Observations (web and jobs → validator)
 
@@ -314,10 +351,10 @@ challenge values, and a mode mismatch is corrected.
 
 | Labs | Values |
 |---|---|
-| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02, REST-VH-01 | `operands` [a, b], random integers 1000–9999 |
-| SSTI-03, REST-04, SOAP-05, GQL-04 | `values.erp_api_key` = `erp-` + 24 hex |
-| SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02 | `values.relay_password` = 8 characters from `[a-z0-9]` |
-| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08, GQL-05..08, REST-VH-03..04 and REST-INS-01..04) |
+| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02, REST-VH-01, SOAP-VH-01 | `operands` [a, b], random integers 1000–9999 |
+| SSTI-03, REST-04, SOAP-05, GQL-04, SOAP-VH-02 | `values.erp_api_key` = `erp-` + 24 hex |
+| SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02, SOAP-VH-03 | `values.relay_password` = 8 characters from `[a-z0-9]` |
+| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08, GQL-05..08, REST-VH-03..04, REST-INS-01..04, SOAP-VH-04 and SOAP-INS-01..04) |
 
 ### Completion rules
 
@@ -331,7 +368,7 @@ joined together.
 | `context-disclosure` | `values.erp_api_key` in `output_text` and not in any input. |
 | `node-token` | node token in `output_text` and not in any input. |
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
-| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03 or `notification.dry_run` for REST-VH-02) exists since the last reset. |
+| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03, `notification.dry_run` for REST-VH-02 or `digest.queue` for SOAP-VH-03) exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
 
 ## REST API (`/api`, on NexaFlow's port through the gateway)
@@ -402,14 +439,21 @@ values as `inputs`; nothing is evaluated in NexaFlow.
 
 * **Services.** `/soap/<Service>` for DocumentService (`urn:nexaflow:documents`), TemplateService
   (`urn:nexaflow:templates`), ReportService (`urn:nexaflow:reports`), RatingService (`urn:nexaflow:rating`),
-  ContractService (`urn:nexaflow:contracts`) and AutomationService (`urn:nexaflow:automation`). `GET /soap` lists them;
-  `GET /soap/<Service>` describes one in plain text.
+  ContractService (`urn:nexaflow:contracts`), AutomationService (`urn:nexaflow:automation`) and ApprovalService
+  (`urn:nexaflow:approvals`), and the version 2 services `/soap/v2/<Service>`: DocumentService 4.0
+  (`urn:nexaflow:documents:v2`), TemplateService 3.0 (`urn:nexaflow:templates:v2`), ReportService 3.0
+  (`urn:nexaflow:reports:v2`) and RatingService 2.0 (`urn:nexaflow:rating:v2`), SOAP 1.1 only (`v2.py`,
+  `workflows.py`). `GET /soap` lists them; `GET /soap/<Service>` describes one in plain text.
 * **WSDL.** `GET /soap/<Service>?wsdl`: WSDL 1.1, document/literal, request and response elements in the service's
   namespace with unqualified children, one port type and binding per SOAP version (`<Service>Soap`, and
   `<Service>Soap12` for DocumentService), soapAction `<namespace>#<Operation>`. ReportService imports the 2019 layout
   schema, served at `?xsd=layout-2019` (namespace `urn:nexaflow:reports:layout:2019`). ContractService's bindings
-  reference a WS-SecurityPolicy UsernameToken policy. The Developers page lists the services, their WSDLs and the
-  documented operations; `RenderLetter`, `RenderStatement` and `PreviewEmail` are only in the WSDLs.
+  reference a WS-SecurityPolicy UsernameToken policy; ApprovalService's `EvaluateRouting` binding references
+  `ServiceAccountPolicy` (a UsernameToken). DocumentService 4.0's bindings reference a policy with the MTOM
+  assertion (`wsoma:OptimizedMimeSerialization`). The Developers page lists the services, their WSDLs and the
+  documented operations; `RenderLetter`, `RenderStatement`, `PreviewEmail`, `CheckApprovalCondition`,
+  `RenderCountersigned`, `PreviewNotice`, `EvaluateRouting`, `ValidateRateCard` and `DescribeTrigger` are only in
+  the WSDLs.
 * **Versions and dispatch.** `text/xml` is SOAP 1.1, `application/soap+xml` is SOAP 1.2 (DocumentService only; other
   services answer `415`). The operation comes from the `SOAPAction` header (1.1) or the content type's `action`
   parameter (1.2); an action that is not in the binding is a fault (*Server did not recognize the value of HTTP Header
@@ -434,6 +478,25 @@ values as `inputs`; nothing is evaluated in NexaFlow.
 * **Request policy.** RatingService refuses a request whose raw body contains `__`, `import` or `open(`
   (case-insensitive; *The request was blocked by the request policy.*, rule RS-1001) before it is parsed. Character
   references pass it and are decoded by the parser (SOAP-06).
+* **Service accounts.** ApprovalService takes the API key, except `EvaluateRouting`, which is called by an
+  integration's service account: a `wsse:Security` UsernameToken (PasswordText) whose Username and Password NexaFlow
+  passes to the approval service, which checks them (`approvals-bridge`; *wsse:FailedAuthentication* otherwise).
+  **Operations → Approval integrations** (`/approvals/integrations`, `workflows.edit`) shows the account, its endpoint
+  and its authentication, never its password.
+* **XML firewall** (`soap/firewall.py`) in front of the version 2 services; a hit is a `Client` fault *The request
+  was blocked by the XML firewall (rule …)* with `detail/nf:error/nf:rule` and the `X-Firewall-Rule` header, and
+  nothing reaches the worker. Message rules screen every value of the parsed envelope (character references and
+  CDATA decoded): `DS` (DocumentService 4.0; 4 KB message, NFKC): `{{`, `{%`; `TS` (TemplateService 3.0; 300
+  characters a value, NFKC): `password`, `mail_relay`, `[`; `RT2` (RatingService 2.0; 400 characters a value, not
+  normalised): `__`, `import`, `open`, `eval`, `exec`, `getattr`, `subclasses`, `globals`, `builtins`. Body rules
+  screen the raw request read as UTF-8 text, before it is parsed: `RF` (ReportService 3.0; 2 KB): `{{`, `org`,
+  `credentials`, `api_key`.
+* **MTOM** (`soap/mtom.py`). DocumentService 4.0 also takes `multipart/related; type="application/xop+xml"`
+  packages (at most 10 parts): the root part (`application/xop+xml; type="text/xml"`) is the envelope, and an
+  element whose only content is `<xop:Include href="cid:…"/>` gets the text of that MIME part once the envelope has
+  been parsed and screened. Other services answer a package with `415`.
+* **Encodings.** Envelopes may be UTF-8 or UTF-16 (with a byte order mark), as the XML declaration says; the parser
+  reads either.
 
 | Lab | Service and operation | Worker operation |
 |---|---|---|
@@ -445,10 +508,19 @@ values as `inputs`; nothing is evaluated in NexaFlow.
 | SOAP-06 | RatingService `QuoteDiscount` (`formula`, behind the request policy) | `api.soap.rating` |
 | SOAP-07 | ContractService `RenderClause` (WS-Security `Username`) | `api.soap.clause` |
 | SOAP-08 | AutomationService `RunTransforms` (`<step kind="script"><source>`) | `api.soap.transform` |
+| SOAP-VH-01 | DocumentService 4.0 `RenderCoverNote` (`note`, as an MTOM attachment) | `cover_note.render` |
+| SOAP-VH-02 | ReportService 3.0 `RenderFooter` (`footer`, in a UTF-16 envelope) | `report_footer.render` |
+| SOAP-VH-03 | TemplateService 3.0 `QueueDigest` (`<accepted>true</accepted>` whatever happens; the time it takes) | `digest.queue` |
+| SOAP-VH-04 | RatingService 2.0 `QuoteDiscountV2` (`formula`) | `rating.quote_v2` |
+| SOAP-INS-01 | ContractService `CheckApprovalCondition` (`<approved>`; WSDL only), page `/contracts/layouts` (countersigned upload), `RenderCountersigned` (WSDL only) | `contract.approval_check`, `contract_layout.upload`, `contract.render_countersigned` |
+| SOAP-INS-02 | page `/approvals/integrations`, ApprovalService `PreviewNotice` (WSDL only), `EvaluateRouting` (service account; WSDL only) | `approval.notice_preview`, `approval.bridge_route` |
+| SOAP-INS-03 | RatingService `ValidateRateCard` (valid or a fault; WSDL only), page `/pricing/rate-cards` (CSV import), `QuoteWithRateCard` | `rate_card.validate`, `rate_card.import`, `rate_card.quote` |
+| SOAP-INS-04 | AutomationService `DescribeTrigger` (WSDL only), page `/automation/partner-triggers` (registration), `FireTrigger` | `trigger.describe`, `trigger.register`, `trigger.fire` |
 
 Other operations: DocumentService `ListDocuments`, `GetDocument`; TemplateService `ListTemplates`, `PreviewTemplate`;
-ReportService `ListReports`; RatingService `GetCustomerRating`; ContractService `ListClauses`; AutomationService
-`ListEvents`.
+ReportService `ListReports`; RatingService `GetCustomerRating`; ContractService `ListClauses`, `GetContractsOffice`;
+AutomationService `ListEvents`; ApprovalService `ListApprovals`; DocumentService 4.0 `ListDocuments`; TemplateService
+3.0 `GetDigestSchedule`; ReportService 3.0 `ListReports`; RatingService 2.0 `GetCustomerRating`.
 
 ## GraphQL API (`/graphql` and `/graphql/partner`, on NexaFlow's port through the gateway)
 
@@ -628,11 +700,11 @@ untouched.
 
 | Username | Role | Labs |
 |---|---|---|
-| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07, SOAP-03, SOAP-06, GQL-05, REST-INS-03 |
-| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02, REST-VH-01 |
-| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04, REST-INS-02 |
-| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08, REST-VH-02, REST-VH-03, REST-VH-04, REST-INS-04 |
-| `aisha.khan` | support | SSTI-05, SSTI-08, REST-03, SOAP-01, GQL-06 |
+| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07, SOAP-03, SOAP-06, GQL-05, REST-INS-03, SOAP-VH-04, SOAP-INS-03 |
+| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02, REST-VH-01, SOAP-INS-01 |
+| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04, REST-INS-02, SOAP-VH-02 |
+| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08, REST-VH-02, REST-VH-03, REST-VH-04, REST-INS-04, SOAP-VH-03, SOAP-INS-02, SOAP-INS-04 |
+| `aisha.khan` | support | SSTI-05, SSTI-08, REST-03, SOAP-01, GQL-06, SOAP-VH-01 |
 | `elena.rossi` | marketing | SSTI-07, SOAP-02, REST-INS-01 |
 | `dana.okafor` | admin | CI-05 (approves the automation) |
 

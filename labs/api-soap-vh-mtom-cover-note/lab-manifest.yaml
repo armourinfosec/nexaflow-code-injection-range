@@ -1,0 +1,92 @@
+id: api-soap-vh-mtom-cover-note
+number: 47
+code: SOAP-VH-01
+title: "Cover notes: an attachment the XML firewall never reads"
+category: soap-api
+api: soap
+technique: basic
+techniques: [basic]
+difficulty: very-hard
+summary: >-
+  Mailroom integrations print cover notes for customer mailings through version 2 of NexaFlow's DocumentService.
+  An XML gateway now sits in front of the version 2 services: it parses every message, decodes character
+  references and CDATA sections, normalises the text and refuses any value that looks like template markup, and
+  it keeps messages small. The cover note is printed on the company letterhead by a template engine, and the
+  service's WSDL says more about the messages it accepts than its documentation does.
+objective: >-
+  Make a cover note printed by the document service show the product of the two numbers shown on this page,
+  computed by the server.
+application:
+  feature: "SOAP DocumentService v2: cover notes for customer mailings, behind the XML gateway"
+  route: /soap/v2/DocumentService
+  endpoint: "POST /soap/v2/DocumentService (SOAPAction urn:nexaflow:documents:v2#RenderCoverNote)"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: "/soap/v2/DocumentService?wsdl"
+execution:
+  worker: api-vh-cover-note
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "An XML gateway in front of the service (parsed values, character references and CDATA decoded, NFKC, 4 KB a message); no template sandbox behind it"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94, CWE-693]
+learning_objectives:
+  - "Read a WSDL's policy assertions as well as its operations: they say which message formats a service accepts."
+  - "Find the part of a message a gateway inspects, and the parts it hands on without reading."
+  - "Build a SOAP request in the other format the service accepts, by hand, without a client generator."
+  - "Fingerprint the template engine from what the server computes."
+prerequisites:
+  - "SOAP-01 (Jinja2 in a SOAP letter) and SOAP-06 (a request policy that reads differently from the parser)."
+  - "curl or a few lines of Python to build the request body; your API key from My account."
+completion:
+  type: designated-value
+  operation: cover_note.render
+  submit: none
+  condition: >-
+    A cover note printed by the vulnerable build contains the product of this reset's two operands, and that number
+    appears in none of the values you sent.
+  evidence: >-
+    NexaFlow relays every cover note it prints (the values it received and the note returned) to the validator,
+    which looks for the product in the printed note and makes sure you did not send it.
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-vh-cover-note worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Cover notes are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_vh_cover_note.py::secure_render
+  summary: >-
+    The cover note layout is a fixed template file, and the note is data: its escaped paragraphs are printed by
+    the layout's {{ note }} placeholder and never become part of a template's source. Whatever part of the message
+    the note arrives in, it is printed as text. The gateway and the message formats are unchanged.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_vh_cover_note.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_vh_cover_note.py#secure
+source_to_sink:
+  - "GET /soap/v2/DocumentService?wsdl: both bindings reference DocumentServiceBindingPolicy, whose wsoma:OptimizedMimeSerialization assertion says the service accepts MTOM: multipart/related; type=\"application/xop+xml\" packages."
+  - "A client sends an MTOM package: the root part (application/xop+xml; type=\"text/xml\") holds the RenderCoverNote envelope, whose <note> is <xop:Include href=\"cid:note\"/>; a second MIME part with Content-ID <note> holds {{ 4817*2903 }}."
+  - "soap._call() unpacks the package (mtom.unpack) and gives the XML firewall the root part only: MessageRules.screen() sees the href, not the note."
+  - "mtom.resolve() then puts the MIME part's text in place of the xop:Include, and render_cover_note() sends the note to api-vh-cover-note as cover_note.render."
+  - "Sink: vulnerable_render() pastes the escaped note into the layout's source and renders it with jinja2.Environment(autoescape=True): the expression is evaluated and the product is printed in the cover note."
+root_cause: >-
+  The note is concatenated into a template's source, so its text is code. The gateway in front of the service was
+  meant to keep template markup out, but it reads one part of the message while the service reads all of them:
+  MTOM moves the value into a MIME part the gateway never inspects.
+remediation:
+  - "Never build a template's source from user text: pass the text as data to a fixed template."
+  - "Inspect the message the application will act on, after every decoding step it performs (MTOM/XOP included), or refuse the formats the gateway cannot read."
+  - "Advertise and accept only the message formats an integration needs."
+hints:
+  - "Read the whole WSDL, including what the bindings reference. Which message formats does the service accept besides a plain envelope?"
+  - "MTOM sends an element's content as a separate MIME part, referenced from the envelope with xop:Include. Which parts of the package does the gateway read?"
+  - "The root part is application/xop+xml; type=\"text/xml\". Put <xop:Include href=\"cid:note\" xmlns:xop=\"http://www.w3.org/2004/08/xop/include\"/> in the note and send the note itself as a part with Content-ID: <note>."
+  - "The engine is Jinja2: {{ a*b }} in the attached note prints the product."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

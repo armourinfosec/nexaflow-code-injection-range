@@ -1,0 +1,105 @@
+id: api-soap-ins-partner-triggers
+number: 54
+code: SOAP-INS-04
+title: "Partner triggers: a trigger description to a trusted script"
+category: soap-api
+api: soap
+technique: scripting
+techniques: [context, scripting]
+difficulty: insane
+summary: >-
+  Connected integrations can register partner triggers: small scripts that run when a NexaFlow event happens.
+  Operations staff register them on a page of their own, and a trigger registered with the integration's webhook
+  secret is verified and trusted, while the others run in the restricted automation rule language. Firing a
+  trigger is documented in AutomationService; the operation that fills in a trigger's description is only in the
+  WSDL. No single step gets you to the trigger service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the trigger service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "SOAP AutomationService (partner triggers) and Administration → Partner triggers"
+  route: /soap/AutomationService
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/soap/AutomationService?wsdl"
+execution:
+  worker: api-ins-triggers
+  image: worker-node
+  engine: "node:vm (data-only context, then vm.runInNewContext)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per operation"
+  sandbox: "Descriptions: a null-prototype vm context with code generation off and the data created inside it; verified triggers: vm.runInNewContext with the host's helper functions bound into the context"
+cwe:
+  primary: CWE-94
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "An operation only the WSDL lists fills in descriptions with more than the event's record."
+    via: soap
+    technique: context
+  - step: "What it gives away is what makes a trigger verified."
+    via: page
+    feature: "partner trigger registration"
+  - step: "Verified triggers run as JavaScript with the host's helpers."
+    via: soap
+    technique: scripting
+learning_objectives:
+  - "Compare a service's WSDL with its documentation and find what is left out."
+  - "Read data from the context of a JavaScript template literal evaluated in a vm context."
+  - "Turn a leaked secret into the trust an application gives an integration's own scripts."
+  - "Escape node:vm through a function created in the host realm."
+prerequisites:
+  - "SOAP-08 (node:vm transforms through AutomationService) and REST-INS-04 or CI-05 (host-realm helpers in vm)."
+  - "curl or Python for the SOAP requests; your API key from My account."
+completion:
+  type: node-token
+  operation: trigger.fire
+  submit: none
+  condition: >-
+    A trigger run by the vulnerable build returns this reset's node token for api-ins-triggers, and the token is not
+    part of the values you sent.
+  evidence: >-
+    NexaFlow relays every trigger run (the trigger id and the log and result returned) to the validator, which
+    looks for this reset's node token. The token exists only in a file on the trigger service; the webhook secret
+    is derived from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-triggers workspace is wiped (the registered triggers with it), a new node token is written and the executor restarts: the webhook secret changes with it; the mode is kept."
+    - "The lab's observations are cleared. Triggers are kept by the trigger service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/ins_partner_triggers.js::secureFire
+  summary: >-
+    Both injection steps are fixed. Descriptions are filled in from an allowlist of placeholders (${event},
+    ${record.<field>} and ${integration.name}) without evaluating anything, and the webhook secret is not in their
+    data (secureDescribe). Every trigger, verified or not, runs in the automation rule language (secureFire): a
+    verified trigger is one the integration sent, not one that may run JavaScript. Registration and the secret check
+    are unchanged.
+source_code:
+  vulnerable: services/worker-node/src/labs/ins_partner_triggers.js#vulnerable
+  secure: services/worker-node/src/labs/ins_partner_triggers.js#secure
+source_to_sink:
+  - "GET /soap/AutomationService?wsdl lists DescribeTrigger; the Developers page documents ListEvents, RunTransforms and FireTrigger only."
+  - "DescribeTrigger with <description>${integration.webhookSecret}</description> goes to api-ins-triggers as trigger.describe; vulnerableDescribe() evaluates the description as a template literal in a data-only vm context that holds the integration, its webhook secret included."
+  - "Administration → Partner triggers (automation.edit): POST /automation/partner-triggers with a script and that secret goes to api-ins-triggers as trigger.register, which stores the trigger as verified."
+  - "FireTrigger with the trigger id: NexaFlow sends the latest record of each event to api-ins-triggers as trigger.fire."
+  - "Sink: vulnerableFire() runs verified scripts with vm.runInNewContext and the host's log and actions functions: log.constructor.constructor('return process')() is the host's process, and process.mainModule.require('fs') reads the node token, which the run returns as its result."
+root_cause: >-
+  Two injection points in one service. A description is evaluated as JavaScript with data that holds the
+  integration's webhook secret; the secret then decides whether a user's script runs with functions from the
+  host realm, which lead out of the vm context. Trust was given to whoever holds a secret instead of to what the
+  script may do.
+remediation:
+  - "Fill in descriptions from an allowlist of placeholders; never evaluate them, and keep secrets out of their data."
+  - "Run every trigger in the restricted rule language or a real isolate; a verified sender is not a safe script."
+  - "Never bind host-realm functions into a vm context that runs untrusted code: node:vm is not a security boundary."
+hints:
+  - "Compare the AutomationService WSDL with the Developers page. What does a trigger description have access to?"
+  - "Descriptions are JavaScript template literals: ${...} can read more than the record. Try the integration."
+  - "Register a trigger with that value as its webhook secret on Administration → Partner triggers: verified triggers run as JavaScript with the trigger helpers."
+  - "The helpers are functions from the host realm: log.constructor.constructor('return process')() returns the host's process."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

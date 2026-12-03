@@ -76,6 +76,15 @@ EXPECTED = {
     "api-rest-ins-signed-exports": ("REST-INS-02", 44, "insane"),
     "api-rest-ins-ledger-session": ("REST-INS-03", 45, "insane"),
     "api-rest-ins-signed-automation": ("REST-INS-04", 46, "insane"),
+    # PLAN.md section 11.2: the Very Hard and Insane SOAP API labs.
+    "api-soap-vh-mtom-cover-note": ("SOAP-VH-01", 47, "very-hard"),
+    "api-soap-vh-utf16-footer": ("SOAP-VH-02", 48, "very-hard"),
+    "api-soap-vh-digest-timing": ("SOAP-VH-03", 49, "very-hard"),
+    "api-soap-vh-rating-nfkc": ("SOAP-VH-04", 50, "very-hard"),
+    "api-soap-ins-countersigned": ("SOAP-INS-01", 51, "insane"),
+    "api-soap-ins-approval-bridge": ("SOAP-INS-02", 52, "insane"),
+    "api-soap-ins-rate-cards": ("SOAP-INS-03", 53, "insane"),
+    "api-soap-ins-partner-triggers": ("SOAP-INS-04", 54, "insane"),
 }
 # PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
 EXPECTED_TECHNIQUES = {
@@ -84,10 +93,12 @@ EXPECTED_TECHNIQUES = {
     "REST-VH-01": "basic", "REST-VH-02": "blind", "REST-VH-03": "expression", "REST-VH-04": "scripting",
     "REST-INS-01": "expression", "REST-INS-02": "advanced", "REST-INS-03": "expression", "REST-INS-04": "scripting",
 }
-# PLAN.md section 11.4: every technique an Insane REST lab's chain uses (the key step's technique last).
+# PLAN.md section 11.4: every technique an Insane lab's chain uses (the key step's technique last).
 EXPECTED_CHAIN_TECHNIQUES = {
     "REST-INS-01": ["context", "expression"], "REST-INS-02": ["blind", "advanced"],
     "REST-INS-03": ["context", "expression"], "REST-INS-04": ["blind", "scripting"],
+    "SOAP-INS-01": ["blind", "advanced"], "SOAP-INS-02": ["context", "expression"],
+    "SOAP-INS-03": ["blind", "expression"], "SOAP-INS-04": ["context", "scripting"],
 }
 # PLAN.md section 10.3: the technique each SOAP API lab teaches, and the service its entry point names.
 EXPECTED_SOAP = {
@@ -95,6 +106,12 @@ EXPECTED_SOAP = {
     "SOAP-03": ("basic", "DocumentService"), "SOAP-04": ("blind", "TemplateService"),
     "SOAP-05": ("context", "ReportService"), "SOAP-06": ("expression", "RatingService"),
     "SOAP-07": ("advanced", "ContractService"), "SOAP-08": ("scripting", "AutomationService"),
+    # PLAN.md sections 11.3 and 11.4: the Very Hard labs use the version 2 services, the Insane labs the services
+    # whose WSDL holds their way in.
+    "SOAP-VH-01": ("basic", "v2/DocumentService"), "SOAP-VH-02": ("context", "v2/ReportService"),
+    "SOAP-VH-03": ("blind", "v2/TemplateService"), "SOAP-VH-04": ("expression", "v2/RatingService"),
+    "SOAP-INS-01": ("advanced", "ContractService"), "SOAP-INS-02": ("expression", "ApprovalService"),
+    "SOAP-INS-03": ("expression", "RatingService"), "SOAP-INS-04": ("scripting", "AutomationService"),
 }
 # PLAN.md section 10.2: the technique each GraphQL API lab teaches, and the endpoint its entry point names.
 EXPECTED_GQL = {
@@ -251,16 +268,16 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 46
-    assert [lab.number for lab in catalog.labs] == list(range(1, 47))
+    assert len(catalog.labs) == 54
+    assert [lab.number for lab in catalog.labs] == list(range(1, 55))
     assert {lab.id for lab in catalog.labs} == set(EXPECTED)
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
     counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in DIFFICULTIES}
-    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14, "very-hard": 4, "insane": 4}
-    assert len({lab.worker for lab in catalog.labs}) == 46
+    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14, "very-hard": 8, "insane": 8}
+    assert len({lab.worker for lab in catalog.labs}) == 54
     rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
     assert all(lab.data["api"] == "rest" and lab.entry_point in ("/api/v2", "/api/v3") for lab in rest)
@@ -280,7 +297,7 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
         assert lab.worker.startswith("api-gql-") and lab.data["completion"]["operation"].startswith("api.gql."), lab.id
     assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs
                if lab.category not in ("rest-api", "soap-api", "graphql-api"))
-    assert all(lab.lab_code.startswith("SOAP-") for lab in soap) and len(soap) == 8
+    assert all(lab.lab_code.startswith("SOAP-") for lab in soap) and len(soap) == 16
     assert all(lab.lab_code.startswith("GQL-") for lab in gql) and len(gql) == 8
     api_labs = rest + soap + gql
     assert {lab.data["technique"] for lab in api_labs} == {"basic", "context", "blind", "advanced", "expression",
@@ -298,8 +315,8 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
         chain = lab.data.get("chain")
         assert isinstance(chain, list) and len(chain) >= 3, lab.id
         assert all({"step", "via"} <= set(step) for step in chain), lab.id
-        assert {step["via"] for step in chain} - {"rest"}, f"{lab.id}: a chain also uses a page or another API"
-        assert chain[-1]["via"] == "rest", f"{lab.id}: the key step is on the lab's own API"
+        assert {step["via"] for step in chain} - {lab.data["api"]}, f"{lab.id}: a chain also uses a page or another API"
+        assert chain[-1]["via"] == lab.data["api"], f"{lab.id}: the key step is on the lab's own API"
     for lab in (lab for lab in hard if lab.difficulty == "very-hard"):
         assert "chain" not in lab.data and lab.data["techniques"] == [lab.data["technique"]], lab.id
 
@@ -546,14 +563,16 @@ def test_soap_labs_show_their_api_technique_and_entry_point(tmp_path):
     client = app.test_client()
     try:
         index = client.get("/").get_data(as_text=True)
-        assert "SOAP API (8)" in index
+        assert "SOAP API (16)" in index
         listed = client.get("/?category=soap-api").get_data(as_text=True)
-        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"SOAP-0{n}" for n in range(1, 9)]
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == (
+            [f"SOAP-0{n}" for n in range(1, 9)] + [f"SOAP-VH-0{n}" for n in range(1, 5)]
+            + [f"SOAP-INS-0{n}" for n in range(1, 5)])
         for lab in (lab for lab in catalog.labs if lab.category == "soap-api"):
             card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
             badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
             assert badges[:3] == [("b-cat", "SOAP API"), ("b-technique", lab.technique_title),
-                                  (f"b-{lab.difficulty}", lab.difficulty.capitalize())], lab.id
+                                  (f"b-{lab.difficulty}", DIFFICULTY_LABELS[lab.difficulty])], lab.id
             page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
             details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
             assert "<dt>API</dt><dd>SOAP API" in details, lab.id
@@ -580,7 +599,7 @@ def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
     client = app.test_client()
     try:
         index = client.get("/").get_data(as_text=True)
-        assert index.index("REST API (17)") < index.index("SOAP API (8)") < index.index("GraphQL API (8)")
+        assert index.index("REST API (17)") < index.index("SOAP API (16)") < index.index("GraphQL API (8)")
         listed = client.get("/?category=graphql-api").get_data(as_text=True)
         assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"GQL-0{n}" for n in range(1, 9)]
         for lab in (lab for lab in catalog.labs if lab.category == "graphql-api"):
@@ -597,7 +616,7 @@ def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
         views._invalidate()
 
 
-# The parts of each Very Hard and Insane REST lab that finding is part of: none may show on the lab page outside
+# The parts of each Very Hard and Insane API lab that finding is part of: none may show on the lab page outside
 # the hint button and the collapsed walkthrough, source-to-sink and source sections.
 HARD_WAY_IN = {
     "REST-VH-01": ("X-Template-Dialect", "[[", "/api/v1", "7*'7'"),
@@ -610,11 +629,21 @@ HARD_WAY_IN = {
     "REST-INS-03": ("letter_template", "ledger_service", "service-sessions", "ledger/columns", "Method-Override",
                     "X-Service-Session", "views/custom", "svc-ledger", "getPassword"),
     "REST-INS-04": ("rules:test", "OPTIONS", "signingKey", "partner-automations", "HMAC", "log.constructor"),
+    "SOAP-VH-01": ("xop", "MTOM", "multipart", "Include", "cid:"),
+    "SOAP-VH-02": ("UTF-16", "encoding=", "credentials", "api_key", "connectors"),
+    "SOAP-VH-03": ("mail_relay", "attribute(", "'pass'", "slice(", "1..40000"),
+    "SOAP-VH-04": ("NFKC", "＿", "fullwidth", "subclasses", "catch_warnings"),
+    "SOAP-INS-01": ("CheckApprovalCondition", "RenderCountersigned", "countersignKey", "ObjectConstructor", "HMAC"),
+    "SOAP-INS-02": ("PreviewNotice", "EvaluateRouting", "approvals-bridge", "notice.bridge", "UsernameToken",
+                    "StandardEvaluationContext"),
+    "SOAP-INS-03": ("ValidateRateCard", "partner_key", "partner.key", "subclasses", "1 // 0"),
+    "SOAP-INS-04": ("DescribeTrigger", "webhookSecret", "log.constructor", "mainModule"),
 }
+API_LABELS = {"rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
 
 
-def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
-    """The real Very Hard and Insane REST manifests: cards and lab pages carry the REST API, technique and level
+def _check_hard_labs(tmp_path, api: str, standard: list[str], codes: list[str]) -> None:
+    """The real Very Hard and Insane manifests of one API: cards and lab pages carry the API, technique and level
     badges; the lab page does not name the vulnerable input or the way in (no field names in the summary, the
     objective or the application details), and hints wait behind the hint button."""
     from academy import views
@@ -631,20 +660,19 @@ def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
     client = app.test_client()
     try:
         index = client.get("/").get_data(as_text=True)
-        listed = client.get("/?category=rest-api").get_data(as_text=True)
-        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == (
-            [f"REST-0{n}" for n in range(1, 10)] + [f"REST-VH-0{n}" for n in range(1, 5)]
-            + [f"REST-INS-0{n}" for n in range(1, 5)])
-        hard = [lab for lab in catalog.labs if lab.difficulty in ("very-hard", "insane")]
-        assert sorted(lab.lab_code for lab in hard) == sorted(HARD_WAY_IN)
+        listed = client.get(f"/?category={api}-api").get_data(as_text=True)
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == standard + codes
+        hard = [lab for lab in catalog.labs if lab.difficulty in ("very-hard", "insane") and lab.data["api"] == api]
+        assert [lab.lab_code for lab in hard] == codes
+        assert all(code in HARD_WAY_IN for code in codes)
         for lab in hard:
             card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
             badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
             level = (f"b-{lab.difficulty}", DIFFICULTY_LABELS[lab.difficulty])
-            assert badges[:3] == [("b-cat", "REST API"), ("b-technique", lab.technique_title), level], lab.id
+            assert badges[:3] == [("b-cat", API_LABELS[api]), ("b-technique", lab.technique_title), level], lab.id
             page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
             details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
-            assert "<dt>API</dt><dd>REST API" in details, lab.id
+            assert f"<dt>API</dt><dd>{API_LABELS[api]}" in details, lab.id
             assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
             assert f'<span class="badge b-{lab.difficulty}">{DIFFICULTY_LABELS[lab.difficulty]}</span>' in page
             application = lab.data["application"]
@@ -659,6 +687,24 @@ def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
                 assert not mention.search(visible), (lab.id, word)
     finally:
         views._invalidate()
+
+
+def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
+    _check_hard_labs(tmp_path, "rest", [f"REST-0{n}" for n in range(1, 10)],
+                     [f"REST-VH-0{n}" for n in range(1, 5)] + [f"REST-INS-0{n}" for n in range(1, 5)])
+
+
+def test_hard_soap_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
+    _check_hard_labs(tmp_path, "soap", [f"SOAP-0{n}" for n in range(1, 9)],
+                     [f"SOAP-VH-0{n}" for n in range(1, 5)] + [f"SOAP-INS-0{n}" for n in range(1, 5)])
+
+
+def test_every_hard_lab_has_its_hidden_words():
+    labs_dir = real_labs_dir()
+    if labs_dir is None:
+        pytest.skip("real lab manifests not present in this build")
+    hard = sorted(lab.lab_code for lab in Catalog(labs_dir).labs if lab.difficulty in ("very-hard", "insane"))
+    assert hard == sorted(HARD_WAY_IN)
 
 
 def test_manifest_validation_of_api_and_technique():

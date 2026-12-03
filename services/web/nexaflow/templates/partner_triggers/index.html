@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Partner triggers{% endblock %}
+{% block header %}{{ page_head("Partner triggers", sub="Scripts a connected integration runs when a NexaFlow event happens. Triggers registered with the integration's webhook secret are verified.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="partner-trigger-list"><div class="card-head pad"><h2>Registered</h2><span class="muted small">Run one with AutomationService FireTrigger</span></div>
+      {% if triggers is none %}<div class="pad">{{ alert('error', 'The trigger service is temporarily unavailable.') }}</div>
+      {% elif not triggers %}<p class="pad muted">No partner triggers registered yet.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Event</th><th>Registered</th></tr></thead><tbody>
+      {% for t in triggers %}<tr><td class="mono small">{{ t.id }}</td><td>{{ t.name }} {% if t.verified %}<span class="pill pill-ok">Verified</span>{% else %}<span class="pill">Unverified</span>{% endif %}</td><td class="mono small">{{ t.event }}</td><td class="muted small">{{ t.registered_by }} · {{ t.registered_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Register a trigger</h2></div>
+      <form class="form" method="post" action="{{ url_for('partner_triggers.register') }}" id="partner-trigger-form">{{ csrf() }}
+        <div class="form-row"><label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>Event<select name="event">{% for e in events %}<option{% if e == form.get('event') %} selected{% endif %}>{{ e }}</option>{% endfor %}</select></label></div>
+        <label>Script<textarea name="script" rows="8" class="code short">{{ form.get('script') or example }}</textarea></label>
+        <label>Webhook secret <span class="muted small">(optional)</span><input name="secret" class="mono" maxlength="64" value="{{ form.get('secret', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('plus') }} Register</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Verified triggers</h3>
+    <p class="small">The integration proves a trigger is its own with its webhook secret, the value it signs its webhooks with. Verified triggers are trusted: their script runs as JavaScript with the event's <code>record</code> and the trigger helpers (<code>log</code>, <code>actions.tag</code>, <code>actions.notify</code>, <code>actions.set</code>).</p>
+    <p class="small">Unverified triggers run in the automation rule language: <code>log</code>, <code>actions</code> and conditions only.</p>
+    <p class="muted small">Webhook secret: <span class="mono">●●●●●●●●</span> (integration settings, held by the trigger service).</p></aside>
+</div>
+{% endblock %}

@@ -32,6 +32,8 @@ class Operation:
     element: str | None = None   # the request element; defaults to the operation name
     bindings: tuple = (SOAP11, SOAP12)
     permission: str | None = None
+    auth: str = ""               # "" (the service's) | "account" (a WS-Security UsernameToken of a service account)
+    policy: str = ""             # id of a WS-Policy of the service this operation's binding references
 
     @property
     def request_element(self) -> str:
@@ -54,6 +56,15 @@ class Service:
     schemas: dict = field(default_factory=dict)   # xsd name -> schema document (with $ADDRESS placeholders)
     body_policy: object = None            # a check of the raw request body, run before it is parsed
     policy: str = ""                      # WS-Policy for the bindings
+    path: str = ""                        # address under /soap (default: the name)
+    firewall: object = None               # message rules of the XML firewall (firewall.MessageRules)
+    mtom: bool = False                    # accepts MTOM (multipart/related XOP) messages
+    binding_policy: str = ""              # id of the policy every binding references
+    namespaces: tuple = ()                # (prefix, uri) declared on the WSDL for the policies
+
+    @property
+    def address(self) -> str:
+        return self.path or self.name
 
     def operations_for(self, version: str) -> list:
         return [op for op in self.operations if version in op.bindings and version in self.versions]
@@ -98,16 +109,19 @@ def _sequence(fields: tuple, indent: str) -> str:
 
 
 def schema_url(base: str, service: Service, name: str) -> str:
-    return f"{base}/soap/{service.name}?xsd={name}"
+    return f"{base}/soap/{service.address}?xsd={name}"
 
 
 def document(service: Service, base: str) -> str:
     """The WSDL of `service`, with addresses under `base` (scheme://host:port)."""
-    address = f"{base}/soap/{service.name}"
+    address = f"{base}/soap/{service.address}"
     ns = service.namespace
     extra_ns = "".join(f'\n    xmlns:{prefix}="{uri}"' for uri, prefix, _ in service.imports)
     if service.policy:
         extra_ns += f'\n    xmlns:wsp="{WSP}"\n    xmlns:sp="{SP}"\n    xmlns:wsu="{WSU}"'
+    extra_ns += "".join(f'\n    xmlns:{prefix}="{uri}"' for prefix, uri in service.namespaces)
+    binding_policy = service.binding_policy or ("UsernameTokenPolicy" if service.policy and service.auth == "wsse"
+                                                else "")
     out = [f'<?xml version="1.0" encoding="utf-8"?>\n'
            f'<wsdl:definitions name="{service.name}" targetNamespace="{ns}"\n'
            + "".join(f'    xmlns:{p}="{u}"\n' for p, u in NAMESPACES.items())
@@ -151,12 +165,13 @@ def document(service: Service, base: str) -> str:
         out.append("  </wsdl:portType>\n")
     for version, binding, prefix in bindings:
         out.append(f'  <wsdl:binding name="{binding}" type="tns:{binding}PortType">\n')
-        if service.policy:
-            out.append('    <wsp:PolicyReference URI="#UsernameTokenPolicy"/>\n')
+        if binding_policy:
+            out.append(f'    <wsp:PolicyReference URI="#{binding_policy}"/>\n')
         out.append(f'    <{prefix}:binding transport="{HTTP_TRANSPORT}" style="document"/>\n')
         for op in service.operations_for(version):
             out.append(f'    <wsdl:operation name="{op.name}">\n'
-                       f'      <{prefix}:operation soapAction="{op.action(ns)}" style="document"/>\n'
+                       + (f'      <wsp:PolicyReference URI="#{op.policy}"/>\n' if op.policy else "")
+                       + f'      <{prefix}:operation soapAction="{op.action(ns)}" style="document"/>\n'
                        f'      <wsdl:input><{prefix}:body use="literal"/></wsdl:input>\n'
                        f'      <wsdl:output><{prefix}:body use="literal"/></wsdl:output>\n    </wsdl:operation>\n')
         out.append("  </wsdl:binding>\n")
@@ -171,4 +186,4 @@ def document(service: Service, base: str) -> str:
 
 def schema(service: Service, name: str, base: str) -> str | None:
     text = service.schemas.get(name)
-    return None if text is None else text.replace("$ADDRESS", f"{base}/soap/{service.name}")
+    return None if text is None else text.replace("$ADDRESS", f"{base}/soap/{service.address}")

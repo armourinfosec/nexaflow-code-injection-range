@@ -373,9 +373,15 @@ SERVICES = {
     "DocumentService": {"ListDocuments", "GetDocument", "RenderLetter", "RenderStatement"},
     "TemplateService": {"ListTemplates", "PreviewTemplate", "PreviewEmail", "ValidateTemplate"},
     "ReportService": {"ListReports", "RenderHeader"},
-    "RatingService": {"GetCustomerRating", "QuoteDiscount"},
-    "ContractService": {"ListClauses", "RenderClause"},
-    "AutomationService": {"ListEvents", "RunTransforms"},
+    "RatingService": {"GetCustomerRating", "QuoteDiscount", "ValidateRateCard", "QuoteWithRateCard"},
+    "ContractService": {"ListClauses", "RenderClause", "GetContractsOffice", "CheckApprovalCondition",
+                        "RenderCountersigned"},
+    "AutomationService": {"ListEvents", "RunTransforms", "DescribeTrigger", "FireTrigger"},
+    "ApprovalService": {"ListApprovals", "PreviewNotice", "EvaluateRouting"},
+    "v2/DocumentService": {"ListDocuments", "RenderCoverNote"},
+    "v2/TemplateService": {"GetDigestSchedule", "QueueDigest"},
+    "v2/ReportService": {"ListReports", "RenderFooter"},
+    "v2/RatingService": {"GetCustomerRating", "QuoteDiscountV2"},
 }
 
 

@@ -133,9 +133,9 @@ def test_real_manifests_load_when_present():
     for candidate in (Path("/srv/labs"), HERE.parent.parent.parent / "labs"):
         if candidate.is_dir() and list(candidate.glob("*/lab-manifest.yaml")):
             labs = load_labs(candidate)
-            assert len(labs) == 46
-            assert [lab.number for lab in labs] == list(range(1, 47))
-            assert len({lab.worker for lab in labs}) == 46
+            assert len(labs) == 54
+            assert [lab.number for lab in labs] == list(range(1, 55))
+            assert len({lab.worker for lab in labs}) == 54
             rest = [lab for lab in labs if re.fullmatch(r"REST-\d{2}", lab.code)]
             assert [lab.code for lab in rest] == [f"REST-{n:02d}" for n in range(1, 10)]
             assert {lab.completion_type for lab in rest} == {"designated-value", "context-disclosure",
@@ -154,11 +154,26 @@ def test_real_manifests_load_when_present():
                 "api-ins-exports", "api-ins-ledger", "api-ins-automation"]
             assert all(lab.web_datasets == () for lab in hard)
             assert len(rest) + len(hard) == len([lab for lab in labs if lab.code.startswith("REST-")])
-            soap = [lab for lab in labs if lab.code.startswith("SOAP-")]
+            soap = [lab for lab in labs if re.fullmatch(r"SOAP-\d{2}", lab.code)]
             assert [lab.code for lab in soap] == [f"SOAP-{n:02d}" for n in range(1, 9)]
             assert {lab.completion_type for lab in soap} == {"designated-value", "context-disclosure",
                                                              "submitted-secret", "node-token"}
             assert all(lab.operation.startswith("api.soap.") and lab.worker.startswith("api-soap-") for lab in soap)
+            # PLAN.md section 11: the Very Hard and Insane SOAP labs, numbers 47-54, existing completion types only.
+            hard_soap = [lab for lab in labs if re.fullmatch(r"SOAP-(VH|INS)-\d{2}", lab.code)]
+            assert [(lab.number, lab.code) for lab in hard_soap] == (
+                [(46 + n, f"SOAP-VH-{n:02d}") for n in range(1, 5)] + [(50 + n, f"SOAP-INS-{n:02d}") for n in range(1, 5)])
+            assert [(lab.completion_type, lab.submit) for lab in hard_soap] == (
+                [("designated-value", "none"), ("context-disclosure", "none"), ("submitted-secret", "secret"),
+                 ("node-token", "none")] + [("node-token", "none")] * 4)
+            assert [lab.operation for lab in hard_soap] == [
+                "cover_note.render", "report_footer.render", "digest.queue", "rating.quote_v2",
+                "contract.render_countersigned", "approval.bridge_route", "rate_card.quote", "trigger.fire"]
+            assert [lab.worker for lab in hard_soap] == [
+                "api-vh-cover-note", "api-vh-footer", "api-vh-digest", "api-vh-rating", "api-ins-contracts",
+                "api-ins-bridge", "api-ins-rate-cards", "api-ins-triggers"]
+            assert all(lab.web_datasets == () for lab in hard_soap)
+            assert len(soap) + len(hard_soap) == len([lab for lab in labs if lab.code.startswith("SOAP-")])
             gql = [lab for lab in labs if lab.code.startswith("GQL-")]
             assert [lab.code for lab in gql] == [f"GQL-{n:02d}" for n in range(1, 9)]
             assert {lab.completion_type for lab in gql} == {"designated-value", "context-disclosure",

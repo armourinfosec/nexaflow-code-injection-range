@@ -197,6 +197,54 @@ class ServiceStub:
         if op == "signed_automation.list":
             return {"automations": [{"id": "sig_1a2b3c4d", "name": "Partner paid", "event": "invoice.paid",
                                      "imported_by": "Priya Raman", "imported_at": "2026-12-01T09:00:00Z"}]}
+        # Very Hard and Insane SOAP labs
+        if op == "cover_note.render":
+            return {"html": f"<h1>{html.escape(params['subject'])}</h1><p>{html.escape(params['note'])}</p>"}
+        if op == "report_footer.render":
+            return {"footer_html": f"<p>{html.escape(params['footer'])}</p>"}
+        if op == "digest.queue":
+            return {"queued": True}
+        if op == "rating.quote_v2":
+            return {"value": 625.0, "numeric": True}
+        if op == "contract.approval_check":
+            return {"approved": True}
+        if op == "contract_layout.list":
+            return {"layouts": [{"id": "cl_1a2b3c4d", "name": "Standard MSA", "countersigned": True,
+                                 "uploaded_by": "Contracts office", "uploaded_at": "2026-11-20T09:00:00Z"}]}
+        if op == "contract_layout.upload":
+            return {"id": "cl_5e6f7a8b", "name": params["name"], "countersigned": bool(params["countersignature"])}
+        if op == "contract.render_countersigned":
+            return {"id": params["id"], "name": "Standard MSA", "countersigned": True,
+                    "html": f"<h1>Agreement {html.escape(params['contract']['number'])}</h1>"}
+        if op == "approval.notice_preview":
+            return {"html": f"<p>{html.escape(params['template'])}</p>"}
+        if op == "approval.bridge_route":
+            if params["account"] != "approvals-bridge" or params["password"] != "c3" * 10:
+                return {"authenticated": False}
+            return {"authenticated": True, "matched": True, "value": True}
+        if op == "rate_card.validate":
+            return {"valid": True}
+        if op == "rate_card.list":
+            return {"cards": [{"id": "rc_1a2b3c4d", "name": "Nordvik list", "partner_code": "KRP-NORD",
+                               "partner_name": "Nordvik Distribution", "tiers": 2, "imported_by": "Marcus Lindqvist",
+                               "imported_at": "2026-11-20T09:00:00Z"}],
+                    "partners": [{"code": "KRP-NORD", "name": "Nordvik Distribution"}]}
+        if op == "rate_card.import":
+            return {"id": "rc_5e6f7a8b", "name": params["name"], "partner_code": "KRP-NORD", "tiers": 2}
+        if op == "rate_card.quote":
+            return {"card": params["id"], "tier": "Volume", "value": 500.0, "numeric": True}
+        if op == "trigger.describe":
+            return {"text": params["description"]}
+        if op == "trigger.list":
+            return {"triggers": [{"id": "trg_1a2b3c4d", "name": "Brightline paid", "event": "invoice.paid",
+                                  "verified": True, "registered_by": "Priya Raman",
+                                  "registered_at": "2026-11-20T09:00:00Z"}]}
+        if op == "trigger.register":
+            return {"id": "trg_5e6f7a8b", "name": params["name"], "event": params["event"],
+                    "verified": bool(params["secret"])}
+        if op == "trigger.fire":
+            return {"id": params["id"], "name": "Brightline paid", "event": "invoice.paid", "verified": True,
+                    "log": ["Payment received"], "actions": ["tag erp-paid"], "result": None}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):

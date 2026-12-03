@@ -14,7 +14,7 @@ input either.
 
 ## One container per lab
 
-The 46 lab workers (`render-*`, `rules-*`, `calc-reports`, `automation-runner`, and `api-*` for the REST, SOAP
+The 54 lab workers (`render-*`, `rules-*`, `calc-reports`, `automation-runner`, and `api-*` for the REST, SOAP
 and GraphQL API labs) each hold exactly one lab.
 An exploit in one lab cannot change another lab's state, and resetting a lab recreates one container.
 
@@ -57,7 +57,7 @@ and conditions 500, scripts 8 000. Output cap: 64 KB.
 edge (bridge)        gateway                                  ← the only non-internal network
 front (internal)     gateway, web, academy
 core (internal)      web, jobs, db, academy, validator
-labnet (internal,    web, jobs, validator, 46 lab workers
+labnet (internal,    web, jobs, validator, 54 lab workers
  isolated gateway)
 ```
 

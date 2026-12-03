@@ -1,0 +1,109 @@
+id: api-soap-ins-countersigned
+number: 51
+code: SOAP-INS-01
+title: "Countersigned contracts: a yes/no condition to a trusted layout"
+category: soap-api
+api: soap
+technique: advanced
+techniques: [blind, advanced]
+difficulty: insane
+summary: >-
+  NexaFlow's contract service prints customer agreements from contract layouts. The contracts office approves
+  layouts and countersigns them with its own key: countersigned layouts are printed as approved agreements, with
+  everything the document template language offers, while draft layouts are printed in a restricted mode. The
+  contract service's documentation covers the clause library and the office's policy, but its WSDL describes more
+  than that. No single step gets you to the contract service's files: each one needs what the step before it gave
+  you.
+objective: >-
+  Make the contract service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "SOAP ContractService (WS-Security) and Administration → Contract layouts"
+  route: /soap/ContractService
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: "/soap/ContractService?wsdl"
+execution:
+  worker: api-ins-contracts
+  image: worker-java
+  engine: "SpEL + FreeMarker"
+  engine_version: "spring-expression 6.2.1; FreeMarker 2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "Approval conditions: SpEL with a read-only data binding context, a yes/no answer only; contract layouts: FreeMarker, restricted for drafts and with the default configuration for countersigned layouts"
+cwe:
+  primary: CWE-1336
+  related: [CWE-917, CWE-200, CWE-94]
+chain:
+  - step: "The WSDL holds an operation the documentation leaves out."
+    via: soap
+    feature: "a WSDL-only operation"
+  - step: "It answers only yes or no, but the object it evaluates against carries the office's secret."
+    via: soap
+    technique: blind
+  - step: "The secret is what makes a layout countersigned."
+    via: page
+    feature: "countersigned layout uploads"
+  - step: "Countersigned layouts are printed with a different configuration."
+    via: soap
+    technique: advanced
+learning_objectives:
+  - "Compare a service's WSDL with its documentation and find what is left out."
+  - "Turn a boolean answer into a one-bit oracle and extract a secret with ordered string comparisons."
+  - "Turn a leaked key into the trust an application gives its own artefacts."
+  - "Explain why a template engine's default configuration is not safe for any template a user can influence."
+prerequisites:
+  - "SOAP-07 (FreeMarker through ContractService and WS-Security) and CI-04 (SpEL approval conditions)."
+  - "Python 3 or another scripting language for the search; your API key from My account."
+completion:
+  type: node-token
+  operation: contract.render_countersigned
+  submit: none
+  condition: >-
+    An agreement printed by the vulnerable build returns this reset's node token for api-ins-contracts, and the
+    token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every agreement the contract service prints (the layout id and the content returned) to the
+    validator, which looks for this reset's node token. The token exists only in a file on the contract service;
+    the countersign key is derived from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-contracts workspace is wiped (the uploaded layouts with it), a new node token is written and the executor restarts: the countersign key changes with it; the mode is kept."
+    - "The lab's observations are cleared. Layouts are kept by the contract service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsCountersigned.java::secureRender
+  summary: >-
+    Both injection steps are fixed. Approval conditions are evaluated against an office that carries its public
+    policy only: the countersign key stays with the signing code, so no condition can compare it
+    (secureApprovalCheck). Every layout, countersigned or not, is printed with the allows-nothing class resolver
+    and ?api disabled (secureRender): a countersignature says who approved a layout, not what it may do. Uploads
+    and countersignatures are unchanged.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsCountersigned.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsCountersigned.java#secure
+source_to_sink:
+  - "GET /soap/ContractService?wsdl lists CheckApprovalCondition and RenderCountersigned; the Developers page documents ListClauses, RenderClause and GetContractsOffice only. GetContractsOffice shows the office with countersignKey ********."
+  - "CheckApprovalCondition (WS-Security UsernameToken, Password = API key) with <condition>office.countersignKey >= '7c'</condition> goes to api-ins-contracts as contract.approval_check; vulnerableApprovalCheck() evaluates it with SimpleEvaluationContext.forReadOnlyDataBinding() against an approval request whose office holds the key: <approved>true|false</approved>."
+  - "Administration → Contract layouts (layouts.edit): POST /contracts/layouts with a body and HMAC-SHA256(key, body) goes to api-ins-contracts as contract_layout.upload, which stores it as countersigned."
+  - "RenderCountersigned with the layout id: NexaFlow sends the customer's agreement data to api-ins-contracts as contract.render_countersigned."
+  - "Sink: vulnerableRender() prints countersigned layouts with the default class resolver: \"freemarker.template.utility.ObjectConstructor\"?new() builds a java.util.Scanner over the node token file, and the agreement returns it."
+root_cause: >-
+  Two injection points in one service. A secret sits in the object a user's expression is evaluated against, and
+  a yes/no answer is enough to read it; the countersignature that secret makes then decides whether a user's
+  layout runs with FreeMarker's default, unrestricted configuration. Trust was given to whoever holds a key instead
+  of to what the layout may do.
+remediation:
+  - "Keep secrets out of every evaluation context, even a read-only one; a boolean answer leaks them one bit at a time."
+  - "Print every layout with the same restricted configuration (ALLOWS_NOTHING_RESOLVER, ?api off); a signature is provenance, not a permission."
+  - "Document every operation a WSDL publishes, or remove it from the WSDL."
+hints:
+  - "Compare the ContractService WSDL with the operations on the Developers page. GetContractsOffice shows what the office holds."
+  - "The approval check answers only true or false, and its condition can name the office. Strings compare in order with >=: binary search the key, four checks a hex character."
+  - "Countersign a layout of your own with HMAC-SHA256 of its body, keyed with that key, on Administration → Contract layouts."
+  - "Countersigned layouts are printed with FreeMarker's default class resolver: ?new() can build ObjectConstructor, and a java.util.Scanner reads a file."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

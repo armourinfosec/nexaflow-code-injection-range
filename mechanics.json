@@ -4,7 +4,7 @@
   {
    "name": "labs total",
    "group": "labs",
-   "value": 46,
+   "value": 54,
    "source": "labs/*/lab-manifest.yaml",
    "unit": "labs"
   },
@@ -74,7 +74,7 @@
   {
    "name": "SOAP API labs",
    "group": "labs",
-   "value": 8,
+   "value": 16,
    "source": "labs/*/lab-manifest.yaml (category soap-api)",
    "unit": "labs"
   },
@@ -109,22 +109,22 @@
   {
    "name": "very hard labs",
    "group": "labs",
-   "value": 4,
+   "value": 8,
    "source": "labs/*/lab-manifest.yaml (difficulty very-hard)",
    "unit": "labs"
   },
   {
    "name": "insane labs",
    "group": "labs",
-   "value": 4,
+   "value": 8,
    "source": "labs/*/lab-manifest.yaml (difficulty insane)",
    "unit": "labs"
   },
   {
    "name": "insane chain steps",
    "group": "labs",
-   "value": 4,
-   "source": "labs/*/lab-manifest.yaml (chain; at least 2 techniques)",
+   "value": "3–4",
+   "source": "labs/*/lab-manifest.yaml (chain; at least 2 techniques; REST 4, SOAP 3 or 4)",
    "unit": "steps"
   },
   {
@@ -343,7 +343,7 @@
    "name": "node vm timeout",
    "group": "execution",
    "value": 1,
-   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js, vh_automation_import.js, ins_signed_automation.js (REST-INS-04 field rules 0.5 s)",
+   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js, vh_automation_import.js, ins_signed_automation.js, ins_partner_triggers.js (REST-INS-04 field rules and SOAP-INS-04 trigger descriptions 0.5 s)",
    "unit": "s"
   },
   {
@@ -488,8 +488,8 @@
   {
    "name": "idle memory",
    "group": "isolation",
-   "value": 2679,
-   "source": "docker stats on the build host (52 containers)",
+   "value": 3381,
+   "source": "docker stats on the build host (60 containers)",
    "unit": "MiB"
   },
   {
@@ -553,6 +553,41 @@
    "value": 20,
    "source": "services/web/nexaflow/soap/services.py (MAX_STEPS)",
    "unit": "steps"
+  },
+  {
+   "name": "SOAP services",
+   "group": "application",
+   "value": 11,
+   "source": "services/web/nexaflow/soap/ (7 at /soap/<Service>, 4 version 2 services at /soap/v2/<Service>)",
+   "unit": "services"
+  },
+  {
+   "name": "XML firewall value length (TS / RT2)",
+   "group": "application",
+   "value": "300 / 400",
+   "source": "services/web/nexaflow/soap/v2.py (TemplateService 3.0, RatingService 2.0 MessageRules)",
+   "unit": "characters"
+  },
+  {
+   "name": "XML firewall message size (DS / RF)",
+   "group": "application",
+   "value": "4096 / 2048",
+   "source": "services/web/nexaflow/soap/v2.py (DocumentService 4.0 MessageRules, ReportService 3.0 BodyRules)",
+   "unit": "bytes"
+  },
+  {
+   "name": "MTOM parts per message",
+   "group": "application",
+   "value": 10,
+   "source": "services/web/nexaflow/soap/mtom.py (MAX_PARTS, DocumentService 4.0 only)",
+   "unit": "parts"
+  },
+  {
+   "name": "SOAP-VH-03 timing oracle",
+   "group": "validation",
+   "value": "1.4 / 0.03-0.08",
+   "source": "services/worker-php/tests/VhDigestQueueTest.php (40000 x 1000 nested for at 0.5 CPU: true / false)",
+   "unit": "s"
   },
   {
    "name": "GraphQL deliverability rate limit",
@@ -690,28 +725,28 @@
   {
    "name": "python worker tests passing",
    "group": "tests",
-   "value": 95,
+   "value": 110,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "php worker tests passing",
    "group": "tests",
-   "value": 86,
+   "value": 91,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "java worker tests passing",
    "group": "tests",
-   "value": 88,
+   "value": 120,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "node worker tests passing",
    "group": "tests",
-   "value": 56,
+   "value": 59,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -725,35 +760,35 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 52,
+   "value": 54,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "NexaFlow application tests passing",
    "group": "tests",
-   "value": 160,
+   "value": 227,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 299,
+   "value": 364,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "host isolation checks passing",
    "group": "tests",
-   "value": 821,
+   "value": 957,
    "source": "tools/verify_isolation.py",
    "unit": "checks"
   },
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 1720,
+   "value": 2045,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

@@ -1,0 +1,89 @@
+id: api-soap-vh-utf16-footer
+number: 48
+code: SOAP-VH-02
+title: "Report footers: an envelope in another encoding"
+category: soap-api
+api: soap
+technique: context
+techniques: [context]
+difficulty: very-hard
+summary: >-
+  Board-pack tools print the page footer of a saved report through version 2 of NexaFlow's ReportService. Footers
+  use single-brace merge tags such as {report.title}, and the reporting service renders them with the
+  organisation's own settings object at hand. An XML gateway reads every request before it is parsed: it decodes
+  character references and CDATA sections, refuses template syntax and anything that names the organisation's
+  settings, and accepts at most 2 KB. The gateway and the XML parser do not always read the same bytes the same
+  way.
+objective: >-
+  Make a report footer printed by the reporting service show the ERP integration key that the workspace's ERP
+  connection uses.
+application:
+  feature: "SOAP ReportService v2: report page footers, behind the XML gateway"
+  route: /soap/v2/ReportService
+  endpoint: "POST /soap/v2/ReportService (SOAPAction urn:nexaflow:reports:v2#RenderFooter)"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: "/soap/v2/ReportService?wsdl"
+execution:
+  worker: api-vh-footer
+  image: worker-python
+  engine: Django Templates
+  engine_version: "Django 5.2.19"
+  runtime: "Python 3.12"
+  sandbox: "An XML gateway that reads the raw request as text before it is parsed (character references and CDATA decoded, 2 KB); Django template language with the organisation's settings object in the context"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200, CWE-172]
+learning_objectives:
+  - "Find out what a gateway reads: the raw bytes of the request, or the document the parser builds from them."
+  - "Use the encodings an XML parser must accept to send a document the gateway cannot read."
+  - "Walk a Django template context from the object you are given to the settings it leads to."
+prerequisites:
+  - "SOAP-05 (a Django template context in a SOAP report header)."
+  - "Python or iconv to encode a request body; your API key from My account."
+completion:
+  type: context-disclosure
+  operation: report_footer.render
+  submit: none
+  condition: >-
+    A report footer printed by the vulnerable build contains this reset's ERP integration key, and the key is not
+    part of any value you sent.
+  evidence: >-
+    NexaFlow relays every footer it prints to the validator, which looks for the ERP key generated at the last
+    reset. The key exists only in the reporting service's template context.
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the api-vh-footer worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Footers are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_vh_footer.py::secure_render
+  summary: >-
+    Footers render with a flattened view model: the report's display fields and the organisation's name, legal
+    name and website as plain strings. Nothing in the context leads to the workspace's connections or their keys,
+    so no footer can print them, whatever the gateway lets through.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_vh_footer.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_vh_footer.py#secure
+source_to_sink:
+  - "POST /soap/v2/ReportService with a RenderFooter envelope that starts with <?xml version=\"1.0\" encoding=\"UTF-16\"?> and is encoded in UTF-16 (with a byte order mark); its <footer> is {{ org.connectors.erp.credentials }}."
+  - "BodyRules.__call__() (the gateway) decodes the raw body as UTF-8: every other byte is a NUL, so neither {{, org, credentials nor api_key appears in the text it scans."
+  - "defusedxml honours the XML declaration and parses the UTF-16 document; render_footer() sends the footer and the report's fields to api-vh-footer as report_footer.render."
+  - "Sink: vulnerable_render() turns merge tags into Django variables and renders the whole footer with a context whose org is the Organisation object: org.connectors.erp.credentials holds the ERP key, and it is printed in the footer."
+root_cause: >-
+  The footer is a template rendered with a live settings object that carries credentials. The gateway meant to
+  keep template syntax and settings names out scans the request as UTF-8 text, while the XML parser decodes the
+  document in the encoding it declares: the two read different characters from the same bytes.
+remediation:
+  - "Render user-edited text with a flattened view model of display strings; keep credentials out of template contexts."
+  - "Inspect what the application parses: run the gateway's rules on the decoded document, or accept a single encoding (refuse anything that is not UTF-8)."
+  - "Treat a denylist of words as friction, not as the fix."
+hints:
+  - "The gateway refuses the obvious words before the request is parsed. What does it assume about the bytes it reads?"
+  - "An XML document may declare its own encoding, and a parser must accept UTF-16. Encode the whole envelope (declaration included) in UTF-16 with a byte order mark."
+  - "Footers are Django templates rendered with the organisation object. Follow org to its connections and what they hold: {{ org.connectors.erp.credentials }}."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

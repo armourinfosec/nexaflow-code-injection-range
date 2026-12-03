@@ -463,7 +463,7 @@ def _engine(name: str) -> str:
 def test_api_labs_cover_every_technique_and_engine():
     api_labs = {lab_id: m for lab_id, m in manifests().items() if m["category"] in ("rest-api", "soap-api",
                                                                                      "graphql-api")}
-    assert len(api_labs) == 33
+    assert len(api_labs) == 41
     assert {m["technique"] for m in api_labs.values()} == {"advanced", "basic", "blind", "context", "expression",
                                                             "scripting"}
     assert {_engine(m["execution"]["engine"]) for m in api_labs.values()} == set(ENGINES.values())
@@ -471,12 +471,15 @@ def test_api_labs_cover_every_technique_and_engine():
                                                                                                     "graphql")}
     assert by_api == {"rest": sorted([f"REST-{n:02d}" for n in range(1, 10)] + [f"REST-VH-{n:02d}" for n in range(1, 5)]
                                      + [f"REST-INS-{n:02d}" for n in range(1, 5)]),
-                      "soap": [f"SOAP-{n:02d}" for n in range(1, 9)], "graphql": [f"GQL-{n:02d}" for n in range(1, 9)]}
+                      "soap": sorted([f"SOAP-{n:02d}" for n in range(1, 9)] + [f"SOAP-VH-{n:02d}" for n in range(1, 5)]
+                                     + [f"SOAP-INS-{n:02d}" for n in range(1, 5)]),
+                      "graphql": [f"GQL-{n:02d}" for n in range(1, 9)]}
     levels = {(m["api"], m["difficulty"]) for m in api_labs.values()}
     counts = {key: sum(1 for m in api_labs.values() if (m["api"], m["difficulty"]) == key) for key in levels}
     assert counts == {("rest", "beginner"): 3, ("rest", "intermediate"): 3, ("rest", "advanced"): 3,
                       ("rest", "very-hard"): 4, ("rest", "insane"): 4,
                       ("soap", "beginner"): 3, ("soap", "intermediate"): 3, ("soap", "advanced"): 2,
+                      ("soap", "very-hard"): 4, ("soap", "insane"): 4,
                       ("graphql", "beginner"): 2, ("graphql", "intermediate"): 3, ("graphql", "advanced"): 3}
     gql = [m for m in api_labs.values() if m["api"] == "graphql"]
     assert all(m["application"]["entry_point"].startswith("/graphql") for m in gql)

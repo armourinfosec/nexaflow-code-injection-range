@@ -26,6 +26,7 @@
         {% if can('customers.view') %}{{ nav('customers.index', 'Customers', 'building', 'customers.') }}{% endif %}
         {% if can('invoices.view') %}{{ nav('invoices.index', 'Invoices', 'invoice', 'invoices.') }}{% endif %}
         {% if can('pricing.view') %}{{ nav('pricing.index', 'Pricing rules', 'tag', 'pricing.') }}{% endif %}
+        {% if can('pricing.edit') %}{{ nav('rate_cards.index', 'Partner rate cards', 'list', 'rate_cards.') }}{% endif %}
         {% if can('invoices.edit') %}{{ nav('dunning.index', 'Dunning letters', 'clock', 'dunning.') }}{% endif %}
       </div>
       {% endif %}
@@ -40,6 +41,7 @@
       <div class="nav-group"><div class="nav-label">Operations</div>
         {% if can('workflows.view') %}{{ nav('workflows.index', 'Workflows', 'flow', 'workflows.') }}{% endif %}
         {{ nav('approvals.index', 'Approvals', 'approve', 'approvals.', badge=nav_counts.get('approvals') or None) }}
+        {% if can('workflows.edit') %}{{ nav('approval_integrations.index', 'Approval integrations', 'server', 'approval_integrations.') }}{% endif %}
         {% if can('support.view') %}{{ nav('support.tickets', 'Support', 'chat', 'support.', badge=nav_counts.get('tickets') or None) }}{% endif %}
         {% if can('reports.view') %}{{ nav('reports.index', 'Reports', 'list', 'reports.') }}{% endif %}
         {% if can('reports.edit') %}{{ nav('export_templates.index', 'Export templates', 'download', 'export_templates.') }}{% endif %}
@@ -47,8 +49,10 @@
       {% if can('layouts.edit') or can('automation.view') or can('users.view') %}
       <div class="nav-group"><div class="nav-label">Administration</div>
         {% if can('layouts.edit') %}{{ nav('admin.layouts', 'Document layouts', 'layers', 'admin.layout') }}{% endif %}
+        {% if can('layouts.edit') %}{{ nav('contract_layouts.index', 'Contract layouts', 'file', 'contract_layouts.') }}{% endif %}
         {% if can('automation.view') %}{{ nav('admin.automations', 'Automation', 'zap', 'admin.automation', badge=nav_counts.get('automation') or None) }}{% endif %}
         {% if can('automation.edit') %}{{ nav('automation_imports.index', 'Partner automations', 'convert', 'automation_imports.') }}{% endif %}
+        {% if can('automation.edit') %}{{ nav('partner_triggers.index', 'Partner triggers', 'zap', 'partner_triggers.') }}{% endif %}
         {% if can('users.view') %}{{ nav('admin.users', 'Users & roles', 'users') }}{% endif %}
         {% if can('audit.view') %}{{ nav('admin.audit', 'Audit log', 'shield') }}{% endif %}
         {% if can('settings.edit') %}{{ nav('admin.settings', 'Settings', 'sliders') }}{% endif %}

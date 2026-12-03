@@ -1,0 +1,89 @@
+id: api-soap-vh-rating-nfkc
+number: 50
+code: SOAP-VH-04
+title: "Rating v2: identifiers the firewall cannot read"
+category: soap-api
+api: soap
+technique: expression
+techniques: [expression]
+difficulty: very-hard
+summary: >-
+  Version 2 of RatingService evaluates the deal desk's discount formulas, as version 1 did, with Python's eval()
+  and no builtins. The request policy that version 1 applied to the raw bytes has been replaced by an XML gateway
+  that reads the parsed message: character references and CDATA sections are decoded before its rules run, and
+  any value containing double underscores or the usual names of Python's dangerous functions is refused, as is
+  any value over 400 characters. The gateway compares the text it reads; Python reads identifiers its own way.
+objective: >-
+  Make a discount quote return this reset's node token, which only exists in a file on the rating service.
+application:
+  feature: "SOAP RatingService v2: discount formulas for quotes, behind the XML gateway"
+  route: /soap/v2/RatingService
+  endpoint: "POST /soap/v2/RatingService (SOAPAction urn:nexaflow:rating:v2#QuoteDiscountV2)"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: "/soap/v2/RatingService?wsdl"
+execution:
+  worker: api-vh-rating
+  image: worker-python
+  engine: "Python eval()"
+  engine_version: "CPython 3.12"
+  runtime: "Python 3.12"
+  sandbox: "An XML gateway in front of the service (parsed values, a case-insensitive denylist, 400 characters a value, no normalisation); eval() with {'__builtins__': {}} and min, max, round, abs"
+cwe:
+  primary: CWE-95
+  related: [CWE-94, CWE-176, CWE-184]
+learning_objectives:
+  - "Confirm that a gateway reads the parsed message: the character-reference trick of SOAP-06 no longer works."
+  - "Learn how the Python parser normalises identifiers, and why a text denylist and the interpreter disagree about what a name is."
+  - "Walk from a literal to a module's builtins when __builtins__ is empty, without writing the words the gateway refuses."
+prerequisites:
+  - "SOAP-06 (Python eval() behind a request policy)."
+  - "A way to type or encode Unicode characters in an XML request; your API key from My account."
+completion:
+  type: node-token
+  operation: rating.quote_v2
+  submit: none
+  condition: >-
+    A discount quote evaluated by the vulnerable build returns this reset's node token for api-vh-rating, and the
+    token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every quote (your formula and the result) to the validator, which looks for this reset's node
+    token. The token exists only in a file on the rating service.
+reset:
+  procedure:
+    - "The api-vh-rating worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Quotes are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_vh_rating.py::secure_quote
+  summary: >-
+    Formulas are parsed with ast and evaluated by DiscountFormula, an interpreter that allows only numbers,
+    strings, the quote's fields, arithmetic, comparisons, conditional expressions and min, max, round and abs.
+    Attribute access other than customer.segment, customer.region and customer.years is refused, so no spelling
+    of a name reaches an object's internals.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_vh_rating.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_vh_rating.py#secure
+source_to_sink:
+  - "POST /soap/v2/RatingService (QuoteDiscountV2) with a <formula> written with U+FF3F FULLWIDTH LOW LINE after an ASCII underscore and with fullwidth letters: [c for c in ()._＿class_＿._＿base_＿._＿ｓubclasses_＿() if c._＿name_＿ == 'catch_warnings'][0]()._module._＿ｂuiltins_＿['op'+'en']('/srv/worker/secrets/node-token').read()."
+  - "MessageRules.screen() (rule set RT2, normalise=False) looks for __, import, open, eval, exec, getattr, subclasses, globals and builtins in the parsed text: none of them is there as written."
+  - "quote_discount_v2() sends the formula and the quote to api-vh-rating as rating.quote_v2."
+  - "Sink: vulnerable_quote() compiles the formula with compile() and eval(): the Python parser normalises every identifier with NFKC (PEP 3131), so _＿class_＿ is __class__, and the walk reaches open() and the node token."
+root_cause: >-
+  The formula is evaluated with eval(), and an empty __builtins__ is not a sandbox: every object still leads to
+  the interpreter's classes and modules. The gateway tries to make that safe by refusing spellings, but Python
+  compares identifiers after Unicode normalisation, so the same name has many spellings.
+remediation:
+  - "Never eval() user formulas: parse them and evaluate an allowlisted grammar (ast plus an interpreter)."
+  - "If text must be filtered, filter what the consumer will see: normalise exactly as it does (NFKC for Python identifiers), and prefer allowlists."
+  - "Keep secrets such as node tokens off any host that evaluates user input."
+hints:
+  - "The gateway decodes the XML before it checks, so character references do not help this time. What does Python do with an identifier before it looks it up?"
+  - "PEP 3131: identifiers are normalised with NFKC. Which characters normalise to an underscore or a letter, and which may start an identifier?"
+  - "An identifier must start with a letter or an ASCII underscore; fullwidth underscores and letters may follow. Strings are not normalised: build refused words in strings with +."
+  - "From () to object to its subclasses: warnings.catch_warnings instances keep a reference to a module whose builtins have open()."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

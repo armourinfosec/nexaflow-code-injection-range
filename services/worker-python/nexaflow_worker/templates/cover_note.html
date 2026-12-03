@@ -1,0 +1,28 @@
+<div class="nf-cover-note" style="font-family:Georgia,'Times New Roman',serif;color:#1f2933;max-width:720px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:44px 52px;font-size:14px;line-height:1.6">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+    <tr>
+      <td style="vertical-align:top">
+        <div style="font-size:20px;font-weight:700;color:#0f766e;letter-spacing:-0.01em">{{ org.name }}</div>
+        <div style="color:#52606d;font-size:12px">{{ org.address }}<br>{{ org.support_email }}{% if org.website %} &middot; {{ org.website }}{% endif %}</div>
+      </td>
+      <td style="vertical-align:top;text-align:right;color:#52606d;font-size:12px">
+        {{ letter.date }}<br>Our ref. {{ letter.reference }}
+      </td>
+    </tr>
+  </table>
+
+  <div class="nf-cover-note-recipient" style="margin-top:34px">
+    {% if customer.contact_name %}{{ customer.contact_name }}<br>{% endif %}{{ customer.name }}<br>{{ customer.address_line1 }}<br>{{ customer.city }} {{ customer.postcode }}<br>{{ customer.country }}
+  </div>
+
+  <p class="nf-cover-note-label" style="margin-top:30px;color:#52606d;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">Cover note</p>
+  <p class="nf-cover-note-subject" style="font-weight:700">{{ subject }}</p>
+  <p>Dear {{ customer.contact_name or "Sir or Madam" }},</p>
+  <div class="nf-cover-note-body">{{ note }}</div>
+  <p class="nf-cover-note-closing" style="margin-top:26px">Kind regards,</p>
+  <p class="nf-cover-note-signature" style="margin-top:30px">{{ sender.full_name }}<br><span style="color:#52606d">{{ sender.title }}</span><br>{{ sender.company }}<br><span style="color:#52606d">{{ sender.email }}</span></p>
+
+  <div style="margin-top:40px;padding-top:12px;border-top:1px solid #e3e8ee;color:#829ab1;font-size:11px;text-align:center;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+    {{ org.legal_name }}{% if org.vat_number %} &middot; VAT {{ org.vat_number }}{% endif %}
+  </div>
+</div>

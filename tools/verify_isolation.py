@@ -28,6 +28,8 @@ WORKERS = {
     "api-gql-document", "api-gql-routing", "api-gql-transform",
     "api-vh-dialect", "api-vh-dry-run", "api-vh-routing", "api-vh-automation", "api-ins-pricing",
     "api-ins-exports", "api-ins-ledger", "api-ins-automation",
+    "api-vh-cover-note", "api-vh-footer", "api-vh-digest", "api-vh-rating", "api-ins-contracts", "api-ins-bridge",
+    "api-ins-rate-cards", "api-ins-triggers",
 }
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 

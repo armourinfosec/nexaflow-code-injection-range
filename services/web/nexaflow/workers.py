@@ -83,6 +83,25 @@ SERVICES = {
     "signed_automation.import": "api-ins-automation",
     "signed_automation.list": "api-ins-automation",
     "signed_automation.dry_run": "api-ins-automation",
+    # SOAP version 2 services and the contract, approval, rate-card and trigger services
+    "cover_note.render": "api-vh-cover-note",
+    "report_footer.render": "api-vh-footer",
+    "digest.queue": "api-vh-digest",
+    "rating.quote_v2": "api-vh-rating",
+    "contract.approval_check": "api-ins-contracts",
+    "contract_layout.upload": "api-ins-contracts",
+    "contract_layout.list": "api-ins-contracts",
+    "contract.render_countersigned": "api-ins-contracts",
+    "approval.notice_preview": "api-ins-bridge",
+    "approval.bridge_route": "api-ins-bridge",
+    "rate_card.validate": "api-ins-rate-cards",
+    "rate_card.import": "api-ins-rate-cards",
+    "rate_card.list": "api-ins-rate-cards",
+    "rate_card.quote": "api-ins-rate-cards",
+    "trigger.describe": "api-ins-triggers",
+    "trigger.register": "api-ins-triggers",
+    "trigger.list": "api-ins-triggers",
+    "trigger.fire": "api-ins-triggers",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
@@ -91,7 +110,9 @@ TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0
             "rule.evaluate": 8.0, "webhook.test": 8.0, "api.soap.rating": 8.0, "api.soap.transform": 8.0,
             "api.gql.columns": 8.0, "api.gql.routing": 8.0, "api.gql.transform": 8.0,
             "routing.rule_test": 8.0, "automation_bundle.dry_run": 8.0, "quote.simulate": 8.0,
-            "ledger.custom_view": 8.0, "form.rule_test": 8.0, "signed_automation.dry_run": 8.0}
+            "ledger.custom_view": 8.0, "form.rule_test": 8.0, "signed_automation.dry_run": 8.0,
+            "digest.queue": 12.0, "rating.quote_v2": 8.0, "contract.approval_check": 8.0,
+            "approval.bridge_route": 8.0, "rate_card.quote": 8.0, "trigger.describe": 8.0, "trigger.fire": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

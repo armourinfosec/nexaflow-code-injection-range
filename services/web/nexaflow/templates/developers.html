@@ -96,8 +96,9 @@ const page = await client.ledger({ limit: 20 });</pre>
 <section class="card flush"><div class="card-head pad"><h2>SOAP services</h2></div>
   <table class="table compact" id="soap-service-list"><thead><tr><th>Service</th><th>Protocols</th><th>Operations</th><th>WSDL</th></tr></thead><tbody>
     {% for s in soap_services %}
-    <tr><td><strong>{{ s.name }}</strong><div class="muted small">{{ s.purpose }}</div></td><td class="small">{{ s.protocols }}</td>
-      <td class="mono small">{{ s.operations|join(", ") }}</td><td class="small"><a href="/soap/{{ s.name }}?wsdl">/soap/{{ s.name }}?wsdl</a></td></tr>
+    {% set address = s.path or s.name %}
+    <tr><td><strong>{{ s.name }}</strong>{% if s.version %} <span class="pill">{{ s.version }}</span>{% endif %}<div class="muted small">{{ s.purpose }}</div></td><td class="small">{{ s.protocols }}</td>
+      <td class="mono small">{{ s.operations|join(", ") }}</td><td class="small"><a href="/soap/{{ address }}?wsdl">/soap/{{ address }}?wsdl</a></td></tr>
     {% endfor %}
   </tbody></table>
 </section>

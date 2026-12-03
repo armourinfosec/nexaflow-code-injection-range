@@ -1,0 +1,107 @@
+id: api-soap-ins-rate-cards
+number: 53
+code: SOAP-INS-03
+title: "Partner rate cards: a fault oracle to a stored formula"
+category: soap-api
+api: soap
+technique: expression
+techniques: [blind, expression]
+difficulty: insane
+summary: >-
+  Distribution partners send NexaFlow rate cards: price tiers with a discount formula each. Finance imports them,
+  and the rating service accepts a card only when it carries the key the service issued to that partner. Quoting
+  with an imported card is documented; checking a card before it is imported is not, though the WSDL knows how.
+  RatingService still sits behind the request policy that refuses code-like words. No single step gets you to the
+  rating service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the rating service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "SOAP RatingService (partner rate cards) and Sales & billing → Partner rate cards"
+  route: /soap/RatingService
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: "/soap/RatingService?wsdl"
+execution:
+  worker: api-ins-rate-cards
+  image: worker-python
+  engine: "Jinja2 sandbox + Python eval()"
+  engine_version: "Jinja2 3.1.6; CPython 3.12 eval()"
+  runtime: "Python 3.12"
+  sandbox: "Card checks: Jinja2's SandboxedEnvironment, valid or a fault; quotes: eval() with {'__builtins__': {}} and min, max, round, abs; the request policy in front of RatingService"
+cwe:
+  primary: CWE-95
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "The WSDL holds an operation the documentation leaves out."
+    via: soap
+    feature: "a WSDL-only operation"
+  - step: "It answers valid or a fault, and what it renders can see the partner's key."
+    via: soap
+    technique: blind
+  - step: "The key is what makes an imported rate card acceptable."
+    via: page
+    feature: "partner rate card imports"
+  - step: "Quotes evaluate the stored card's formula, which never passes the request policy."
+    via: soap
+    technique: expression
+learning_objectives:
+  - "Compare a service's WSDL with its documentation and find what is left out."
+  - "Turn the difference between a fault and a normal answer into a one-bit oracle, and extract a key with ordered comparisons."
+  - "Use a page feature to store a payload that a request filter never sees (second-order injection)."
+  - "Escape eval() with empty builtins through the object graph."
+prerequisites:
+  - "SOAP-04 (a fault is an answer) and SOAP-06 (Python eval() behind a request policy)."
+  - "Python 3 or another scripting language for the search; your API key from My account."
+completion:
+  type: node-token
+  operation: rate_card.quote
+  submit: none
+  condition: >-
+    A quote with a rate card evaluated by the vulnerable build returns this reset's node token for
+    api-ins-rate-cards, and the token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every rate card quote (the card id and the result) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the rating service; the partner keys are derived from
+    it per reset and never reveal it.
+reset:
+  procedure:
+    - "The api-ins-rate-cards workspace is wiped (the imported rate cards with it), a new node token is written and the executor restarts: the partner keys change with it; the mode is kept."
+    - "The lab's observations are cleared. Rate cards are kept by the rating service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_ins_rate_cards.py::secure_quote
+  summary: >-
+    Both injection steps are fixed. Card descriptions render in an ImmutableSandboxedEnvironment with the
+    partner's code and name only, so no description can test the partner's key (secure_validate). Every card's
+    formulas, imported with a valid key or not, are evaluated by DiscountFormula, the allowlist interpreter
+    (secure_quote): a partner key says where a card comes from, not that its formulas are safe. Imports and key
+    checks are unchanged.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_ins_rate_cards.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_ins_rate_cards.py#secure
+source_to_sink:
+  - "GET /soap/RatingService?wsdl lists ValidateRateCard; the Developers page documents GetCustomerRating, QuoteDiscount and QuoteWithRateCard only."
+  - "ValidateRateCard with <partnerCode>KRP-NORD</partnerCode> and <description>{% if partner.key >= '8' %}{{ 1 // 0 }}{% endif %}</description> passes the request policy (no __, import or open() and goes to api-ins-rate-cards as rate_card.validate; vulnerable_validate() renders it in a SandboxedEnvironment whose partner holds the key: a fault when the condition holds, <valid>true</valid> otherwise."
+  - "Sales & billing → Partner rate cards (pricing.edit): POST /pricing/rate-cards with a CSV whose partner_key column is the key goes to api-ins-rate-cards as rate_card.import, which stores the card and its formula column."
+  - "QuoteWithRateCard with the card id: NexaFlow sends only the id and the quote to api-ins-rate-cards as rate_card.quote, so the request policy never sees the stored formula."
+  - "Sink: vulnerable_quote() evaluates the tier's formula with eval() and empty builtins: ().__class__.__base__.__subclasses__() leads to catch_warnings, its module's builtins and open(), and the quote returns the node token."
+root_cause: >-
+  Two injection points in one service. A partner's key sits in the context of a sandboxed check whose fault still
+  leaks it, and the key is all an import checks before the card's formulas are stored and later evaluated with
+  eval(). The request policy only reads requests; a stored formula is never a request.
+remediation:
+  - "Keep secrets out of every template context, sandboxed or not; a fault is an answer."
+  - "Evaluate stored formulas with an allowlist interpreter, whoever supplied them."
+  - "Filter, or better parse, data where it is used, not only where it arrives."
+hints:
+  - "Compare the RatingService WSDL with the operations on the Developers page."
+  - "The card check answers valid or a fault, and its description can name the partner. Make it fail only when a comparison holds: {% if ... %}{{ 1 // 0 }}{% endif %}. Binary search the key with >=."
+  - "Import a card for that partner on Sales & billing → Partner rate cards, with the key in every row, and put your formula in the discount_formula column."
+  - "Quotes with the card evaluate the formula with eval() and no builtins, and the request policy never sees it: from () to object's subclasses to catch_warnings and open()."
+regression_test: tests/e2e/test_hard_soap_labs.py
+walkthrough: walkthrough.md

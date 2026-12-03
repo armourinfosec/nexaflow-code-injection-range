@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Partner rate cards{% endblock %}
+{% block header %}{{ page_head("Partner rate cards", crumbs=[("Pricing rules", url_for('pricing.index'))], sub="Price tiers and discount formulas agreed with distribution partners. The rating service keeps them and quotes with them.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="rate-card-list"><div class="card-head pad"><h2>Rate cards</h2><span class="muted small">Quote with RatingService QuoteWithRateCard</span></div>
+      {% if cards is none %}<div class="pad">{{ alert('error', 'The rating service is temporarily unavailable.') }}</div>
+      {% elif not cards %}<p class="pad muted">No partner rate cards imported yet. Quotes use the standard discount rules.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Partner</th><th>Tiers</th><th>Imported</th></tr></thead><tbody>
+      {% for c in cards %}<tr><td class="mono small">{{ c.id }}</td><td>{{ c.name }}</td><td>{{ c.partner_name }} <span class="muted small mono">{{ c.partner_code }}</span></td><td>{{ c.tiers }}</td><td class="muted small">{{ c.imported_by }} · {{ c.imported_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Import a rate card</h2></div>
+      <form class="form" method="post" action="{{ url_for('rate_cards.import_card') }}" id="rate-card-form">{{ csrf() }}
+        <label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>CSV file<textarea name="csv" rows="8" class="code short">{{ form.get('csv') or example }}</textarea></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('upload') }} Import</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Partners</h3>
+    {% if partners %}<table class="table compact"><tbody>{% for p in partners %}<tr><td class="mono small">{{ p.code }}</td><td class="small">{{ p.name }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+    <p class="small">Each partner sends its rate card as a CSV file with the columns <code>partner_code</code>, <code>partner_key</code>, <code>tier</code>, <code>min_quantity</code> and <code>discount_formula</code>. The partner key on every row must match the key the rating service issued to that partner.</p>
+    <p class="muted small">Partner keys: <span class="mono">●●●●●●●●</span> (issued and held by the rating service).</p>
+    <h3>Formulas</h3><p class="small">The tier with the highest minimum quantity the order reaches applies. Formulas use <code>subtotal</code>, <code>quantity</code>, <code>customer.segment</code>, <code>customer.region</code> and <code>customer.years</code>, like the deal-desk formulas.</p></aside>
+</div>
+{% endblock %}

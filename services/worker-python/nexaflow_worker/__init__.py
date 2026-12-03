@@ -25,4 +25,8 @@ LAB_MODULES = (
     "api_vh_dry_run",
     "api_ins_partner_pricing",
     "api_ins_signed_exports",
+    "api_vh_cover_note",
+    "api_vh_footer",
+    "api_vh_rating",
+    "api_ins_rate_cards",
 )

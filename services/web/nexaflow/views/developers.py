@@ -10,6 +10,7 @@ from ..auth import login_required
 bp = Blueprint("developers", __name__)
 
 # The SOAP services and the operations documented for integrators (each WSDL describes its service in full).
+# Version 2 services live under /soap/v2/<Service> (`path`).
 SOAP_SERVICES = [
     {"name": "DocumentService", "protocols": "SOAP 1.1, SOAP 1.2", "purpose": "Customer documents",
      "operations": ["ListDocuments", "GetDocument"]},
@@ -18,11 +19,22 @@ SOAP_SERVICES = [
     {"name": "ReportService", "protocols": "SOAP 1.1", "purpose": "Saved reports and their headers",
      "operations": ["ListReports", "RenderHeader"]},
     {"name": "RatingService", "protocols": "SOAP 1.1", "purpose": "Customer ratings and discount formulas",
-     "operations": ["GetCustomerRating", "QuoteDiscount"]},
+     "operations": ["GetCustomerRating", "QuoteDiscount", "QuoteWithRateCard"]},
     {"name": "ContractService", "protocols": "SOAP 1.1, WS-Security UsernameToken",
-     "purpose": "Contract clause library", "operations": ["ListClauses", "RenderClause"]},
+     "purpose": "Contract clause library and the contracts office",
+     "operations": ["ListClauses", "RenderClause", "GetContractsOffice"]},
     {"name": "AutomationService", "protocols": "SOAP 1.1", "purpose": "Event records and transform pipelines",
-     "operations": ["ListEvents", "RunTransforms"]},
+     "operations": ["ListEvents", "RunTransforms", "FireTrigger"]},
+    {"name": "ApprovalService", "protocols": "SOAP 1.1", "purpose": "Purchase approvals for ERP and procurement",
+     "operations": ["ListApprovals"]},
+    {"name": "DocumentService", "path": "v2/DocumentService", "version": "4.0", "protocols": "SOAP 1.1",
+     "purpose": "Customer documents and cover notes", "operations": ["ListDocuments", "RenderCoverNote"]},
+    {"name": "TemplateService", "path": "v2/TemplateService", "version": "3.0", "protocols": "SOAP 1.1",
+     "purpose": "The approvals digest", "operations": ["GetDigestSchedule", "QueueDigest"]},
+    {"name": "ReportService", "path": "v2/ReportService", "version": "3.0", "protocols": "SOAP 1.1",
+     "purpose": "Saved reports and their page footers", "operations": ["ListReports", "RenderFooter"]},
+    {"name": "RatingService", "path": "v2/RatingService", "version": "2.0", "protocols": "SOAP 1.1",
+     "purpose": "Customer ratings and discount formulas", "operations": ["GetCustomerRating", "QuoteDiscountV2"]},
 ]
 
 

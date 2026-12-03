@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 46 hands-on server-side template injection and code injection labs, 17 of them through its REST API, 8 through its SOAP services and 8 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 54 hands-on server-side template injection and code injection labs, 17 of them through its REST API, 16 through its SOAP services and 8 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -19,7 +19,7 @@
 This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
 through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
-inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 17 in its REST API, 8 in
+inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 17 in its REST API, 16 in
 its SOAP integration services and 8 in its GraphQL API, on five levels from Beginner to Insane.
 
 | Interface | URL | Purpose |
@@ -32,7 +32,7 @@ the labs lives in the Academy.
 
 ## Quick start
 
-Requirements: Docker Engine **28+** with the Compose plugin, about 4 GB of free RAM and 3 GB of disk, and
+Requirements: Docker Engine **28+** with the Compose plugin, about 5 GB of free RAM and 3 GB of disk, and
 internet access while the images build.
 
 ```bash
@@ -116,7 +116,8 @@ technique its chain uses).
 
 ### SOAP API
 
-Like the REST labs, each SOAP lab names the technique it teaches.
+Like the REST labs, each SOAP lab names the technique it teaches (an Insane lab names every technique its chain
+uses).
 
 | # | Code | Lab | Technique | Level | Engine / runtime | CWE |
 |---|---|---|---|---|---|---|
@@ -128,6 +129,14 @@ Like the REST labs, each SOAP lab names the technique it teaches.
 | 28 | SOAP-06 | SOAP discount formulas: a request policy that reads the bytes, not the XML | Expression evaluation | Intermediate | Python `eval` | CWE-95 |
 | 29 | SOAP-07 | SOAP contract clauses: the WS-Security username on the signature line | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
 | 30 | SOAP-08 | SOAP transform pipelines: the step kind kept for old pipelines | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+| 47 | SOAP-VH-01 | Cover notes: an attachment the XML firewall never reads | Basic SSTI | Very Hard | Jinja2 | CWE-1336 |
+| 48 | SOAP-VH-02 | Report footers: an envelope in another encoding | Template context | Very Hard | Django Templates | CWE-1336 |
+| 49 | SOAP-VH-03 | Digest queue: the same answer, a different time | Blind SSTI | Very Hard | Twig | CWE-1336 |
+| 50 | SOAP-VH-04 | Rating v2: identifiers the firewall cannot read | Expression evaluation | Very Hard | Python `eval` | CWE-95 |
+| 51 | SOAP-INS-01 | Countersigned contracts: a yes/no condition to a trusted layout | Blind SSTI, Advanced SSTI | Insane | SpEL, FreeMarker (Java) | CWE-1336 |
+| 52 | SOAP-INS-02 | Approval bridge: a notice template to a service account | Template context, Expression evaluation | Insane | FreeMarker, SpEL (Java) | CWE-917 |
+| 53 | SOAP-INS-03 | Partner rate cards: a fault oracle to a stored formula | Blind SSTI, Expression evaluation | Insane | Jinja2 sandbox, Python `eval` | CWE-95 |
+| 54 | SOAP-INS-04 | Partner triggers: a trigger description to a trusted script | Template context, Scripting interfaces | Insane | Node.js `vm` | CWE-94 |
 
 ### GraphQL API
 
@@ -144,18 +153,18 @@ Each GraphQL lab names its technique too.
 | 37 | GQL-07 | Approval routing: a SpEL condition through a mutation | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
 | 38 | GQL-08 | Automation preview: a custom scalar that takes more than a name | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 
-Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 4 Very Hard · 4 Insane (46 labs: 13 in NexaFlow's pages, 17
-in its REST API, 8 in its SOAP services, 8 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 8 Very Hard · 8 Insane (54 labs: 13 in NexaFlow's pages, 17
+in its REST API, 16 in its SOAP services, 8 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 ### Very Hard and Insane
 
-- **Very Hard**: one technique behind layered defences, as a hardened product has them: an API firewall that
-  normalises and screens every value, a second template dialect, an answer that is only a status code, a type
-  allowlist or a hardened `vm` context. The way past them is the API itself: a header, a retired version, another
-  content type, a merge patch.
-- **Insane**: a chain of four steps, each needing what the one before it gave, across at least two techniques,
-  through the REST API and NexaFlow's pages. Finding the way in is part of it, and only the last step reveals the
-  objective.
+- **Very Hard**: one technique behind layered defences, as a hardened product has them: an API firewall or an
+  XML gateway that normalises and screens every value, a second template dialect, an answer that is only a status
+  code or only a delay, a type allowlist or a hardened `vm` context. The way past them is the API itself: a header,
+  a retired version, another content type, a merge patch, the way a SOAP message is packaged or encoded.
+- **Insane**: a chain of three or four steps, each needing what the one before it gave, across at least two
+  techniques, through the REST API or the SOAP services and NexaFlow's pages. Finding the way in is part of it, and
+  only the last step reveals the objective.
 
 Both are solvable the same way every time, without guessing or brute force. Each one's walkthrough ends with a
 reference solution script (`labs/<id>/solution.py`, Python 3 standard library) that solves it in seconds and stops
@@ -210,6 +219,11 @@ NexaFlow on the same port. Each service publishes a WSDL; the Developers page li
 | RatingService | `/soap/RatingService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/RatingService?wsdl` |
 | ContractService | `/soap/ContractService` | SOAP 1.1, WS-Security UsernameToken | `http://127.0.0.1:8580/soap/ContractService?wsdl` |
 | AutomationService | `/soap/AutomationService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/AutomationService?wsdl` |
+| ApprovalService | `/soap/ApprovalService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/ApprovalService?wsdl` |
+| DocumentService 4.0 | `/soap/v2/DocumentService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/DocumentService?wsdl` |
+| TemplateService 3.0 | `/soap/v2/TemplateService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/TemplateService?wsdl` |
+| ReportService 3.0 | `/soap/v2/ReportService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/ReportService?wsdl` |
+| RatingService 2.0 | `/soap/v2/RatingService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/RatingService?wsdl` |
 
 The services are document/literal. A SOAP 1.1 request is sent as `text/xml` with a `SOAPAction` header, a
 SOAP 1.2 request as `application/soap+xml` with an `action` parameter; errors are SOAP faults. The same API key
@@ -229,7 +243,9 @@ EOF
 ```
 
 Envelopes are parsed with defusedxml: a document type declaration or an entity is answered with a fault. The
-SOAP handlers only read the request elements and hand the values to the lab's worker, like the REST API.
+SOAP handlers only read the request elements and hand the values to the lab's worker, like the REST API. The
+version 2 services (under `/soap/v2/`) sit behind an XML firewall, which answers a `Client` fault naming the rule
+(also in the `X-Firewall-Rule` header) and passes nothing on.
 
 ### GraphQL
 
@@ -276,7 +292,7 @@ Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue r
                           (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
                            published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
                            service)                                          ├─► rules-forms  automation-runner      (Node.js)
-                                                                             └─► api-* (the 17 REST, 8 SOAP and 8 GraphQL API labs, same four images)
+                                                                             └─► api-* (the 17 REST, 16 SOAP and 8 GraphQL API labs, same four images)
 ```
 
 - **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export, automation
@@ -306,24 +322,24 @@ This runs every suite against a separate, throwaway copy of the range and remove
 - the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
   starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
   counts every runner's results correctly;
-- the regression suites of the four worker images: 95 Python, 86 PHP, 88 Java and 56 Node.js tests. They
+- the regression suites of the four worker images: 110 Python, 91 PHP, 120 Java and 59 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (52, including the solve notification) and NexaFlow (160, including the REST API,
+- the validator (30), Academy (54, including the solve notification) and NexaFlow (227, including the REST API,
   the SOAP services and the GraphQL API) suites;
-- a host-side isolation inspection (821 checks across 52 containers);
-- 299 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+- a host-side isolation inspection (957 checks across 60 containers);
+- 364 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
   every lab through the real NexaFlow routes, REST API, SOAP services and GraphQL API and confirm the validator
   marks it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
   working), run each Very Hard and Insane lab's solution script against both builds (and check that the patched
   build stops an Insane chain at each injection step, even with the secret an earlier step would give), probe
   isolation from inside the Python, Node.js, PHP and Java runtimes, check the API's keys, documents, XML parsing,
-  method override, rate limits, batches and firewall, the SOAP services' WSDLs, versions, actions, faults and
-  WS-Security, the GraphQL API's keys, introspection, suggestions, limits and rate limit, and check that NexaFlow
-  shows no training wording.
+  method override, rate limits, batches and firewall, the SOAP services' WSDLs, versions, actions, faults,
+  WS-Security, XML firewall, MTOM attachments and encodings, the GraphQL API's keys, introspection,
+  suggestions, limits and rate limit, and check that NexaFlow shows no training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 1720 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 2045 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and
