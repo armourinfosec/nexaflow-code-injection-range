@@ -22,7 +22,9 @@ compose() { docker compose "$@"; }
 WORKERS=(render-invoice render-mail render-reports render-notify render-docs render-contracts
          render-campaigns render-support rules-pricing rules-forms calc-reports rules-approvals
          automation-runner api-quote-notes api-partner-message api-legacy-statement api-report-fields
-         api-batch-notify api-ledger-cursor api-receipt-template api-internal-rules api-webhook-transform)
+         api-batch-notify api-ledger-cursor api-receipt-template api-internal-rules api-webhook-transform
+         api-soap-letter api-soap-email api-soap-statement api-soap-validate api-soap-report api-soap-rating
+         api-soap-clause api-soap-transform)
 
 # lab id -> worker container
 lab_worker() {
@@ -49,6 +51,14 @@ lab_worker() {
     api-rest-receipt-override)        echo api-receipt-template ;;
     api-rest-internal-rules)          echo api-internal-rules ;;
     api-rest-webhook-transform)       echo api-webhook-transform ;;
+    api-soap-letter-closing)          echo api-soap-letter ;;
+    api-soap-email-action)            echo api-soap-email ;;
+    api-soap-statement-12)            echo api-soap-statement ;;
+    api-soap-template-faults)         echo api-soap-validate ;;
+    api-soap-report-namespace)        echo api-soap-report ;;
+    api-soap-rating-charrefs)         echo api-soap-rating ;;
+    api-soap-clause-wsse)             echo api-soap-clause ;;
+    api-soap-transform-steps)         echo api-soap-transform ;;
     *) return 1 ;;
   esac
 }
@@ -343,13 +353,13 @@ case "$cmd" in
     }
     run_suite "Launcher address switch and test summary" unittest \
       python3 -m unittest discover -s tests/launcher
-    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01, REST-01, REST-04, REST-05, REST-07)" pytest \
+    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01, REST-01, REST-04, REST-05, REST-07, SOAP-01, SOAP-04, SOAP-05, SOAP-06)" pytest \
       run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
-    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03, REST-02, REST-06)" php \
+    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03, REST-02, REST-06, SOAP-02)" php \
       run_isolated_image nexaflow-codeinj-range/worker-php:1.0 php tests/run.php
-    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04, REST-03, REST-08)" junit \
+    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04, REST-03, REST-08, SOAP-03, SOAP-07)" junit \
       run_isolated_image nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
-    run_suite "Node worker regression (CI-02, CI-05, REST-09)" node \
+    run_suite "Node worker regression (CI-02, CI-05, REST-09, SOAP-08)" node \
       run_isolated_image nexaflow-codeinj-range/worker-node:1.0 -e NF_TEST_STATE_DIR=/srv/worker -e NF_EXPECT_ISOLATED=1 \
         node --test --test-concurrency=1 'test/*.test.js'
     run_suite "Validator" pytest \

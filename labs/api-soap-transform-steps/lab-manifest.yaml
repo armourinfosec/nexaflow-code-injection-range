@@ -1,0 +1,90 @@
+id: api-soap-transform-steps
+number: 30
+code: SOAP-08
+title: "SOAP transform pipelines: the step kind kept for old pipelines"
+category: soap-api
+api: soap
+technique: scripting
+difficulty: advanced
+summary: >-
+  AutomationService.RunTransforms applies a pipeline of transform steps to the latest record of a NexaFlow event
+  and returns the record as it would be forwarded. Integrations use the declarative step kinds: map renames fields,
+  set adds values, pick keeps a subset. The WSDL's StepKind enumeration has a fourth one, script, kept for
+  pipelines created before version 2.0: its source element is a JavaScript expression that the automation service
+  runs with node:vm.
+objective: >-
+  Make a transform pipeline return this reset's node token, which only exists in a file on the automation service.
+application:
+  feature: "SOAP AutomationService: transform pipelines for event records"
+  route: /soap/AutomationService
+  endpoint: "POST /soap/AutomationService (SOAPAction urn:nexaflow:automation#RunTransforms)"
+  method: POST
+  vulnerable_parameter: "steps/step[@kind='script']/source"
+  other_parameters: [event, "steps/step[@kind='map'|'set'|'pick']/field"]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/soap/AutomationService?wsdl (RunTransforms, script steps)"
+execution:
+  worker: api-soap-transform
+  image: worker-node
+  engine: "node:vm (vm.runInNewContext, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per run"
+  sandbox: "node:vm context: a separate global object, not a security boundary"
+cwe:
+  primary: CWE-94
+  related: [CWE-95]
+learning_objectives:
+  - "Read a WSDL's types: enumerations and annotations describe values the documentation leaves out."
+  - "Build a nested document/literal request with repeated elements and attributes."
+  - "Escape a node:vm context through an object created outside it (this.constructor.constructor)."
+  - "Explain why a declarative step language, not JavaScript, is the fix."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "REST-09 or CI-05 is helpful (node:vm is not a sandbox)."
+completion:
+  type: node-token
+  operation: api.soap.transform
+  submit: none
+  condition: >-
+    A transform run by the vulnerable build returns this reset's node token for api-soap-transform, and the token
+    is not part of the event or the steps you sent.
+  evidence: >-
+    NexaFlow relays every run (your steps and the resulting record) to the validator, which looks for this reset's
+    node token. The token exists only in a file on the automation service.
+reset:
+  procedure:
+    - "The api-soap-transform workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Transform runs are never sent or saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/soap_transform.js::secureRun
+  summary: >-
+    Only the declarative steps exist: map renames fields, set adds constant values and pick keeps a subset, all
+    interpreted as data by the service. A script step is refused with "script steps are not supported", and
+    nothing in a step is ever run as JavaScript.
+source_code:
+  vulnerable: services/worker-node/src/labs/soap_transform.js#vulnerable
+  secure: services/worker-node/src/labs/soap_transform.js#secure
+source_to_sink:
+  - "GET /soap/AutomationService?wsdl: TransformStep has a kind attribute of type StepKind (map, set, pick, script) and an optional source element; its annotation says script steps compute the record with an expression."
+  - "A client posts a RunTransforms envelope with <steps><step kind=\"script\"><source>…</source></step></steps> and X-API-Key."
+  - "NexaFlow reads the steps into a list ({kind, fields} or {kind, source}), loads the latest record of the event and sends both to api-soap-transform as api.soap.transform."
+  - "vulnerableRun() applies the steps in order; runScript() handles a script step."
+  - "Sink: vm.runInNewContext(source, {event, record}, {timeout: 1000}) runs the source; this.constructor is the host's Object, so this.constructor.constructor is the host's Function and returns the real process."
+  - "The script's value becomes the record, returned as record/field elements in the RunTransformsResponse."
+root_cause: >-
+  A legacy step kind accepts code, and node:vm gives the script a new global object but shares the process: the
+  context's own prototype chain leads back to the host's Function constructor.
+remediation:
+  - "Retire script steps: express transforms declaratively (map, set, pick) and interpret them as data."
+  - "Keep schemas honest: remove legacy enumeration values the service should no longer accept."
+  - "If untrusted code must run, use a real isolation boundary (a separate locked-down process or isolate), not node:vm."
+hints:
+  - "Read the TransformStep type in the WSDL: its kind attribute is a StepKind, and StepKind has four values."
+  - "A script step has a source element. ({ ...record, gross: record.amount * 1.2 }) proves it runs: the record comes back with gross."
+  - "The script runs in a node:vm context. this.constructor.constructor('return process')() is the worker's process."
+  - "Return an object: ({ token: process.mainModule.require('fs').readFileSync('/srv/worker/secrets/node-token', 'utf8') })."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

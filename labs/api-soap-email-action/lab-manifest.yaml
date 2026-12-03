@@ -1,0 +1,91 @@
+id: api-soap-email-action
+number: 24
+code: SOAP-02
+title: "SOAP e-mail previews: the SOAPAction that picks the old mail engine"
+category: soap-api
+api: soap
+technique: basic
+difficulty: beginner
+summary: >-
+  TemplateService previews customer e-mails for mail-merge integrations. PreviewTemplate and PreviewEmail take the
+  same request document, MessageTemplate, so the body element alone cannot tell them apart: the SOAPAction HTTP
+  header chooses the operation. PreviewTemplate fills merge tags such as {customer.first_name}; PreviewEmail, kept
+  for integrations built against TemplateService 1.x, translates the merge tags into Twig and compiles the whole
+  message.
+objective: >-
+  Make an e-mail preview contain the product of the two numbers shown on this page, computed by the server.
+application:
+  feature: "SOAP TemplateService: customer e-mail previews for mail-merge integrations"
+  route: /soap/TemplateService
+  endpoint: "POST /soap/TemplateService (SOAPAction urn:nexaflow:templates#PreviewEmail)"
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [SOAPAction, subject, template, customerAccount]
+  accounts: [elena.rossi]
+  start_path: /developers
+  entry_point: "/soap/TemplateService?wsdl (PreviewEmail, selected by SOAPAction)"
+execution:
+  worker: api-soap-email
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: Twig\\Environment; PreviewEmail compiles the message with createTemplate()"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Understand SOAP 1.1 dispatch: when two operations share a request element, the SOAPAction header decides."
+  - "Find an operation in a WSDL binding that the documentation leaves out, and call it by its soapAction."
+  - "Compare two renderers of the same input and recognise the one that compiles it."
+  - "Explain why an old code path kept for compatibility needs the same fix as the current one."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-02 is helpful (Twig)."
+completion:
+  type: designated-value
+  operation: api.soap.email
+  condition: >-
+    An e-mail preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in neither the subject nor the body you sent.
+  evidence: >-
+    NexaFlow relays every preview it receives from the mail service to the validator, which looks for the product
+    in the preview and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-soap-email worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Previews are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/SoapEmailPreview.php::securePreview
+  summary: >-
+    Both operations use the merge-tag renderer: it replaces the documented tags with values from the sample and
+    leaves everything else as text. Which operation was called no longer decides whether a message is compiled,
+    and nothing in a message is ever compiled.
+source_code:
+  vulnerable: services/worker-php/src/Labs/SoapEmailPreview.php#vulnerable
+  secure: services/worker-php/src/Labs/SoapEmailPreview.php#secure
+source_to_sink:
+  - "GET /soap/TemplateService?wsdl: PreviewTemplate and PreviewEmail both take tns:MessageTemplate; the binding gives them the soapActions urn:nexaflow:templates#PreviewTemplate and #PreviewEmail."
+  - "A client posts a MessageTemplate envelope with SOAPAction \"urn:nexaflow:templates#PreviewEmail\" and X-API-Key."
+  - "NexaFlow resolves the operation from the SOAPAction header (without it, the body element resolves to PreviewTemplate) and sends subject, body, sample data and the operation name to api-soap-email as api.soap.email."
+  - "vulnerablePreview() sees PreviewEmail and translates merge tags into Twig with tagsToTwig()."
+  - "Sink: $twig->createTemplate(tagsToTwig($body))->render($sample) compiles the whole body, so Twig syntax in it is evaluated."
+  - "The preview is returned as html in the PreviewEmailResponse."
+root_cause: >-
+  A compatibility operation keeps the original mail engine, which compiles the message as a Twig template. The
+  current operation is safe, but the old one is still reachable by naming it in the SOAPAction header.
+remediation:
+  - "Render customer messages with a merge-tag renderer that only substitutes documented tags."
+  - "Retire compatibility operations, or route them to the current implementation."
+  - "Dispatch on the operation explicitly and test every soapAction a binding publishes."
+hints:
+  - "The Developers page lists PreviewTemplate. The WSDL binding lists another operation with the same request element."
+  - "With the same body, the SOAPAction header decides which operation runs: try \"urn:nexaflow:templates#PreviewEmail\"."
+  - "PreviewEmail is the 1.x mail engine and translates {customer.first_name} into Twig. Put {{7*7}} in the body."
+  - "Send {{a*b}} with the two numbers shown on this page."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

@@ -4,7 +4,7 @@
   {
    "name": "labs total",
    "group": "labs",
-   "value": 22,
+   "value": 30,
    "source": "labs/*/lab-manifest.yaml",
    "unit": "labs"
   },
@@ -74,7 +74,7 @@
   {
    "name": "SOAP API labs",
    "group": "labs",
-   "value": 0,
+   "value": 8,
    "source": "labs/*/lab-manifest.yaml (category soap-api)",
    "unit": "labs"
   },
@@ -88,21 +88,21 @@
   {
    "name": "beginner labs",
    "group": "labs",
-   "value": 5,
+   "value": 8,
    "source": "labs/*/lab-manifest.yaml (difficulty)",
    "unit": "labs"
   },
   {
    "name": "intermediate labs",
    "group": "labs",
-   "value": 8,
+   "value": 11,
    "source": "labs/*/lab-manifest.yaml (difficulty)",
    "unit": "labs"
   },
   {
    "name": "advanced labs",
    "group": "labs",
-   "value": 9,
+   "value": 11,
    "source": "labs/*/lab-manifest.yaml (difficulty)",
    "unit": "labs"
   },
@@ -310,7 +310,7 @@
    "name": "node vm timeout",
    "group": "execution",
    "value": 1,
-   "source": "services/worker-node/src/labs/automation_script.js",
+   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js",
    "unit": "s"
   },
   {
@@ -455,8 +455,8 @@
   {
    "name": "idle memory",
    "group": "isolation",
-   "value": 1385,
-   "source": "docker stats on the build host (28 containers)",
+   "value": 2254,
+   "source": "docker stats on the build host (36 containers)",
    "unit": "MiB"
   },
   {
@@ -500,6 +500,26 @@
    "value": 5,
    "source": "services/web/nexaflow/api/v2.py (decode_cursor)",
    "unit": "columns"
+  },
+  {
+   "name": "SOAP WS-Security username length",
+   "group": "application",
+   "value": 500,
+   "source": "services/web/nexaflow/soap/__init__.py (USERNAME_LIMIT)",
+   "unit": "characters"
+  },
+  {
+   "name": "SOAP request policy blocked sequences",
+   "group": "application",
+   "value": "__, import, open(",
+   "source": "services/web/nexaflow/soap/services.py (BLOCKED_SEQUENCES, RatingService only, raw body, case-insensitive)"
+  },
+  {
+   "name": "SOAP transform steps per request",
+   "group": "application",
+   "value": 20,
+   "source": "services/web/nexaflow/soap/services.py (MAX_STEPS)",
+   "unit": "steps"
   },
   {
    "name": "published accounts",
@@ -560,28 +580,28 @@
   {
    "name": "python worker tests passing",
    "group": "tests",
-   "value": 58,
+   "value": 72,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "php worker tests passing",
    "group": "tests",
-   "value": 58,
+   "value": 65,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "java worker tests passing",
    "group": "tests",
-   "value": 55,
+   "value": 64,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "node worker tests passing",
    "group": "tests",
-   "value": 36,
+   "value": 41,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -595,35 +615,35 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 45,
+   "value": 46,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "NexaFlow application tests passing",
    "group": "tests",
-   "value": 78,
+   "value": 99,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 140,
+   "value": 179,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "host isolation checks passing",
    "group": "tests",
-   "value": 413,
+   "value": 549,
    "source": "tools/verify_isolation.py",
    "unit": "checks"
   },
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 946,
+   "value": 1178,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

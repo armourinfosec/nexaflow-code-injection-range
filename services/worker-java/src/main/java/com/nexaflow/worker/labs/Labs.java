@@ -14,6 +14,8 @@ public final class Labs {
         MODULES.put("ApprovalCondition", ApprovalCondition::new);
         MODULES.put("LegacyStatement", LegacyStatement::new);
         MODULES.put("InternalRules", InternalRules::new);
+        MODULES.put("SoapStatement", SoapStatement::new);
+        MODULES.put("SoapClause", SoapClause::new);
     }
 
     private Labs() {}

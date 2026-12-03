@@ -15,4 +15,8 @@ LAB_MODULES = (
     "api_report_fields",
     "api_batch_notify",
     "api_receipt_template",
+    "api_soap_letter",
+    "api_soap_validate",
+    "api_soap_report",
+    "api_soap_rating",
 )

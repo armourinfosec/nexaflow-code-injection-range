@@ -1,0 +1,90 @@
+id: api-soap-template-faults
+number: 26
+code: SOAP-04
+title: "SOAP template validation: a fault is an answer"
+category: soap-api
+api: soap
+technique: blind
+difficulty: intermediate
+summary: >-
+  TemplateService.ValidateTemplate lets integrations check a workflow notification template before they upload it.
+  The service renders the subject and body with a sample approval request and answers only
+  <valid>true</valid>, or a SOAP fault when the template cannot be rendered; the rendered text is never returned.
+  The template is evaluated with the tenant settings object, which also holds the outbound mail relay's
+  credentials.
+objective: >-
+  Use the difference between a valid answer and a fault to recover the 8-character password of the outbound mail
+  relay, then submit it on this page.
+application:
+  feature: "SOAP TemplateService: validation of workflow notification templates"
+  route: /soap/TemplateService
+  endpoint: "POST /soap/TemplateService (SOAPAction urn:nexaflow:templates#ValidateTemplate)"
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [subject, requestNumber]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/soap/TemplateService?wsdl (ValidateTemplate)"
+execution:
+  worker: api-soap-validate
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment, tenant settings object in the context"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Turn a SOAP fault into the 'no' of a yes/no oracle for blind template injection."
+  - "Force a rendering error only when a condition holds ({{ 1/0 }} inside an if block)."
+  - "Recover a value with few questions by testing sets of characters instead of one guess per request."
+  - "Explain why answering only valid or invalid does not fix template injection."
+prerequisites:
+  - "curl and a short script (Python or a shell loop) to send many requests."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-04 or REST-05 is helpful (the same password through other oracles)."
+completion:
+  type: submitted-secret
+  operation: api.soap.validate
+  condition: >-
+    You submit the current mail relay password on this page after at least one template was validated by the
+    vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks that NexaFlow
+    relayed at least one vulnerable template validation.
+  submit: secret
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the api-soap-validate worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Validations store nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_soap_validate.py::secure_validate
+  summary: >-
+    Templates are rendered in Jinja2's ImmutableSandboxedEnvironment with plain data: the tenant is a dictionary of
+    its name and support address, and the relay credentials stay with the mailer. Conditions can only test values
+    the template is allowed to print anyway.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_soap_validate.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_soap_validate.py#secure
+source_to_sink:
+  - "A client posts a ValidateTemplate envelope (subject, body, optional requestNumber) to /soap/TemplateService with X-API-Key."
+  - "NexaFlow loads the sample purchase request, the approver and the workflow, and sends subject and body to api-soap-validate as api.soap.validate."
+  - "vulnerable_validate() renders both with an unsandboxed Environment and a context holding TenantSettings, whose mail_relay carries host, username and password."
+  - "Sink: env.from_string(body).render(context) evaluates every expression and condition in the body."
+  - "Only the outcome leaves the worker: valid when rendering succeeds; any exception becomes 'The template is not valid.', which NexaFlow answers as a soap:Client fault."
+root_cause: >-
+  User-authored templates are rendered with an object that holds a credential. The rendered text is hidden, but
+  conditions are still evaluated, and whether rendering fails depends on them: the fault is the output channel.
+remediation:
+  - "Keep secrets out of rendering contexts: the component that sends mail owns its credentials."
+  - "Validate user-authored templates in the engine's sandbox with the same plain data they are rendered with."
+  - "Treat any observable difference (a fault, a status, the time taken) as an output channel."
+hints:
+  - "{{ 1/0 }} makes a template invalid. {% if 7*7 == 49 %}{{ 1/0 }}{% endif %} is a fault, {% if 7*7 == 50 %}{{ 1/0 }}{% endif %} is valid. You have a yes/no question."
+  - "The WSDL lists tenant.name and tenant.support_email; the same tenant settings object also knows how to reach the mail relay (tenant.mail_relay)."
+  - "Ask about sets of characters: {% if tenant.mail_relay.password[0] in 'abcdefghijklmnopqr' %}{{ 1/0 }}{% endif %} halves the candidates with each request."
+  - "The password has 8 characters from a–z and 0–9. Submit it on this page."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

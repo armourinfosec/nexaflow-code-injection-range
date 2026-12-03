@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head, icon %}
 {% block title %}Developers{% endblock %}
-{% block header %}{{ page_head("Developers", sub="Connect your own systems and apps to NexaFlow with the REST API.") }}{% endblock %}
+{% block header %}{{ page_head("Developers", sub="Connect your own systems and apps to NexaFlow with the REST API and the SOAP integration services.") }}{% endblock %}
 {% block content %}
 <div class="grid-2">
   <section class="card" id="api-key-card"><div class="card-head"><h2>Your API key</h2></div>
@@ -51,6 +51,30 @@ const page = await client.ledger({ limit: 20 });</pre>
     <tr><td class="mono small">GET /api/v2/receipts/{payment}</td><td>Payment receipt; PATCH previews a receipt template draft</td></tr>
     <tr><td class="mono small">GET /api/v2/webhooks</td><td>Webhooks and their transforms</td></tr>
     <tr><td class="mono small">POST /api/v2/webhooks/{name}/test</td><td>Build a webhook delivery without sending it</td></tr>
+  </tbody></table>
+</section>
+<section class="card" id="soap-services"><div class="card-head"><h2>SOAP integration services</h2><a class="btn btn-sm" href="/soap">Service list</a></div>
+  <p class="small">For ERP, CRM and contract-assembly systems that integrate over SOAP. Every service is document/literal and publishes a WSDL; point your client generator at it. SOAP 1.1 requests are sent as <code class="code-inline">text/xml</code> with a <code class="code-inline">SOAPAction</code> header, SOAP 1.2 requests as <code class="code-inline">application/soap+xml</code>. Errors are SOAP faults.</p>
+  <p class="small">Send your API key in the <code class="code-inline">X-API-Key</code> HTTP header. ContractService takes a WS-Security <code class="code-inline">UsernameToken</code> instead: the Password (PasswordText) is your API key and the Username is the name of the person preparing the draft.</p>
+  <pre class="code-sample">curl -H 'Content-Type: text/xml; charset=utf-8' \
+     -H 'SOAPAction: "urn:nexaflow:documents#ListDocuments"' \
+     -H "X-API-Key: {{ api_key }}" \
+     --data-binary @list-documents.xml {{ base_url }}/soap/DocumentService
+
+&lt;soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"&gt;
+  &lt;soap:Body&gt;
+    &lt;d:ListDocuments xmlns:d="urn:nexaflow:documents"&gt;
+      &lt;customerAccount&gt;KRD-10053&lt;/customerAccount&gt;
+    &lt;/d:ListDocuments&gt;
+  &lt;/soap:Body&gt;
+&lt;/soap:Envelope&gt;</pre>
+</section>
+<section class="card flush"><div class="card-head pad"><h2>SOAP services</h2></div>
+  <table class="table compact" id="soap-service-list"><thead><tr><th>Service</th><th>Protocols</th><th>Operations</th><th>WSDL</th></tr></thead><tbody>
+    {% for s in soap_services %}
+    <tr><td><strong>{{ s.name }}</strong><div class="muted small">{{ s.purpose }}</div></td><td class="small">{{ s.protocols }}</td>
+      <td class="mono small">{{ s.operations|join(", ") }}</td><td class="small"><a href="/soap/{{ s.name }}?wsdl">/soap/{{ s.name }}?wsdl</a></td></tr>
+    {% endfor %}
   </tbody></table>
 </section>
 {% endblock %}

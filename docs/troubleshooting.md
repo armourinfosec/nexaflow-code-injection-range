@@ -49,7 +49,7 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * SSTI-02 also needs the engine named in **Check your solution**. SSTI-04 needs the extracted password
   submitted there.
 * CI-05 counts only runs triggered by a payment (an event), not by anything else.
-* REST-05 needs the extracted password submitted in **Check your solution**, like SSTI-04.
+* REST-05 and SOAP-04 need the extracted password submitted in **Check your solution**, like SSTI-04.
 * After `./nexaflow reset <lab-id>` the operands, secrets and node token change.
 
 ## The REST API answers 401, 405 or 429
@@ -59,6 +59,19 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * `405`: the API accepts GET and POST only; PATCH, PUT and DELETE go as POST with `X-HTTP-Method-Override`.
 * `429`: notification checks and batches allow 10 requests a minute per key; wait for `Retry-After` seconds.
 * `400 invalid_xml`: XML bodies may not contain a `<!DOCTYPE>` or entities.
+
+## A SOAP service answers with a fault
+
+* `401` *Send your API key in the X-API-Key HTTP header*: the SOAP services take the same key as the REST API.
+  ContractService takes it in the envelope instead: a `wsse:Security` header with a `UsernameToken` whose
+  `Password` (Type `…#PasswordText`) is the key (`wsse:InvalidSecurity` without one).
+* `415`: send SOAP 1.1 as `Content-Type: text/xml` and SOAP 1.2 as `application/soap+xml`; only DocumentService
+  has a SOAP 1.2 binding. `VersionMismatch`: the envelope namespace does not match the content type.
+* *Server did not recognize the value of HTTP Header SOAPAction*: the action is `"<namespace>#<Operation>"`, as in
+  the WSDL's `soapAction`; with SOAP 1.2 it goes in the content type's `action` parameter.
+* *Document type declarations and entities are not allowed*: remove the `<!DOCTYPE>`. Character references
+  (`&#95;`) and CDATA sections are fine. Markup inside an element must be escaped or in CDATA.
+* *Your role does not include access to this operation*: use the lab's account and that account's key.
 
 ## The Academy shows a worker as offline
 

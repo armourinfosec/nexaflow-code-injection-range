@@ -22,6 +22,8 @@ WORKERS = {
     "render-campaigns", "render-support", "rules-pricing", "rules-forms", "calc-reports", "rules-approvals",
     "automation-runner", "api-quote-notes", "api-partner-message", "api-legacy-statement", "api-report-fields",
     "api-batch-notify", "api-ledger-cursor", "api-receipt-template", "api-internal-rules", "api-webhook-transform",
+    "api-soap-letter", "api-soap-email", "api-soap-statement", "api-soap-validate", "api-soap-report",
+    "api-soap-rating", "api-soap-clause", "api-soap-transform",
 }
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 

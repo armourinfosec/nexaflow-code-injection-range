@@ -1,0 +1,91 @@
+id: api-soap-letter-closing
+number: 23
+code: SOAP-01
+title: "SOAP letters: the closing line that is part of the letterhead"
+category: soap-api
+api: soap
+technique: basic
+difficulty: beginner
+summary: >-
+  NexaFlow's DocumentService prints customer letters for CRM integrations. The WSDL describes an operation the
+  Developers page does not list, RenderLetter, whose optional closing element is the line above the sender's
+  name. The letter service splices the closing into the Jinja2 source of the letterhead before it compiles the
+  layout, so template syntax in the closing is evaluated on the server.
+objective: >-
+  Make a letter printed by RenderLetter contain the product of the two numbers shown on this page, computed by the
+  server.
+application:
+  feature: "SOAP DocumentService: customer letters on the company letterhead"
+  route: /soap/DocumentService
+  endpoint: "POST /soap/DocumentService (SOAPAction urn:nexaflow:documents#RenderLetter)"
+  method: POST
+  vulnerable_parameter: closing
+  other_parameters: [customerAccount, subject, body]
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: "/soap/DocumentService?wsdl (RenderLetter)"
+execution:
+  worker: api-soap-letter
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment(autoescape=True); the closing is spliced into the letterhead layout"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Read a WSDL and find the operations a service offers beyond the ones its documentation lists."
+  - "Build a SOAP 1.1 document/literal request by hand: envelope, SOAPAction header and request element."
+  - "Recognise template evaluation when a short field becomes part of a layout's source."
+  - "Explain why user text must reach a template as data, never as template source."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-01 is helpful (Jinja2 expressions)."
+completion:
+  type: designated-value
+  operation: api.soap.letter
+  condition: >-
+    A letter printed by the vulnerable build contains the product of this reset's two operands, and that number
+    appears in none of the values you sent (customer account, subject, body and closing).
+  evidence: >-
+    NexaFlow relays every letter it receives from the letter service to the validator, which looks for the product
+    in the letter and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-soap-letter worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Letters are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_soap_letter.py::secure_render
+  summary: >-
+    The letterhead is a fixed file loaded through a FileSystemLoader with StrictUndefined, and the closing is
+    passed in the context like the subject and the body. Autoescaping prints it as text, so template syntax in it
+    is shown, never evaluated.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_soap_letter.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_soap_letter.py#secure
+source_to_sink:
+  - "GET /soap/DocumentService?wsdl lists RenderLetter with its request element: customerAccount, subject, body and an optional closing."
+  - "A client posts a SOAP 1.1 envelope to /soap/DocumentService with SOAPAction urn:nexaflow:documents#RenderLetter and X-API-Key."
+  - "NexaFlow parses the envelope with defusedxml, loads the customer and the sender, and sends the letter fields to api-soap-letter as api.soap.letter."
+  - "vulnerable_render() replaces the {{ closing }} slot of the letterhead source with the closing text."
+  - "Sink: Environment(autoescape=True).from_string(source).render(...) compiles the spliced layout, so expressions in the closing are evaluated."
+  - "The letter is returned as letterHtml in the RenderLetterResponse."
+root_cause: >-
+  A value supplied by the caller is concatenated into template source. The engine cannot tell the developer's
+  layout from the caller's text, so the caller's text is compiled and run as part of the layout.
+remediation:
+  - "Keep layouts as fixed files and pass every request value to them as context data."
+  - "Never build template source with string replacement or concatenation."
+  - "Document every operation a WSDL exposes, or remove it: integrators and attackers read the WSDL, not the help page."
+hints:
+  - "The Developers page lists two DocumentService operations. The WSDL at /soap/DocumentService?wsdl lists more."
+  - "RenderLetter prints a letter; its closing element is the line above the sender's name. Change it and look where it appears."
+  - "The letter service uses Jinja2. Put {{7*7}} in the closing."
+  - "Send {{a*b}} with the two numbers shown on this page."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

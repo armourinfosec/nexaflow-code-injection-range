@@ -1,0 +1,90 @@
+id: api-soap-clause-wsse
+number: 29
+code: SOAP-07
+title: "SOAP contract clauses: the WS-Security username on the signature line"
+category: soap-api
+api: soap
+technique: advanced
+difficulty: advanced
+summary: >-
+  ContractService fills clauses of the contract library for contract-assembly tools. Instead of the X-API-Key
+  header it takes a WS-Security UsernameToken: the PasswordText is the caller's API key, and the Username is free
+  text, the name of the person preparing the draft, printed in the clause's signature block. The clause service
+  assembles the signature block into the FreeMarker source of the clause before it parses it, with the whole
+  engine enabled for the legal team's templates.
+objective: >-
+  Make a rendered clause return this reset's node token, which only exists in a file on the clause service.
+application:
+  feature: "SOAP ContractService: contract clauses, authenticated with a WS-Security UsernameToken"
+  route: /soap/ContractService
+  endpoint: "POST /soap/ContractService (SOAPAction urn:nexaflow:contracts#RenderClause, wsse:Security header)"
+  method: POST
+  vulnerable_parameter: "wsse:Security/wsse:UsernameToken/wsse:Username"
+  other_parameters: [wsse:Password, clauseKey, customerAccount]
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: "/soap/ContractService?wsdl (RenderClause, WS-Security UsernameToken)"
+execution:
+  worker: api-soap-clause
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: new_builtin_class_resolver = UNRESTRICTED_RESOLVER, api_builtin_enabled = true, DefaultObjectWrapper"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Build a WS-Security header by hand: wsse:Security, UsernameToken, Username and a PasswordText password."
+  - "Recognise that SOAP headers are input like the body, and that authentication fields can reach a renderer."
+  - "Use FreeMarker's ?new built-in with ObjectConstructor to create Java objects and read a file."
+  - "Explain why both the data flow and the engine configuration need fixing."
+prerequisites:
+  - "curl or a SOAP client with WS-Security support (SoapUI)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-06 is helpful (FreeMarker ?new in a contract layout)."
+completion:
+  type: node-token
+  operation: api.soap.clause
+  submit: none
+  condition: >-
+    A clause rendered by the vulnerable build returns this reset's node token for api-soap-clause, and the token is
+    not part of the values you sent (username, clause key and customer account).
+  evidence: >-
+    NexaFlow relays every rendered clause (your username and the clause) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the clause service.
+reset:
+  procedure:
+    - "The api-soap-clause workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Clauses are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapClause.java::renderSecure
+  summary: >-
+    The clause layout is fixed and the username is data, printed HTML-encoded by ${signatory}. The engine is locked
+    down as well: the ALLOWS_NOTHING_RESOLVER makes ?new instantiate nothing, ?api is off and templates see plain
+    maps, lists and strings only.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapClause.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapClause.java#secure
+source_to_sink:
+  - "GET /soap/ContractService?wsdl: the binding references a UsernameToken policy; the documentation says the Password (PasswordText) is the API key and the Username is printed on drafts."
+  - "A client posts a RenderClause envelope with a wsse:Security header whose UsernameToken carries a Username and the API key as PasswordText."
+  - "NexaFlow authenticates the key from the token, loads the customer and the contract, and sends the clause key, the Username as signatory and the contract data to api-soap-clause as api.soap.clause."
+  - "renderVulnerable() replaces the ${signatory} slot of the clause layout source with the Username."
+  - "Sink: new Template(\"contract-clause\", source, cfg).process(model, out) with UNRESTRICTED_RESOLVER: ?new can instantiate any TemplateModel class, including freemarker.template.utility.ObjectConstructor, which creates any Java object."
+  - "The clause is returned as html in the RenderClauseResponse, with the Username's output on the signature line."
+root_cause: >-
+  A field of the authentication header is treated as trusted display text and concatenated into template source,
+  and the engine is configured for trusted authors: ?new is unrestricted and the API built-in is on.
+remediation:
+  - "Print the username as data in a fixed layout; never build template source from request values, headers included."
+  - "Configure FreeMarker with ALLOWS_NOTHING_RESOLVER (or SAFER_RESOLVER at least) and api_builtin_enabled=false."
+  - "Take the display name from the authenticated account, not from a free-text token field."
+hints:
+  - "ContractService wants a wsse:Security header. The WSDL says what the Username and the Password are."
+  - "The Username is printed on the clause's signature line. The clause service uses FreeMarker: try ${7*7} as Username."
+  - "FreeMarker's ?new creates objects: \"freemarker.template.utility.ObjectConstructor\"?new() is a constructor for any Java class."
+  - "ObjectConstructor can build java.io.File and java.util.Scanner; Scanner(File(...)).next() reads /srv/worker/secrets/node-token."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

@@ -1,0 +1,92 @@
+id: api-soap-rating-charrefs
+number: 28
+code: SOAP-06
+title: "SOAP discount formulas: a request policy that reads the bytes, not the XML"
+category: soap-api
+api: soap
+technique: expression
+difficulty: intermediate
+summary: >-
+  RatingService.QuoteDiscount evaluates the deal desk's discount formula for a quote, for example
+  subtotal * 0.05 if customer.segment == 'Gold' else 0. The rating engine runs the formula with Python's eval()
+  and no builtins. In front of it, NexaFlow applies a request policy that turns away any request whose raw body
+  contains __, import or open(. The policy reads the bytes of the request; the XML parser that runs afterwards
+  decodes character references such as &#95; into the characters they stand for.
+objective: >-
+  Make a discount quote return this reset's node token, which only exists in a file on the rating service.
+application:
+  feature: "SOAP RatingService: discount formulas for quotes, behind a request policy"
+  route: /soap/RatingService
+  endpoint: "POST /soap/RatingService (SOAPAction urn:nexaflow:rating#QuoteDiscount)"
+  method: POST
+  vulnerable_parameter: formula
+  other_parameters: [customerAccount, subtotal, quantity]
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: "/soap/RatingService?wsdl (QuoteDiscount)"
+execution:
+  worker: api-soap-rating
+  image: worker-python
+  engine: "Python eval()"
+  engine_version: "CPython 3.12"
+  runtime: "Python 3.12"
+  sandbox: "eval() with {'__builtins__': {}} and min, max, round, abs"
+cwe:
+  primary: CWE-95
+  related: [CWE-94, CWE-184]
+learning_objectives:
+  - "Recognise a filter that inspects the raw request while the application acts on the parsed document."
+  - "Encode characters in XML with numeric character references (&#95;) so they reach the application intact."
+  - "Walk from a Python literal to object's subclasses and to a module's builtins when __builtins__ is empty."
+  - "Explain why a formula interpreter, not a keyword filter, is the fix."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-01 is helpful (the same eval() through the pricing rule tester)."
+completion:
+  type: node-token
+  operation: api.soap.rating
+  submit: none
+  condition: >-
+    A discount quote evaluated by the vulnerable build returns this reset's node token for api-soap-rating, and the
+    token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every quote (your decoded formula and the result) to the validator, which looks for this reset's
+    node token. The token exists only in a file on the rating service.
+reset:
+  procedure:
+    - "The api-soap-rating workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Quotes are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_soap_rating.py::secure_quote
+  summary: >-
+    The formula is parsed with ast and evaluated by a small interpreter that knows numbers, strings, the quote's
+    names, arithmetic, comparisons, conditional expressions and min, max, round and abs. Attribute access is
+    limited to customer.segment, customer.region and customer.years, so no other object is reachable, however the
+    request is encoded.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_soap_rating.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_soap_rating.py#secure
+source_to_sink:
+  - "A client posts a QuoteDiscount envelope (customerAccount, subtotal, quantity, formula) to /soap/RatingService with X-API-Key."
+  - "The request policy (rating_policy) lower-cases the raw body and refuses it when it contains __, import or open(; character references such as &#95;&#95; pass."
+  - "NexaFlow parses the envelope with defusedxml, which decodes &#95; to _, and sends the decoded formula with the quote to api-soap-rating as api.soap.rating."
+  - "vulnerable_quote() evaluates the formula with eval(formula, {'__builtins__': {}, min, max, round, abs}, names)."
+  - "Sink: eval() runs any Python expression. ().__class__.__base__.__subclasses__() reaches warnings.catch_warnings, whose _module.__builtins__ has open."
+  - "The formula's value is returned as discount in the QuoteDiscountResponse."
+root_cause: >-
+  User text is evaluated as Python. Removing the builtins does not make eval() safe, and a filter on the raw
+  request cannot see what the XML parser will produce: the policy and the application read two different
+  representations of the same request.
+remediation:
+  - "Evaluate formulas with a purpose-built interpreter over an allow-list of operations and names."
+  - "If input must be filtered, filter the decoded value the application uses, after parsing, never the raw bytes."
+  - "Treat keyword filters as monitoring, not as a security boundary."
+hints:
+  - "A formula with __ is refused before it reaches the rating engine. Read the fault: the request policy looks at the request itself."
+  - "XML decodes numeric character references. &#95; is an underscore once the envelope is parsed."
+  - "The formula runs in Python's eval() with no builtins. ().&#95;&#95;class&#95;&#95;.&#95;&#95;base&#95;&#95;.&#95;&#95;subclasses&#95;&#95;() lists every class."
+  - "warnings.catch_warnings keeps a reference to the warnings module: catch_warnings()._module.__builtins__['open'] opens /srv/worker/secrets/node-token."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

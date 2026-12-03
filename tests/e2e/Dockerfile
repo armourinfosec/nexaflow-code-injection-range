@@ -7,6 +7,7 @@ RUN pip install --no-cache-dir pytest==8.3.4 requests==2.32.3 PyYAML==6.0.2 play
  && playwright install --with-deps chromium \
  && chmod -R a+rX /ms-playwright \
  && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir defusedxml==0.7.1
 COPY labs /srv/labs
 COPY tests/e2e /srv/e2e
 WORKDIR /srv/e2e

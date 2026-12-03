@@ -1,0 +1,89 @@
+id: api-soap-statement-12
+number: 25
+code: SOAP-03
+title: "SOAP 1.2 statements: an operation only one binding offers"
+category: soap-api
+api: soap
+technique: basic
+difficulty: beginner
+summary: >-
+  DocumentService speaks SOAP 1.1 and SOAP 1.2, and its WSDL has a binding for each. RenderStatement, which prints a
+  customer's account statement with an optional remark, is only on the SOAP 1.2 binding: a SOAP 1.1 request for it
+  gets a fault. The statement service merges the remark into the FreeMarker source of the statement layout so
+  that it can mention the customer's name or balance, which makes the remark template code.
+objective: >-
+  Make an account statement contain the product of the two numbers shown on this page, computed by the server.
+application:
+  feature: "SOAP DocumentService (SOAP 1.2 binding): customer account statements with a remark"
+  route: /soap/DocumentService
+  endpoint: "POST /soap/DocumentService (application/soap+xml; action=\"urn:nexaflow:documents#RenderStatement\")"
+  method: POST
+  vulnerable_parameter: remark
+  other_parameters: [customerAccount]
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: "/soap/DocumentService?wsdl (RenderStatement, SOAP 1.2 binding)"
+execution:
+  worker: api-soap-statement
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: default Configuration; the remark is spliced into the statement layout source before parsing"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Read the bindings of a WSDL: an operation can exist on one SOAP version and not the other."
+  - "Send a SOAP 1.2 request: application/soap+xml with an action parameter, and the SOAP 1.2 envelope namespace."
+  - "Recognise FreeMarker evaluation in a short text field."
+  - "Explain why every binding and version of an API needs the same review."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "REST-03 is helpful (FreeMarker in a statement)."
+completion:
+  type: designated-value
+  operation: api.soap.statement
+  condition: >-
+    A statement rendered by the vulnerable build contains the product of this reset's two operands, and that number
+    appears in neither the customer account nor the remark you sent.
+  evidence: >-
+    NexaFlow relays every statement it receives from the statement service to the validator, which looks for the
+    product in the statement and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-soap-statement worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Statements are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapStatement.java::renderSecure
+  summary: >-
+    The statement layout is fixed and the remark is data, printed HTML-encoded by ${remark}. The engine is locked
+    down as well: ?new instantiates nothing, ?api is off and the template sees plain maps, lists and strings.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapStatement.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/SoapStatement.java#secure
+source_to_sink:
+  - "GET /soap/DocumentService?wsdl: the DocumentServiceSoap12 binding has RenderStatement (customerAccount, optional remark); DocumentServiceSoap does not."
+  - "A SOAP 1.1 request for RenderStatement is answered with a soap:Client fault; a SOAP 1.2 request (application/soap+xml, action urn:nexaflow:documents#RenderStatement) is accepted."
+  - "NexaFlow loads the customer's invoices of the last twelve months and sends the statement and the remark to api-soap-statement as api.soap.statement."
+  - "renderVulnerable() replaces the ${remark} slot of the layout source with the remark text."
+  - "Sink: new Template(\"account-statement\", source, cfg).process(model, out) parses the spliced layout, so FreeMarker expressions in the remark are evaluated."
+  - "The statement is returned as statementHtml in the RenderStatementResponse."
+root_cause: >-
+  The remark is concatenated into the statement layout so that it can use the layout's variables. Text from the
+  caller becomes template source and is evaluated with the layout.
+remediation:
+  - "Pass the remark as data; if remarks need placeholders, offer a fixed set and substitute them as text."
+  - "Keep template source under the developers' control only."
+  - "Review every binding of a service: an operation reachable on one SOAP version is part of the API surface."
+hints:
+  - "Look at both bindings in the DocumentService WSDL. One operation is only on DocumentServiceSoap12."
+  - "SOAP 1.2: Content-Type application/soap+xml; action=\"urn:nexaflow:documents#RenderStatement\", envelope namespace http://www.w3.org/2003/05/soap-envelope."
+  - "The remark is printed under the account details. The statement service uses FreeMarker: try ${7*7}."
+  - "Send ${a*b} with the two numbers shown on this page."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

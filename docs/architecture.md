@@ -2,8 +2,8 @@
 
 NexaFlow Code Injection Range is an **intentionally vulnerable** training environment. It runs a realistic
 business process automation product, **NexaFlow**, whose template and rule features hand user input to
-deliberately unsafe template engines and expression evaluators, in its web pages and through its REST API.
-Every unsafe evaluation happens inside one of 22 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
+deliberately unsafe template engines and expression evaluators, in its web pages, through its REST API and through
+its SOAP integration services. Every unsafe evaluation happens inside one of 30 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
 validator track the labs.
 
 This document is the contract between the services. Every service, test and lab manifest follows it.
@@ -13,12 +13,12 @@ This document is the contract between the services. Every service, test and lab 
 | Service | Image | Stack | Role | Networks | Published |
 |---|---|---|---|---|---|
 | `gateway` | `gateway` (nginx 1.27, config baked in) | nginx | The only entry point: `:8080` → `web:8000` (NexaFlow), `:8090` → `academy:8100`. Returns 404 for `/internal/`. | `edge`, `front` | `127.0.0.1:8580→8080`, `127.0.0.1:8590→8090` |
-| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site and REST API (`/api`) on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
+| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site, REST API (`/api`) and SOAP services (`/soap`) on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
 | `jobs` | `web` (`python -m nexaflow.jobs`) | Python | Queue runner: document exports (SSTI-05) and triggered automation runs (CI-05). | `core`, `labnet` | – |
 | `db` | `db` (PostgreSQL 16 + init scripts) | SQL | NexaFlow data, plus the read-only `pristine` schema used for resets. | `core` | – |
 | `academy` | `academy` | Python, Flask | Training dashboard. Talks only to the validator. | `front`, `core` | – |
 | `validator` | `validator` | Python, Flask, SQLite | Lab state, challenge values, seeding and mode of workers, completion rules, resets. | `core`, `labnet` | – |
-| 22 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
+| 30 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
 
 ### Lab table
 
@@ -46,13 +46,24 @@ This document is the contract between the services. Every service, test and lab 
 | 20 | REST-07 | `api-rest-receipt-override` | `api-receipt-template` | worker-python | `api_receipt_template` | `receipt.render` |
 | 21 | REST-08 | `api-rest-internal-rules` | `api-internal-rules` | worker-java | `InternalRules` | `rule.evaluate` |
 | 22 | REST-09 | `api-rest-webhook-transform` | `api-webhook-transform` | worker-node | `webhook_transform` | `webhook.test` |
+| 23 | SOAP-01 | `api-soap-letter-closing` | `api-soap-letter` | worker-python | `api_soap_letter` | `api.soap.letter` |
+| 24 | SOAP-02 | `api-soap-email-action` | `api-soap-email` | worker-php | `SoapEmailPreview` | `api.soap.email` |
+| 25 | SOAP-03 | `api-soap-statement-12` | `api-soap-statement` | worker-java | `SoapStatement` | `api.soap.statement` |
+| 26 | SOAP-04 | `api-soap-template-faults` | `api-soap-validate` | worker-python | `api_soap_validate` | `api.soap.validate` |
+| 27 | SOAP-05 | `api-soap-report-namespace` | `api-soap-report` | worker-python | `api_soap_report` | `api.soap.report` |
+| 28 | SOAP-06 | `api-soap-rating-charrefs` | `api-soap-rating` | worker-python | `api_soap_rating` | `api.soap.rating` |
+| 29 | SOAP-07 | `api-soap-clause-wsse` | `api-soap-clause` | worker-java | `SoapClause` | `api.soap.clause` |
+| 30 | SOAP-08 | `api-soap-transform-steps` | `api-soap-transform` | worker-node | `soap_transform` | `api.soap.transform` |
 
-Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03 Beginner · SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03, REST-04,
-REST-05, REST-06 Intermediate · SSTI-06, SSTI-07, SSTI-08, CI-01, CI-04, CI-05, REST-07, REST-08, REST-09 Advanced.
+Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03 Beginner · SSTI-03, SSTI-04,
+SSTI-05, CI-02, CI-03, REST-04, REST-05, REST-06, SOAP-04, SOAP-05, SOAP-06 Intermediate · SSTI-06, SSTI-07, SSTI-08,
+CI-01, CI-04, CI-05, REST-07, REST-08, REST-09, SOAP-07, SOAP-08 Advanced.
 
 The REST labs (category `rest-api`) reach the same kinds of flaw through NexaFlow's REST API; each one names the
 injection category it teaches as its `technique` (REST-01–03 basic, REST-04 context, REST-05 blind, REST-06 and
-REST-08 expression, REST-07 advanced, REST-09 scripting).
+REST-08 expression, REST-07 advanced, REST-09 scripting). The SOAP labs (category `soap-api`) do the same through
+NexaFlow's SOAP services (SOAP-01–03 basic, SOAP-04 blind, SOAP-05 context, SOAP-06 expression, SOAP-07 advanced,
+SOAP-08 scripting).
 
 ## Networks
 
@@ -70,7 +81,7 @@ REST-08 expression, REST-07 advanced, REST-09 scripting).
    └───────────────────┬───────────────────────┬──────────┘
    ┌──── labnet (internal, gateway_mode_ipv4: isolated) ──┴───────────────────────────┐
    │   web   jobs   validator   (e2e)   render-*   rules-*   calc-reports   automation-runner │
-   │   api-* (the REST API labs' workers)                                              │
+   │   api-* (the REST and SOAP API labs' workers)                                     │
    └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -82,7 +93,7 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
 | `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
-| `WORKER_KEY_<NAME>` (22, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
+| `WORKER_KEY_<NAME>` (30, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
 | `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
@@ -187,6 +198,14 @@ template context, the database or the environment.
 | `receipt.render` | `payment` {id, reference, amount, currency, method, paid_at, invoice_number, customer {...}}, `org` {...}, `template` (draft; empty renders the published receipt) | `{"source": "published" \| "draft", "html"}` |
 | `rule.evaluate` | `condition`, `request` {number, amount, currency, department, costCenter, category, vendor, requester} | `{"value", "matched"}` |
 | `webhook.test` | `webhook` {name, url}, `event`, `payload` {...}, `transform` (name or object) | `{"request": {"method", "url", "headers", "body"}, "delivered": false}` |
+| `api.soap.letter` | `letter` {date, reference, subject}, `body`, `closing`, `customer` {name, contact_name, address_line1, city, postcode, country}, `sender` {full_name, title, company, email}, `org` {...} | `{"html"}` |
+| `api.soap.email` | `operation` (`PreviewTemplate` \| `PreviewEmail`), `subject`, `body` (merge tags), `sample` (as `email.preview`) | `{"subject", "html"}` |
+| `api.soap.statement` | `statement` (as `statement.render`), `remark` | `{"html"}` |
+| `api.soap.validate` | `subject`, `body`, `sample` (as `notification.test`) | `{"valid": true}` (422 *The template is not valid.* otherwise; rendered text is never returned) |
+| `api.soap.report` | `header` (Django template), `report` {id, name, title, description, dataset, period, row_count, generated_at, owner} | `{"header_html"}` |
+| `api.soap.rating` | `formula`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` |
+| `api.soap.clause` | `clause` (key), `signatory` (the WS-Security Username), `customer` {...}, `contract` {number, start_date, term_months, value, currency, payment_days}, `org` {...}, `generated_on` | `{"clause", "title", "html"}` |
+| `api.soap.transform` | `event`, `record` {...}, `steps` [{kind: map\|set\|pick, fields [{from, to} \| {name, value} \| {name}]} \| {kind: script, source}] | `{"event", "record", "steps_applied"}` |
 
 ## Observations (web and jobs → validator)
 
@@ -235,10 +254,10 @@ challenge values, and a mode mismatch is corrected.
 
 | Labs | Values |
 |---|---|
-| SSTI-01, SSTI-02, REST-01, REST-02, REST-03 | `operands` [a, b], random integers 1000–9999 |
-| SSTI-03, REST-04 | `values.erp_api_key` = `erp-` + 24 hex |
-| SSTI-04, REST-05 | `values.relay_password` = 8 characters from `[a-z0-9]` |
-| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05 and REST-06..09) |
+| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03 | `operands` [a, b], random integers 1000–9999 |
+| SSTI-03, REST-04, SOAP-05 | `values.erp_api_key` = `erp-` + 24 hex |
+| SSTI-04, REST-05, SOAP-04 | `values.relay_password` = 8 characters from `[a-z0-9]` |
+| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09 and SOAP-06..08) |
 
 ### Completion rules
 
@@ -252,7 +271,7 @@ joined together.
 | `context-disclosure` | `values.erp_api_key` in `output_text` and not in any input. |
 | `node-token` | node token in `output_text` and not in any input. |
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
-| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable `notification.test` observation exists since the last reset. |
+| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, or `api.soap.validate` for SOAP-04) exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
 
 ## REST API (`/api`, on NexaFlow's port through the gateway)
@@ -290,6 +309,63 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
 | REST-09 | `GET /api/v2/webhooks`, `POST /api/v2/webhooks/{name}/test` (`transform` = name or object) | `webhook.test` |
 
 Read-only helpers: `GET /api/v2/me`, `/customers`, `/products`, `/messages/templates`, `/reports`, `/payments`.
+
+## SOAP services (`/soap`, on NexaFlow's port through the gateway)
+
+NexaFlow's integration services for ERP, CRM and contract-assembly systems (`services/web/nexaflow/soap/`). Like the
+REST API they use the same data, accounts and permissions as the web pages, and the handlers only read the request
+elements, load NexaFlow records and call the lab's worker operation through `workers.call()` with the decoded element
+values as `inputs`; nothing is evaluated in NexaFlow.
+
+* **Services.** `/soap/<Service>` for DocumentService (`urn:nexaflow:documents`), TemplateService
+  (`urn:nexaflow:templates`), ReportService (`urn:nexaflow:reports`), RatingService (`urn:nexaflow:rating`),
+  ContractService (`urn:nexaflow:contracts`) and AutomationService (`urn:nexaflow:automation`). `GET /soap` lists them;
+  `GET /soap/<Service>` describes one in plain text.
+* **WSDL.** `GET /soap/<Service>?wsdl`: WSDL 1.1, document/literal, request and response elements in the service's
+  namespace with unqualified children, one port type and binding per SOAP version (`<Service>Soap`, and
+  `<Service>Soap12` for DocumentService), soapAction `<namespace>#<Operation>`. ReportService imports the 2019 layout
+  schema, served at `?xsd=layout-2019` (namespace `urn:nexaflow:reports:layout:2019`). ContractService's bindings
+  reference a WS-SecurityPolicy UsernameToken policy. The Developers page lists the services, their WSDLs and the
+  documented operations; `RenderLetter`, `RenderStatement` and `PreviewEmail` are only in the WSDLs.
+* **Versions and dispatch.** `text/xml` is SOAP 1.1, `application/soap+xml` is SOAP 1.2 (DocumentService only; other
+  services answer `415`). The operation comes from the `SOAPAction` header (1.1) or the content type's `action`
+  parameter (1.2); an action that is not in the binding is a fault (*Server did not recognize the value of HTTP Header
+  SOAPAction*), and the Body's element must be the request element of the action's operation. Without an action, the Body's request element selects the first operation of the binding that takes it
+  (TemplateService's `MessageTemplate` is shared by `PreviewTemplate` and `PreviewEmail`, so it resolves to
+  `PreviewTemplate`; SOAP-02). `RenderStatement` is only in the SOAP 1.2 binding (SOAP-03).
+* **Envelopes** are parsed with defusedxml: a DTD, an entity or an external reference is a `Client` fault (*Document
+  type declarations and entities are not allowed in SOAP messages.*); character references and CDATA are decoded. The
+  envelope namespace must match the content type (`VersionMismatch` otherwise), the Body holds exactly one element,
+  and a `mustUnderstand` header block the service does not process is a `MustUnderstand` fault. Element values must
+  be text (markup escaped or in CDATA).
+* **Faults.** SOAP 1.1: `soap:Client` / `soap:Server` (`faultcode`, `faultstring`, `detail/nf:error/nf:code` in
+  `urn:nexaflow:faults`), HTTP 500. SOAP 1.2: `env:Sender` (400) / `env:Receiver` (500). Exceptions: 401 for a missing
+  or invalid key (with `WWW-Authenticate: Bearer`), 404 unknown service, 405 other methods, 413 too large, 415 content
+  type. A worker's business error becomes a `Client` fault with its message; a timeout or an unavailable worker a
+  `Server` fault.
+* **Authentication.** The account's API key in `X-API-Key` (or `Authorization: Bearer`), except ContractService:
+  a `wsse:Security` header (OASIS WSS 1.0) with a `UsernameToken` whose `Password` (Type PasswordText) is the API key;
+  the `Username` is free text, passed to the clause service as the signatory (SOAP-07). Its faults are
+  `wsse:InvalidSecurity`, `wsse:UnsupportedSecurityToken`, `wsse:InvalidSecurityToken` and
+  `wsse:FailedAuthentication`.
+* **Request policy.** RatingService refuses a request whose raw body contains `__`, `import` or `open(`
+  (case-insensitive; *The request was blocked by the request policy.*, rule RS-1001) before it is parsed. Character
+  references pass it and are decoded by the parser (SOAP-06).
+
+| Lab | Service and operation | Worker operation |
+|---|---|---|
+| SOAP-01 | DocumentService `RenderLetter` (`closing`; WSDL only) | `api.soap.letter` |
+| SOAP-02 | TemplateService `PreviewEmail` (`SOAPAction: "urn:nexaflow:templates#PreviewEmail"`; WSDL only) | `api.soap.email` |
+| SOAP-03 | DocumentService `RenderStatement` (SOAP 1.2 binding only; `remark`) | `api.soap.statement` |
+| SOAP-04 | TemplateService `ValidateTemplate` (`<valid>true</valid>` or a fault) | `api.soap.validate` |
+| SOAP-05 | ReportService `RenderHeader` (`lay:headerTemplate` in `urn:nexaflow:reports:layout:2019`) | `api.soap.report` |
+| SOAP-06 | RatingService `QuoteDiscount` (`formula`, behind the request policy) | `api.soap.rating` |
+| SOAP-07 | ContractService `RenderClause` (WS-Security `Username`) | `api.soap.clause` |
+| SOAP-08 | AutomationService `RunTransforms` (`<step kind="script"><source>`) | `api.soap.transform` |
+
+Other operations: DocumentService `ListDocuments`, `GetDocument`; TemplateService `ListTemplates`, `PreviewTemplate`;
+ReportService `ListReports`; RatingService `GetCustomerRating`; ContractService `ListClauses`; AutomationService
+`ListEvents`.
 
 ## Web internal API (port 9000, never proxied)
 
@@ -338,7 +414,7 @@ application:
   other_parameters: []
   accounts: [marcus.lindqvist]
   start_path: /invoices/INV-2026-0142   # where "Open NexaFlow" lands
-  # entry_point: /api/v2             # API labs: base URL, WSDL or GraphQL endpoint (shown on the lab page)
+  # entry_point: /api/v2             # API labs: base URL, WSDL (/soap/DocumentService?wsdl) or GraphQL endpoint
 execution:
   worker: render-invoice
   image: worker-python

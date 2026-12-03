@@ -6,6 +6,7 @@ Run inside the image with the network disabled:
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import sys
 from pathlib import Path
@@ -24,7 +25,8 @@ from academy.config import load_settings  # noqa: E402
 FIXTURES = HERE / "fixtures"
 ACADEMY_PKG = HERE.parent / "academy"
 
-# The user's answers: Beginner 2, Intermediate 5, Advanced 6, then the REST API labs (3, 3, 3).
+# The user's answers: Beginner 2, Intermediate 5, Advanced 6, then the REST API labs (3, 3, 3) and the SOAP API
+# labs (3, 3, 2).
 EXPECTED = {
     "ssti-basic-invoice-note": ("SSTI-01", 1, "beginner"),
     "ssti-basic-email-preview": ("SSTI-02", 2, "beginner"),
@@ -48,11 +50,26 @@ EXPECTED = {
     "api-rest-receipt-override": ("REST-07", 20, "advanced"),
     "api-rest-internal-rules": ("REST-08", 21, "advanced"),
     "api-rest-webhook-transform": ("REST-09", 22, "advanced"),
+    "api-soap-letter-closing": ("SOAP-01", 23, "beginner"),
+    "api-soap-email-action": ("SOAP-02", 24, "beginner"),
+    "api-soap-statement-12": ("SOAP-03", 25, "beginner"),
+    "api-soap-template-faults": ("SOAP-04", 26, "intermediate"),
+    "api-soap-report-namespace": ("SOAP-05", 27, "intermediate"),
+    "api-soap-rating-charrefs": ("SOAP-06", 28, "intermediate"),
+    "api-soap-clause-wsse": ("SOAP-07", 29, "advanced"),
+    "api-soap-transform-steps": ("SOAP-08", 30, "advanced"),
 }
 # PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
 EXPECTED_TECHNIQUES = {
     "REST-01": "basic", "REST-02": "basic", "REST-03": "basic", "REST-04": "context", "REST-05": "blind",
     "REST-06": "expression", "REST-07": "advanced", "REST-08": "expression", "REST-09": "scripting",
+}
+# PLAN.md section 10.3: the technique each SOAP API lab teaches, and the service its entry point names.
+EXPECTED_SOAP = {
+    "SOAP-01": ("basic", "DocumentService"), "SOAP-02": ("basic", "TemplateService"),
+    "SOAP-03": ("basic", "DocumentService"), "SOAP-04": ("blind", "TemplateService"),
+    "SOAP-05": ("context", "ReportService"), "SOAP-06": ("expression", "RatingService"),
+    "SOAP-07": ("advanced", "ContractService"), "SOAP-08": ("scripting", "AutomationService"),
 }
 # SHA-256 of the shared files in templates/ (they must be copied unchanged; checked in the image too).
 SHARED_SHA256 = {
@@ -203,19 +220,28 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 22
-    assert [lab.number for lab in catalog.labs] == list(range(1, 23))
+    assert len(catalog.labs) == 30
+    assert [lab.number for lab in catalog.labs] == list(range(1, 31))
+    assert {lab.id for lab in catalog.labs} == set(EXPECTED)
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
     counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in ("beginner", "intermediate", "advanced")}
-    assert counts == {"beginner": 5, "intermediate": 8, "advanced": 9}
-    assert len({lab.worker for lab in catalog.labs}) == 22
+    assert counts == {"beginner": 8, "intermediate": 11, "advanced": 11}
+    assert len({lab.worker for lab in catalog.labs}) == 30
     rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
     assert all(lab.data["api"] == "rest" and lab.entry_point == "/api/v2" for lab in rest)
-    assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs if lab.category != "rest-api")
+    soap = [lab for lab in catalog.labs if lab.category == "soap-api"]
+    assert {lab.lab_code: lab.data["technique"] for lab in soap} == {c: t for c, (t, _) in EXPECTED_SOAP.items()}
+    for lab in soap:
+        service = EXPECTED_SOAP[lab.lab_code][1]
+        assert lab.data["api"] == "soap" and lab.entry_point.startswith(f"/soap/{service}?wsdl"), lab.id
+        assert lab.data["application"]["route"] == f"/soap/{service}", lab.id
+    assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs
+               if lab.category not in ("rest-api", "soap-api"))
+    assert all(lab.lab_code.startswith("SOAP-") for lab in soap) and len(soap) == 8
 
 
 def test_real_manifest_sources_resolve():
@@ -313,6 +339,40 @@ def test_api_lab_details_name_the_api_and_its_entry_point(env):
     assert "<dt>Technique</dt><dd>Basic SSTI</dd>" in details
     assert "<code>/api/v2/quotes/preview</code>" in details
     assert "<dt>API</dt>" not in app.test_client().get("/labs/ssti-basic-invoice-note").get_data(as_text=True)
+
+
+def test_soap_labs_show_their_api_technique_and_entry_point(tmp_path):
+    """The real SOAP lab manifests: catalogue cards carry the SOAP API and technique badges, lab pages name the API
+    and its entry point (the service's WSDL and the operation)."""
+    from academy import views
+
+    labs_dir, sources = real_labs_dir(), real_sources_dir()
+    if labs_dir is None or sources is None:
+        pytest.skip("real manifests or worker sources not present")
+    views._invalidate()
+    settings = load_settings(database_path=tmp_path / "academy.db", labs_dir=labs_dir, sources_dir=sources,
+                             secret_key="test", public_app_url="http://127.0.0.1:8580")
+    catalog = Catalog(settings.labs_dir)
+    app = create_app(settings, validator=FakeValidator(catalog))
+    app.config["TESTING"] = True
+    client = app.test_client()
+    try:
+        index = client.get("/").get_data(as_text=True)
+        assert "SOAP API (8)" in index
+        listed = client.get("/?category=soap-api").get_data(as_text=True)
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"SOAP-0{n}" for n in range(1, 9)]
+        for lab in (lab for lab in catalog.labs if lab.category == "soap-api"):
+            card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
+            badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
+            assert badges[:3] == [("b-cat", "SOAP API"), ("b-technique", lab.technique_title),
+                                  (f"b-{lab.difficulty}", lab.difficulty.capitalize())], lab.id
+            page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
+            details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
+            assert "<dt>API</dt><dd>SOAP API" in details, lab.id
+            assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
+            assert f"<dt>Technique</dt><dd>{lab.technique_title}</dd>" in details, lab.id
+    finally:
+        views._invalidate()
 
 
 def test_manifest_validation_of_api_and_technique():

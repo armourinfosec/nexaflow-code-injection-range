@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 22 hands-on server-side template injection and code injection labs, 9 of them through its REST API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 30 hands-on server-side template injection and code injection labs, 9 of them through its REST API and 8 through its SOAP services, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -19,12 +19,13 @@
 This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
 through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
-inside the normal workflows of a realistic enterprise product: 13 labs in its web pages and 9 in its REST API.
+inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 9 in its REST API and
+8 in its SOAP integration services.
 
 | Interface | URL | Purpose |
 |---|---|---|
 | **Code Injection Range** (NexaFlow Security Academy) | http://127.0.0.1:8590 | Training dashboard: lab catalogue, objectives, hints, walkthroughs, vulnerable vs secure source, launch, patched-build switch, reset, progress |
-| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration), and its partner and mobile REST API under `/api` |
+| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration), its partner and mobile REST API under `/api` and its SOAP integration services under `/soap` |
 
 NexaFlow looks and behaves like a real product and contains no training wording or hints. Everything about
 the labs lives in the Academy.
@@ -104,8 +105,23 @@ Each REST lab also names the technique it teaches, one of the six categories abo
 | 21 | REST-08 | Approval rules: an endpoint the OpenAPI document leaves out | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
 | 22 | REST-09 | Webhook transforms: when a string becomes an object | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 
-Levels: 5 Beginner · 8 Intermediate · 9 Advanced (22 labs: 13 in NexaFlow's pages, 9 in its REST API). Full
-catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+### SOAP API
+
+Like the REST labs, each SOAP lab names the technique it teaches.
+
+| # | Code | Lab | Technique | Level | Engine / runtime | CWE |
+|---|---|---|---|---|---|---|
+| 23 | SOAP-01 | SOAP letters: the closing line that is part of the letterhead | Basic SSTI | Beginner | Jinja2 | CWE-1336 |
+| 24 | SOAP-02 | SOAP e-mail previews: the SOAPAction that picks the old mail engine | Basic SSTI | Beginner | Twig | CWE-1336 |
+| 25 | SOAP-03 | SOAP 1.2 statements: an operation only one binding offers | Basic SSTI | Beginner | FreeMarker | CWE-1336 |
+| 26 | SOAP-04 | SOAP template validation: a fault is an answer | Blind SSTI | Intermediate | Jinja2 | CWE-1336 |
+| 27 | SOAP-05 | SOAP report headers: the element that only counts in its own namespace | Template context | Intermediate | Django Templates | CWE-1336 |
+| 28 | SOAP-06 | SOAP discount formulas: a request policy that reads the bytes, not the XML | Expression evaluation | Intermediate | Python `eval` | CWE-95 |
+| 29 | SOAP-07 | SOAP contract clauses: the WS-Security username on the signature line | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
+| 30 | SOAP-08 | SOAP transform pipelines: the step kind kept for old pipelines | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+
+Levels: 8 Beginner · 11 Intermediate · 11 Advanced (30 labs: 13 in NexaFlow's pages, 9 in its REST API, 8 in its
+SOAP services). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 Each lab has:
 - a manifest (`labs/<id>/lab-manifest.yaml`) with its objective, prerequisites, completion condition, reset
@@ -116,6 +132,8 @@ Each lab has:
 - a regression test proving the exploit works on the vulnerable build and fails on the secure build.
 
 ## API labs
+
+### REST
 
 The REST labs use NexaFlow's partner and mobile API, served by NexaFlow itself on the same port, through the
 same gateway:
@@ -139,6 +157,40 @@ The API uses the same data and accounts as the web pages, and like them it never
 every request that renders or evaluates is handed to the lab's own worker. XML request bodies are parsed with
 defusedxml (no DTDs, no entities).
 
+### SOAP
+
+The SOAP labs use NexaFlow's integration services for ERP, CRM and contract-assembly systems, also served by
+NexaFlow on the same port. Each service publishes a WSDL; the Developers page lists them:
+
+| Service | Address | Protocols | WSDL |
+|---|---|---|---|
+| DocumentService | `/soap/DocumentService` | SOAP 1.1 and SOAP 1.2 | `http://127.0.0.1:8580/soap/DocumentService?wsdl` |
+| TemplateService | `/soap/TemplateService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/TemplateService?wsdl` |
+| ReportService | `/soap/ReportService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/ReportService?wsdl` |
+| RatingService | `/soap/RatingService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/RatingService?wsdl` |
+| ContractService | `/soap/ContractService` | SOAP 1.1, WS-Security UsernameToken | `http://127.0.0.1:8580/soap/ContractService?wsdl` |
+| AutomationService | `/soap/AutomationService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/AutomationService?wsdl` |
+
+The services are document/literal. A SOAP 1.1 request is sent as `text/xml` with a `SOAPAction` header, a
+SOAP 1.2 request as `application/soap+xml` with an `action` parameter; errors are SOAP faults. The same API key
+goes in the `X-API-Key` header, except on ContractService, which takes a WS-Security UsernameToken whose
+PasswordText is the key:
+
+```bash
+curl -s http://127.0.0.1:8580/soap/DocumentService \
+  -H 'Content-Type: text/xml; charset=utf-8' \
+  -H 'SOAPAction: "urn:nexaflow:documents#ListDocuments"' \
+  -H 'X-API-Key: <your key from /account>' \
+  --data-binary @- <<'EOF'
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/" xmlns:d="urn:nexaflow:documents">
+  <soap:Body><d:ListDocuments><customerAccount>KRD-10053</customerAccount></d:ListDocuments></soap:Body>
+</soap:Envelope>
+EOF
+```
+
+Envelopes are parsed with defusedxml: a document type declaration or an entity is answered with a fault. The
+SOAP handlers only read the request elements and hand the values to the lab's worker, like the REST API.
+
 **Completion is validated from observed behaviour, never by matching payload strings.** NexaFlow reports
 every worker call to a validator, which checks for:
 - a value only the server could have computed (per-reset random operands);
@@ -161,11 +213,11 @@ Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue r
                           (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
                            published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
                            service)                                          ├─► rules-forms  automation-runner      (Node.js)
-                                                                             └─► api-* (the 9 REST API labs, same four images)
+                                                                             └─► api-* (the 9 REST and 8 SOAP API labs, same four images)
 ```
 
 - **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export, automation
-  run and API request that renders or evaluates is a call to the worker that owns the lab.
+  run and API request (REST or SOAP) that renders or evaluates is a call to the worker that owns the lab.
 - **Each lab is its own worker container**, with a vulnerable and a secure implementation. The Academy's
   *Run against the patched build* switch selects which one runs.
 - **Workers are locked down:**
@@ -190,20 +242,21 @@ This runs every suite against a separate, throwaway copy of the range and remove
 - the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
   starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
   counts every runner's results correctly;
-- the regression suites of the four worker images: 58 Python, 58 PHP, 55 Java and 36 Node.js tests. They
+- the regression suites of the four worker images: 72 Python, 65 PHP, 64 Java and 41 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (45, including the solve notification) and NexaFlow (78, including the REST API)
-  suites;
-- a host-side isolation inspection (413 checks across 28 containers);
-- 140 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
-  every lab through the real NexaFlow routes and REST API and confirm the validator marks it solved. They replay
+- the validator (30), Academy (46, including the solve notification) and NexaFlow (99, including the REST API
+  and the SOAP services) suites;
+- a host-side isolation inspection (549 checks across 36 containers);
+- 179 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+  every lab through the real NexaFlow routes, REST API and SOAP services and confirm the validator marks it solved. They replay
   the same payload against the patched build (blocked, lab unsolved, feature still working), probe isolation from
   inside the Python, Node.js, PHP and Java runtimes, check the API's keys, documents, XML parsing, method
-  override, rate limit and batches, and check that NexaFlow shows no training wording.
+  override, rate limit and batches, the SOAP services' WSDLs, versions, actions, faults and WS-Security, and
+  check that NexaFlow shows no training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 946 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 1178 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

@@ -43,12 +43,21 @@ SERVICES = {
     "receipt.render": "api-receipt-template",
     "rule.evaluate": "api-internal-rules",
     "webhook.test": "api-webhook-transform",
+    # SOAP services (/soap)
+    "api.soap.letter": "api-soap-letter",
+    "api.soap.email": "api-soap-email",
+    "api.soap.statement": "api-soap-statement",
+    "api.soap.validate": "api-soap-validate",
+    "api.soap.report": "api-soap-report",
+    "api.soap.rating": "api-soap-rating",
+    "api.soap.clause": "api-soap-clause",
+    "api.soap.transform": "api-soap-transform",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
 TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0, "routing.test": 8.0,
             "report.compute": 12.0, "automation.run": 10.0, "automation.lint": 8.0, "ledger.compute": 8.0,
-            "rule.evaluate": 8.0, "webhook.test": 8.0}
+            "rule.evaluate": 8.0, "webhook.test": 8.0, "api.soap.rating": 8.0, "api.soap.transform": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

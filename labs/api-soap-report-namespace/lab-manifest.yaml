@@ -1,0 +1,92 @@
+id: api-soap-report-namespace
+number: 27
+code: SOAP-05
+title: "SOAP report headers: the element that only counts in its own namespace"
+category: soap-api
+api: soap
+technique: context
+difficulty: intermediate
+summary: >-
+  ReportService.RenderHeader returns the rendered header of a saved report. Its WSDL imports a second schema, the
+  2019 report layout schema, whose headerTemplate element lets a client send its own header written in the
+  reporting template language (Django templates). The element only counts when it is qualified with that schema's
+  namespace: an unqualified headerTemplate is ignored and the saved layout is used. The reporting service renders
+  the header with the live organisation object, whose settings hold the workspace's integration connectors and
+  their credentials.
+objective: >-
+  Make a rendered report header disclose the API key of the ERP integration, which the reporting service holds in
+  the template context.
+application:
+  feature: "SOAP ReportService: rendered report headers, with the 2019 layout schema"
+  route: /soap/ReportService
+  endpoint: "POST /soap/ReportService (SOAPAction urn:nexaflow:reports#RenderHeader)"
+  method: POST
+  vulnerable_parameter: "{urn:nexaflow:reports:layout:2019}headerTemplate"
+  other_parameters: [reportId, period]
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: "/soap/ReportService?wsdl (RenderHeader, schema ?xsd=layout-2019)"
+execution:
+  worker: api-soap-report
+  image: worker-python
+  engine: Django Templates
+  engine_version: "Django 5.2.19"
+  runtime: "Python 3.12"
+  sandbox: "Django template language (no arbitrary code), rich context objects"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Follow a WSDL's xsd:import to a second schema and use an element by reference (ref=)."
+  - "Qualify an element with the right namespace prefix in a document/literal request."
+  - "Walk a Django template context: print objects, dictionaries and their members."
+  - "Explain why a view model of display strings is the fix."
+prerequisites:
+  - "curl or a SOAP client (SoapUI, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-03 or REST-04 is helpful (Django template context)."
+completion:
+  type: context-disclosure
+  operation: api.soap.report
+  condition: >-
+    A report header rendered by the vulnerable build contains this reset's ERP integration key, and the key is not
+    part of the header or the period you sent.
+  evidence: >-
+    NexaFlow relays every rendered header to the validator, which looks for the ERP key generated at the last reset.
+    The key exists only in the reporting service's template context.
+  submit: none
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the api-soap-report worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Headers are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_soap_report.py::secure_render
+  summary: >-
+    The header is rendered with a flat view model: the report's display fields and the organisation's name, legal
+    name, website and a settings dictionary of locale, timezone and currency. No service object and no credential
+    is in the context, so there is nothing to disclose.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_soap_report.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_soap_report.py#secure
+source_to_sink:
+  - "GET /soap/ReportService?wsdl: RenderHeader's request element refers to lay:headerTemplate, from the schema imported at ?xsd=layout-2019 (namespace urn:nexaflow:reports:layout:2019)."
+  - "A client posts a RenderHeader envelope whose headerTemplate element is qualified with urn:nexaflow:reports:layout:2019."
+  - "NexaFlow takes the header from that element only (an unqualified headerTemplate is ignored) and sends it with the report's display fields to api-soap-report as api.soap.report."
+  - "vulnerable_render() renders the header with Engine(autoescape=True) and a context holding the Organisation object, whose settings.connectors hold Connector objects with their credentials."
+  - "Sink: engine.from_string(header).render(Context(context)) prints any attribute or key path the header names, such as org.settings.connectors.erp.credentials."
+  - "The rendered header is returned as headerHtml in the RenderHeaderResponse."
+root_cause: >-
+  Service objects are handed to user-written templates. Django's template language cannot run code, but it can
+  read every attribute and dictionary key of what it is given, including credentials kept on the same objects.
+remediation:
+  - "Render user-written templates with a view model of display values built for the template."
+  - "Keep credentials in the integration layer, never on objects shared with presentation code."
+  - "Review every schema a WSDL imports: its elements are part of the request surface."
+hints:
+  - "headerTemplate without a namespace is ignored. The WSDL imports a schema: open its schemaLocation."
+  - "Declare xmlns:lay=\"urn:nexaflow:reports:layout:2019\" and send <lay:headerTemplate>. Put markup in a CDATA section."
+  - "The schema names org.settings.timezone as a header field: what else does org.settings hold? {{ org.settings.connectors }}"
+  - "A connector carries its credentials: {{ org.settings.connectors.erp.credentials }}."
+regression_test: tests/e2e/test_soap_labs.py
+walkthrough: walkthrough.md

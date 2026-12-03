@@ -35,7 +35,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                                  app_build=APP_BUILD)
     app.config.setdefault("_LAB_PASSWORDS_SET", False)
 
-    from . import api
+    from . import api, soap
     from .views import (admin, approvals, auth as auth_views, customers, developers, documents, internal, invoices,
                         main, mail, pricing, reports, support, workflows)
 
@@ -43,6 +43,7 @@ def create_app(test_config: dict | None = None) -> Flask:
                    support, admin, developers, internal):
         app.register_blueprint(module.bp)
     api.register(app)
+    soap.register(app)
 
     def _ensure_passwords():
         if app.config["_LAB_PASSWORDS_SET"]:
@@ -70,6 +71,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             return None
         if api.is_api_path(request.path):
             return None          # the API authenticates every request with its key (nexaflow.api)
+        if soap.is_soap_path(request.path):
+            return None          # so do the SOAP services, with the key or a WS-Security token (nexaflow.soap)
         _ensure_passwords()
         auth.load_user()
         return auth.check_csrf()
@@ -120,6 +123,8 @@ def create_app(test_config: dict | None = None) -> Flask:
             codes = {403: "forbidden", 404: "not_found", 405: "method_not_allowed", 413: "too_large",
                      500: "server_error"}
             return jsonify({"error": {"code": codes.get(code, "error"), "message": text}}), code
+        if soap.is_soap_path(request.path):
+            return soap.http_fault(code, text)
         return render_template("error.html", code=code, title=title, text=text), code
 
     app.register_error_handler(403, lambda e: _error(403, "Access denied",

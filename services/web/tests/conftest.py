@@ -108,6 +108,25 @@ class ServiceStub:
         if op == "webhook.test":
             return {"request": {"method": "POST", "url": params["webhook"]["url"], "headers": {},
                                 "body": {"event": params["event"]}}, "delivered": False}
+        # SOAP services
+        if op == "api.soap.letter":
+            return {"html": f"<p>{html.escape(params['body'])}</p><p>{html.escape(params['closing'])}</p>"}
+        if op == "api.soap.email":
+            return {"subject": params["subject"], "html": f"<div>{html.escape(params['body'])}</div>"}
+        if op == "api.soap.statement":
+            return {"html": f"<h1>Statement {params['statement']['customer']['account_number']}</h1>"
+                            f"<p>{html.escape(params['remark'])}</p>"}
+        if op == "api.soap.validate":
+            return {"valid": True}
+        if op == "api.soap.report":
+            return {"header_html": f"<h1>{html.escape(params['report']['title'])}</h1>"}
+        if op == "api.soap.rating":
+            return {"value": 625.0, "numeric": True}
+        if op == "api.soap.clause":
+            return {"clause": params["clause"], "title": "Payment terms",
+                    "html": f"<p>Prepared by {html.escape(params['signatory'])}</p>"}
+        if op == "api.soap.transform":
+            return {"event": params["event"], "record": dict(params["record"]), "steps_applied": len(params["steps"])}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):
