@@ -35,7 +35,7 @@ execution:
   sandbox: "vm.createContext(Object.create(null)) with codeGeneration {strings: false, wasm: false}, JSON-cloned frozen data, a keyword filter after NFKC, and helpers wrapped in a Proxy that hides constructor, prototype and __proto__"
 cwe:
   primary: CWE-94
-  related: [CWE-184]
+  related: [CWE-95]
 learning_objectives:
   - "Read an import format from an API document and build a valid export file by hand."
   - "Probe a hardened node:vm context: what exists, what code generation is allowed, what the filter refuses."

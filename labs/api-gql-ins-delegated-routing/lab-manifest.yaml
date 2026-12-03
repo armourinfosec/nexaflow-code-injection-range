@@ -35,7 +35,7 @@ execution:
   sandbox: "Document checks: FreeMarker with the safer class resolver and ?api off, errors suppressed, true or false only; legacy routes: SpEL with a full evaluation context"
 cwe:
   primary: CWE-917
-  related: [CWE-1336, CWE-200]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "A document template check answers only whether a template renders, and the template can see the delegation."
     via: graphql

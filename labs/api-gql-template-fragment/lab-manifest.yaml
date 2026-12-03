@@ -34,7 +34,7 @@ execution:
   sandbox: "None: Twig\\Environment; merge tags are translated to Twig and the draft is compiled with createTemplate()"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Query a field that only one implementation of an interface has, with an inline fragment (... on EmailTemplate)."
   - "Find objects through a search that returns an interface, and use their global IDs with node(id:)."

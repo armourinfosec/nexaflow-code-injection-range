@@ -30,8 +30,8 @@ execution:
   runtime: "Java 21 (Eclipse Temurin)"
   sandbox: "None: StandardEvaluationContext over the purchase request"
 cwe:
-  primary: CWE-95
-  related: [CWE-917]
+  primary: CWE-917
+  related: [CWE-94]
 learning_objectives:
   - "Recognise an expression language (SpEL) behind a business rule feature from its syntax and error codes (EL1042E …)."
   - "Use SpEL type references T(...), constructors and method calls to reach the Java runtime."

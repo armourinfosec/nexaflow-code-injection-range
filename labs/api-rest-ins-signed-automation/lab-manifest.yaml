@@ -35,7 +35,7 @@ execution:
   sandbox: "Field rules: a null-prototype context with code generation off and the data cloned inside it; signed automations: vm.runInNewContext with the host's helper functions bound into the context"
 cwe:
   primary: CWE-94
-  related: [CWE-200]
+  related: [CWE-95, CWE-200]
 chain:
   - step: "Ask a resource what else it can do: the answer names an operation the document leaves out."
     via: rest

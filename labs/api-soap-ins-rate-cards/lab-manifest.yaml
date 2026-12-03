@@ -35,7 +35,7 @@ execution:
   sandbox: "Card checks: Jinja2's SandboxedEnvironment, valid or a fault; quotes: eval() with {'__builtins__': {}} and min, max, round, abs; the request policy in front of RatingService"
 cwe:
   primary: CWE-95
-  related: [CWE-1336, CWE-200]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "The WSDL holds an operation the documentation leaves out."
     via: soap

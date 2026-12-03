@@ -93,8 +93,8 @@ Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the
 ./nexaflow test
 ```
 
-builds everything, runs the launcher's own tests (address switch, missing secrets, test summary) on the host and
-the worker, validator and Academy unit suites in containers with no network, then starts a second copy of the
+builds everything, runs the launcher's own tests (address switch, missing secrets, validator secrets, test summary)
+on the host and the worker, validator and Academy unit suites in containers with no network, then starts a second copy of the
 range (`nexaflow-codeinj-test`, subnets `172.30.56–59.0/24`, random localhost ports, its own volumes) and runs the
 host-side isolation inspection, the NexaFlow application suite and the end-to-end suite. The test copy is removed afterwards; a running range and its progress are untouched.
 

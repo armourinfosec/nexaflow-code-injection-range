@@ -36,7 +36,7 @@ execution:
   sandbox: "Captions: Twig's sandbox with strict variables and a policy that allows every getter of the tenant's classes, a yes/no answer only; signed dashboards: formulas run with eval() and no sandbox"
 cwe:
   primary: CWE-95
-  related: [CWE-1336, CWE-200]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "A field only introspection shows answers whether a caption renders, and a caption can see the workspace's settings."
     via: graphql

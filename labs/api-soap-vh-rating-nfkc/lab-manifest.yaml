@@ -34,7 +34,7 @@ execution:
   sandbox: "An XML gateway in front of the service (parsed values, a case-insensitive denylist, 400 characters a value, no normalisation); eval() with {'__builtins__': {}} and min, max, round, abs"
 cwe:
   primary: CWE-95
-  related: [CWE-94, CWE-176, CWE-184]
+  related: [CWE-94]
 learning_objectives:
   - "Confirm that a gateway reads the parsed message: the character-reference trick of SOAP-06 no longer works."
   - "Learn how the Python parser normalises identifiers, and why a text denylist and the interpreter disagree about what a name is."

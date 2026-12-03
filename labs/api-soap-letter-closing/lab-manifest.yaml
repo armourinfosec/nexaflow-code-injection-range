@@ -33,7 +33,7 @@ execution:
   sandbox: "None: jinja2.Environment(autoescape=True); the closing is spliced into the letterhead layout"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Read a WSDL and find the operations a service offers beyond the ones its documentation lists."
   - "Build a SOAP 1.1 document/literal request by hand: envelope, SOAPAction header and request element."

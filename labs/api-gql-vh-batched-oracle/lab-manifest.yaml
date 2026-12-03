@@ -36,7 +36,7 @@ execution:
   sandbox: "No template sandbox; the answer is true or false only, every error is false; 5 aliases and a cost of 50 an operation, 10 requests a minute per key"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-770]
+  related: [CWE-200]
 learning_objectives:
   - "Fingerprint a template engine through a true/false oracle, with conditions whose answer you know."
   - "Find which request shapes a GraphQL endpoint accepts beyond the one its documentation shows."

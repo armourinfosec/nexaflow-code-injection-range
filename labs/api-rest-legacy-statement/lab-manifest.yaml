@@ -33,7 +33,7 @@ execution:
   sandbox: "None: default Configuration; the v1 footer is spliced into the statement layout source before parsing"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Look for older API versions next to the current one (/api/v1 beside /api/v2) and for their documents."
   - "Compare the parameters two versions of the same endpoint accept."

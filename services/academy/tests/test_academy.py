@@ -338,6 +338,33 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
         assert "chain" not in lab.data and lab.data["techniques"] == [lab.data["technique"]], lab.id
 
 
+TEMPLATE_ENGINES = ("Jinja2", "Django Templates", "Twig", "FreeMarker")
+RANGE_CWES = {"CWE-1336", "CWE-94", "CWE-95", "CWE-917", "CWE-200"}
+
+
+def test_real_manifests_name_the_cwes_of_their_sinks():
+    """CWE-1336 only where a template engine is part of the lab or its chain; SpEL is CWE-917, eval-like sinks
+    CWE-95, node:vm CWE-94 (with CWE-95); CWE-200 wherever a secret is extracted."""
+    labs_dir = real_labs_dir()
+    if labs_dir is None:
+        pytest.skip("real lab manifests not present in this build")
+    for lab in Catalog(labs_dir).labs:
+        cwe = lab.data["cwe"]
+        named = [cwe["primary"], *cwe["related"]]
+        engine = lab.data["execution"]["engine"]
+        assert set(named) <= RANGE_CWES and len(set(named)) == len(named), lab.id
+        assert ("CWE-1336" in named) == any(e in engine for e in TEMPLATE_ENGINES), (lab.id, engine, named)
+        assert ("CWE-917" in named) == ("SpEL" in engine or "Spring Expression Language" in engine), lab.id
+        assert ("CWE-95" in named) == any(e in engine for e in ("eval()", "Function constructor", "node:vm")), lab.id
+        if "node:vm" in engine:
+            assert cwe["primary"] == "CWE-94", lab.id
+        leaks = lab.data["completion"]["type"] in ("context-disclosure", "submitted-secret") or (
+            lab.difficulty == "insane")
+        assert ("CWE-200" in named) == leaks, lab.id
+        reaches_code = lab.data["completion"]["type"] in ("node-token", "node-token-event")
+        assert ("CWE-94" in named) == reaches_code, lab.id
+
+
 def test_real_manifest_sources_resolve():
     labs_dir, sources = real_labs_dir(), real_sources_dir()
     if labs_dir is None or sources is None:

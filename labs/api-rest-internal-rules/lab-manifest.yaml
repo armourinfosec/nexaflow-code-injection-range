@@ -32,8 +32,8 @@ execution:
   runtime: "Java 21 (Eclipse Temurin)"
   sandbox: "None: StandardEvaluationContext over the purchase request"
 cwe:
-  primary: CWE-95
-  related: [CWE-917]
+  primary: CWE-917
+  related: [CWE-94]
 learning_objectives:
   - "Find endpoints that an OpenAPI document leaves out by reading the client code the vendor ships."
   - "Infer an undocumented request body from the client and from the API's validation errors."

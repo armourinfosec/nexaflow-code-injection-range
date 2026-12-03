@@ -35,7 +35,7 @@ execution:
   sandbox: "Guards: a null-prototype vm context with code generation off and the data created inside it, true or false only; verified events: vm.runInNewContext with the host's helper functions bound into the context"
 cwe:
   primary: CWE-94
-  related: [CWE-1336, CWE-200]
+  related: [CWE-95, CWE-200]
 chain:
   - step: "A retired field, listed only when you ask for retired fields, answers yes or no about an event, and it can see more than the event."
     via: graphql

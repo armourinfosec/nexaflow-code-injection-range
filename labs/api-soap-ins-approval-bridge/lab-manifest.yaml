@@ -35,7 +35,7 @@ execution:
   sandbox: "Notices: FreeMarker with the safer class resolver and ?api off, plain hashes; the bridge's routing conditions: SpEL with a full evaluation context, behind the service account's password"
 cwe:
   primary: CWE-917
-  related: [CWE-1336, CWE-200, CWE-95]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "A page only operations sees names the integration's service account and the service it calls."
     via: page

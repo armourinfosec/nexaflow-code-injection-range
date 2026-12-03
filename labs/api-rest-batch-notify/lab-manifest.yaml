@@ -34,7 +34,7 @@ execution:
   sandbox: "None: jinja2.Environment, tenant settings object in the context"
 cwe:
   primary: CWE-1336
-  related: []
+  related: [CWE-200]
 learning_objectives:
   - "Turn a boolean API response into an oracle for blind template injection."
   - "Recognise a rate limit (429, Retry-After) and use the API's batch endpoint to ask many questions in one request."

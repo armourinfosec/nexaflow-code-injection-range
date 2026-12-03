@@ -15,65 +15,65 @@ Completion is verified from what the server did (a value only it could compute, 
 | SSTI-01 | [Invoice notes: basic template injection](#ssti-01) | Basic SSTI | Beginner | Jinja2 3.1.6 | `/invoices/[invoiceId]` | `customer_note` | CWE-1336 | Server-computed value |
 | SSTI-02 | [Email template preview: identify the engine](#ssti-02) | Basic SSTI | Beginner | Twig 3.31.1 | `/templates/preview` | `body` | CWE-1336 | Server-computed value |
 | SSTI-03 | [Report layouts: exploring the Django template context](#ssti-03) | Template context | Intermediate | Django Templates Django 5.2.19 | `/reports/layouts/[layoutId]` | `header_template` | CWE-1336 (CWE-200) | Context secret disclosed |
-| SSTI-04 | [Approval notifications: blind boolean extraction](#ssti-04) | Blind SSTI | Intermediate | Jinja2 3.1.6 | `/workflows/[workflowId]/notifications/[notificationId]` | `body` | CWE-1336 | Extracted value submitted |
+| SSTI-04 | [Approval notifications: blind boolean extraction](#ssti-04) | Blind SSTI | Intermediate | Jinja2 3.1.6 | `/workflows/[workflowId]/notifications/[notificationId]` | `body` | CWE-1336 (CWE-200) | Extracted value submitted |
 | SSTI-05 | [Customer document export: blind timing](#ssti-05) | Blind SSTI | Intermediate | FreeMarker 2.3.34 | `/documents/[documentId]` | `body` | CWE-1336 | Measured delay |
 | SSTI-06 | [Contract layouts: FreeMarker object instantiation](#ssti-06) | Advanced SSTI | Advanced | FreeMarker 2.3.34 | `/admin/templates/[layoutId]` | `source` | CWE-1336 (CWE-94) | Node token read |
 | SSTI-07 | [Campaign emails: escaping a Twig sandbox through a helper](#ssti-07) | Advanced SSTI | Advanced | Twig 3.31.1 | `/templates/campaigns/[campaignId]` | `body` | CWE-1336 (CWE-94) | Node token read |
-| SSTI-08 | [Support macros: bypassing a template denylist](#ssti-08) | Advanced SSTI | Advanced | Jinja2 3.1.6 | `/support/macros/[macroId]` | `body` | CWE-1336 | Node token read |
+| SSTI-08 | [Support macros: bypassing a template denylist](#ssti-08) | Advanced SSTI | Advanced | Jinja2 3.1.6 | `/support/macros/[macroId]` | `body` | CWE-1336 (CWE-94) | Node token read |
 | CI-01 | [Discount rules: escaping a Python eval](#ci-01) | Expression evaluation | Advanced | Python eval() CPython 3.12 | `/pricing/rules/[ruleId]` | `formula` | CWE-95 (CWE-94) | Node token read |
 | CI-02 | [Intake form validation: the Function constructor](#ci-02) | Expression evaluation | Intermediate | Function constructor (dynamic JavaScript evaluation) Node.js 22.23 | `/workflows/forms/[formId]` | `validation_rule` | CWE-95 (CWE-94) | Node token read |
 | CI-03 | [Calculated report columns: PHP eval](#ci-03) | Expression evaluation | Intermediate | PHP eval() PHP 8.3.37 | `/reports/generate` | `columns[n][formula]` | CWE-95 (CWE-94) | Node token read |
-| CI-04 | [Approval routing: Spring Expression Language](#ci-04) | Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/workflows/rules` | `condition` | CWE-95 (CWE-917) | Node token read |
+| CI-04 | [Approval routing: Spring Expression Language](#ci-04) | Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/workflows/rules` | `condition` | CWE-917 (CWE-94) | Node token read |
 | CI-05 | [Automation scripts: vm is not a sandbox (multi-stage)](#ci-05) | Scripting interfaces | Advanced | node:vm (vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/admin/automation/[automationId]` | `script` | CWE-94 (CWE-95) | Node token read in an event-triggered run |
-| REST-01 | [Quote API: template code in a nested notes array](#rest-01) | REST API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/api/v2/quotes/preview` | `notes[].text (customer audience)` | CWE-1336 (CWE-94) | Server-computed value |
-| REST-02 | [Partner messages: the XML body that becomes a template](#rest-02) | REST API · Basic SSTI | Beginner | Twig 3.31.1 | `/api/v2/messages/preview` | `body (XML message format)` | CWE-1336 (CWE-94) | Server-computed value |
-| REST-03 | [Statement API v1: a retired version that still renders](#rest-03) | REST API · Basic SSTI | Beginner | FreeMarker 2.3.34 | `/api/v2/customers/{account}/statement` | `a query parameter of the retired API version` | CWE-1336 (CWE-94) | Server-computed value |
+| REST-01 | [Quote API: template code in a nested notes array](#rest-01) | REST API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/api/v2/quotes/preview` | `notes[].text (customer audience)` | CWE-1336 | Server-computed value |
+| REST-02 | [Partner messages: the XML body that becomes a template](#rest-02) | REST API · Basic SSTI | Beginner | Twig 3.31.1 | `/api/v2/messages/preview` | `body (XML message format)` | CWE-1336 | Server-computed value |
+| REST-03 | [Statement API v1: a retired version that still renders](#rest-03) | REST API · Basic SSTI | Beginner | FreeMarker 2.3.34 | `/api/v2/customers/{account}/statement` | `a query parameter of the retired API version` | CWE-1336 | Server-computed value |
 | REST-04 | [Report API: a rendered header you only get by asking](#rest-04) | REST API · Template context | Intermediate | Django Templates Django 5.2.19 | `/api/v2/reports/{id}/render` | `header` | CWE-1336 (CWE-200) | Context secret disclosed |
-| REST-05 | [Batch API: blind extraction, many checks per request](#rest-05) | REST API · Blind SSTI | Intermediate | Jinja2 3.1.6 | `/api/v2/notifications/check` | `body` | CWE-1336 | Extracted value submitted |
+| REST-05 | [Batch API: blind extraction, many checks per request](#rest-05) | REST API · Blind SSTI | Intermediate | Jinja2 3.1.6 | `/api/v2/notifications/check` | `body` | CWE-1336 (CWE-200) | Extracted value submitted |
 | REST-06 | [Ledger API: an expression inside the pagination cursor](#rest-06) | REST API · Expression evaluation | Intermediate | PHP eval() PHP 8.3.37 | `/api/v2/ledger` | `cursor (its columns)` | CWE-95 (CWE-94) | Node token read |
 | REST-07 | [Receipt templates: a PATCH behind method override](#rest-07) | REST API · Advanced SSTI | Advanced | Jinja2 3.1.6 | `/api/v2/receipts/{payment}` | `template` | CWE-1336 (CWE-94) | Node token read |
-| REST-08 | [Approval rules: an endpoint the OpenAPI document leaves out](#rest-08) | REST API · Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/api/v2/… (not in /api/openapi.json)` | `condition` | CWE-95 (CWE-917) | Node token read |
+| REST-08 | [Approval rules: an endpoint the OpenAPI document leaves out](#rest-08) | REST API · Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/api/v2/… (not in /api/openapi.json)` | `condition` | CWE-917 (CWE-94) | Node token read |
 | REST-09 | [Webhook transforms: when a string becomes an object](#rest-09) | REST API · Scripting interfaces | Advanced | node:vm (vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/api/v2/webhooks/{name}/test` | `transform (as an object)` | CWE-94 (CWE-95) | Node token read |
-| SOAP-01 | [SOAP letters: the closing line that is part of the letterhead](#soap-01) | SOAP API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/soap/DocumentService` | `closing` | CWE-1336 (CWE-94) | Server-computed value |
-| SOAP-02 | [SOAP e-mail previews: the SOAPAction that picks the old mail engine](#soap-02) | SOAP API · Basic SSTI | Beginner | Twig 3.31.1 | `/soap/TemplateService` | `body` | CWE-1336 (CWE-94) | Server-computed value |
-| SOAP-03 | [SOAP 1.2 statements: an operation only one binding offers](#soap-03) | SOAP API · Basic SSTI | Beginner | FreeMarker 2.3.34 | `/soap/DocumentService` | `remark` | CWE-1336 (CWE-94) | Server-computed value |
+| SOAP-01 | [SOAP letters: the closing line that is part of the letterhead](#soap-01) | SOAP API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/soap/DocumentService` | `closing` | CWE-1336 | Server-computed value |
+| SOAP-02 | [SOAP e-mail previews: the SOAPAction that picks the old mail engine](#soap-02) | SOAP API · Basic SSTI | Beginner | Twig 3.31.1 | `/soap/TemplateService` | `body` | CWE-1336 | Server-computed value |
+| SOAP-03 | [SOAP 1.2 statements: an operation only one binding offers](#soap-03) | SOAP API · Basic SSTI | Beginner | FreeMarker 2.3.34 | `/soap/DocumentService` | `remark` | CWE-1336 | Server-computed value |
 | SOAP-04 | [SOAP template validation: a fault is an answer](#soap-04) | SOAP API · Blind SSTI | Intermediate | Jinja2 3.1.6 | `/soap/TemplateService` | `body` | CWE-1336 (CWE-200) | Extracted value submitted |
 | SOAP-05 | [SOAP report headers: the element that only counts in its own namespace](#soap-05) | SOAP API · Template context | Intermediate | Django Templates Django 5.2.19 | `/soap/ReportService` | `{urn:nexaflow:reports:layout:2019}headerTemplate` | CWE-1336 (CWE-200) | Context secret disclosed |
-| SOAP-06 | [SOAP discount formulas: a request policy that reads the bytes, not the XML](#soap-06) | SOAP API · Expression evaluation | Intermediate | Python eval() CPython 3.12 | `/soap/RatingService` | `formula` | CWE-95 (CWE-94, CWE-184) | Node token read |
+| SOAP-06 | [SOAP discount formulas: a request policy that reads the bytes, not the XML](#soap-06) | SOAP API · Expression evaluation | Intermediate | Python eval() CPython 3.12 | `/soap/RatingService` | `formula` | CWE-95 (CWE-94) | Node token read |
 | SOAP-07 | [SOAP contract clauses: the WS-Security username on the signature line](#soap-07) | SOAP API · Advanced SSTI | Advanced | FreeMarker 2.3.34 | `/soap/ContractService` | `wsse:Security/wsse:UsernameToken/wsse:Username` | CWE-1336 (CWE-94) | Node token read |
 | SOAP-08 | [SOAP transform pipelines: the step kind kept for old pipelines](#soap-08) | SOAP API · Scripting interfaces | Advanced | node:vm (vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/soap/AutomationService` | `steps/step[@kind='script']/source` | CWE-94 (CWE-95) | Node token read |
-| GQL-01 | [Report builder: an argument only introspection shows](#gql-01) | GraphQL API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/graphql` | `reportPreview(titleTemplate:)` | CWE-1336 (CWE-94) | Server-computed value |
-| GQL-02 | [Report builder: a field behind an interface](#gql-02) | GraphQL API · Basic SSTI | Beginner | Twig 3.31.1 | `/graphql` | `EmailTemplate.preview(body:)` | CWE-1336 (CWE-94) | Server-computed value |
+| GQL-01 | [Report builder: an argument only introspection shows](#gql-01) | GraphQL API · Basic SSTI | Beginner | Jinja2 3.1.6 | `/graphql` | `reportPreview(titleTemplate:)` | CWE-1336 | Server-computed value |
+| GQL-02 | [Report builder: a field behind an interface](#gql-02) | GraphQL API · Basic SSTI | Beginner | Twig 3.31.1 | `/graphql` | `EmailTemplate.preview(body:)` | CWE-1336 | Server-computed value |
 | GQL-03 | [Notifications: many guesses in one query with aliases](#gql-03) | GraphQL API · Blind SSTI | Intermediate | Jinja2 3.1.6 | `/graphql` | `notificationDeliverable(template:)` | CWE-1336 (CWE-200) | Extracted value submitted |
 | GQL-04 | [Partner GraphQL: introspection is off, suggestions are not](#gql-04) | GraphQL API · Template context | Intermediate | Django Templates Django 5.2.19 | `/graphql/partner` | `reportHeader(headerTemplate:)` | CWE-1336 (CWE-200) | Context secret disclosed |
 | GQL-05 | [Report builder: formulas inside an input object](#gql-05) | GraphQL API · Expression evaluation | Intermediate | PHP eval() PHP 8.3.37 | `/graphql` | `previewReport(input: {columns: [{formula}]})` | CWE-95 (CWE-94) | Node token read |
 | GQL-06 | [Customer documents: an argument three levels down](#gql-06) | GraphQL API · Advanced SSTI | Advanced | FreeMarker 2.3.34 | `/graphql` | `CustomerDocument.preview(layout:)` | CWE-1336 (CWE-94) | Node token read |
-| GQL-07 | [Approval routing: a SpEL condition through a mutation](#gql-07) | GraphQL API · Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/graphql` | `simulateRoute(input: {condition})` | CWE-95 (CWE-917) | Node token read |
+| GQL-07 | [Approval routing: a SpEL condition through a mutation](#gql-07) | GraphQL API · Expression evaluation | Advanced | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/graphql` | `simulateRoute(input: {condition})` | CWE-917 (CWE-94) | Node token read |
 | GQL-08 | [Automation preview: a custom scalar that takes more than a name](#gql-08) | GraphQL API · Scripting interfaces | Advanced | node:vm (vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/graphql` | `automationPreview(transform:) as a {script} object` | CWE-94 (CWE-95) | Node token read |
-| REST-VH-01 | [Partner messages v3: a dialect header behind the firewall](#rest-vh-01) | REST API · Basic SSTI | Very Hard | Twig 3.31.1 | `/api/v3/partner/messages/render` | `Not named: finding it is part of this level` | CWE-1336 (CWE-184) | Server-computed value |
-| REST-VH-02 | [Notification dry-run: a status code is the only answer](#rest-vh-02) | REST API · Blind SSTI | Very Hard | Jinja2 3.1.6 | `/api/v3/notifications/dry-run` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-184) | Extracted value submitted |
-| REST-VH-03 | [Routing rules v3: a type allowlist that forgets getClass()](#rest-vh-03) | REST API · Expression evaluation | Very Hard | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/api/v3/routing/rules:test` | `Not named: finding it is part of this level` | CWE-95 (CWE-917, CWE-184) | Node token read |
-| REST-VH-04 | [Automation import: a hardened sandbox and a host-realm helper](#rest-vh-04) | REST API · Scripting interfaces | Very Hard | node:vm (hardened context, 1 s timeout) Node.js 22.23 | `/api/v2/automations` | `Not named: finding it is part of this level` | CWE-94 (CWE-184) | Node token read |
-| REST-INS-01 | [Partner pricing: portal branding to quote simulation](#rest-ins-01) | REST API · Template context + Expression evaluation | Insane | Django Templates + Python eval() Django 5.2.19; CPython 3.12 eval() | `/api/v2/partner` | `Not named: finding it is part of this level` | CWE-95 (CWE-1336, CWE-200) | Node token read |
+| REST-VH-01 | [Partner messages v3: a dialect header behind the firewall](#rest-vh-01) | REST API · Basic SSTI | Very Hard | Twig 3.31.1 | `/api/v3/partner/messages/render` | `Not named: finding it is part of this level` | CWE-1336 | Server-computed value |
+| REST-VH-02 | [Notification dry-run: a status code is the only answer](#rest-vh-02) | REST API · Blind SSTI | Very Hard | Jinja2 3.1.6 | `/api/v3/notifications/dry-run` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200) | Extracted value submitted |
+| REST-VH-03 | [Routing rules v3: a type allowlist that forgets getClass()](#rest-vh-03) | REST API · Expression evaluation | Very Hard | Spring Expression Language (SpEL) spring-expression 6.2.1 | `/api/v3/routing/rules:test` | `Not named: finding it is part of this level` | CWE-917 (CWE-94) | Node token read |
+| REST-VH-04 | [Automation import: a hardened sandbox and a host-realm helper](#rest-vh-04) | REST API · Scripting interfaces | Very Hard | node:vm (hardened context, 1 s timeout) Node.js 22.23 | `/api/v2/automations` | `Not named: finding it is part of this level` | CWE-94 (CWE-95) | Node token read |
+| REST-INS-01 | [Partner pricing: portal branding to quote simulation](#rest-ins-01) | REST API · Template context + Expression evaluation | Insane | Django Templates + Python eval() Django 5.2.19; CPython 3.12 eval() | `/api/v2/partner` | `Not named: finding it is part of this level` | CWE-95 (CWE-94, CWE-1336, CWE-200) | Node token read |
 | REST-INS-02 | [Signed exports: a pattern oracle to a trusted template](#rest-ins-02) | REST API · Blind SSTI + Advanced SSTI | Insane | Jinja2 sandbox + Jinja2 Jinja2 3.1.6 | `/api/v2/exports` | `Not named: finding it is part of this level` | CWE-1336 (CWE-94, CWE-200) | Node token read |
-| REST-INS-03 | [Ledger columns: a dunning letter to a stored formula](#rest-ins-03) | REST API · Template context + Expression evaluation | Insane | Twig + PHP eval() Twig 3.31.1; PHP 8.3.37 eval() | `/api/v2/ledger` | `Not named: finding it is part of this level` | CWE-95 (CWE-1336, CWE-200) | Node token read |
-| REST-INS-04 | [Signed automations: a rule oracle to a trusted dry run](#rest-ins-04) | REST API · Blind SSTI + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/api/v2/forms` | `Not named: finding it is part of this level` | CWE-94 (CWE-200) | Node token read |
-| SOAP-VH-01 | [Cover notes: an attachment the XML firewall never reads](#soap-vh-01) | SOAP API · Basic SSTI | Very Hard | Jinja2 3.1.6 | `/soap/v2/DocumentService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-94, CWE-693) | Server-computed value |
-| SOAP-VH-02 | [Report footers: an envelope in another encoding](#soap-vh-02) | SOAP API · Template context | Very Hard | Django Templates Django 5.2.19 | `/soap/v2/ReportService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-172) | Context secret disclosed |
-| SOAP-VH-03 | [Digest queue: the same answer, a different time](#soap-vh-03) | SOAP API · Blind SSTI | Very Hard | Twig 3.31.1 | `/soap/v2/TemplateService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-208) | Extracted value submitted |
-| SOAP-VH-04 | [Rating v2: identifiers the firewall cannot read](#soap-vh-04) | SOAP API · Expression evaluation | Very Hard | Python eval() CPython 3.12 | `/soap/v2/RatingService` | `Not named: finding it is part of this level` | CWE-95 (CWE-94, CWE-176, CWE-184) | Node token read |
-| SOAP-INS-01 | [Countersigned contracts: a yes/no condition to a trusted layout](#soap-ins-01) | SOAP API · Blind SSTI + Advanced SSTI | Insane | SpEL + FreeMarker spring-expression 6.2.1; FreeMarker 2.3.34 | `/soap/ContractService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-917, CWE-200, CWE-94) | Node token read |
-| SOAP-INS-02 | [Approval bridge: a notice template to a service account](#soap-ins-02) | SOAP API · Template context + Expression evaluation | Insane | FreeMarker + SpEL FreeMarker 2.3.34; spring-expression 6.2.1 | `/soap/ApprovalService` | `Not named: finding it is part of this level` | CWE-917 (CWE-1336, CWE-200, CWE-95) | Node token read |
-| SOAP-INS-03 | [Partner rate cards: a fault oracle to a stored formula](#soap-ins-03) | SOAP API · Blind SSTI + Expression evaluation | Insane | Jinja2 sandbox + Python eval() Jinja2 3.1.6; CPython 3.12 eval() | `/soap/RatingService` | `Not named: finding it is part of this level` | CWE-95 (CWE-1336, CWE-200) | Node token read |
-| SOAP-INS-04 | [Partner triggers: a trigger description to a trusted script](#soap-ins-04) | SOAP API · Template context + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext) Node.js 22.23 | `/soap/AutomationService` | `Not named: finding it is part of this level` | CWE-94 (CWE-1336, CWE-200) | Node token read |
-| GQL-VH-01 | [Layout preview: an enum that changes the syntax](#gql-vh-01) | GraphQL API · Basic SSTI | Very Hard | FreeMarker 2.3.34 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-184, CWE-697) | Server-computed value |
-| GQL-VH-02 | [Deliverability: aliases capped, batches not](#gql-vh-02) | GraphQL API · Blind SSTI | Very Hard | Django Templates Django 5.2.19 | `/graphql/notifications` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-770) | Extracted value submitted |
-| GQL-VH-03 | [Email blocks: escapes the firewall does not decode](#gql-vh-03) | GraphQL API · Template context | Very Hard | Twig 3.31.1 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-180) | Context secret disclosed |
-| GQL-VH-04 | [Theme preview: snippets that skip the sandbox](#gql-vh-04) | GraphQL API · Advanced SSTI | Very Hard | Jinja2 sandbox + Jinja2 Jinja2 3.1.6 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-184, CWE-693) | Node token read |
-| GQL-INS-01 | [Shared dashboards: a lint oracle to widget formulas](#gql-ins-01) | GraphQL API · Blind SSTI + Expression evaluation | Insane | Twig + PHP eval() Twig 3.31.1; PHP 8.3.37 eval() | `/graphql` | `Not named: finding it is part of this level` | CWE-95 (CWE-1336, CWE-200) | Node token read |
-| GQL-INS-02 | [Helpdesk integration: a signature preview to a trusted template](#gql-ins-02) | GraphQL API · Template context + Advanced SSTI | Insane | Django Templates + Jinja2 Django 5.2.19; Jinja2 3.1.6 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200, CWE-94) | Node token read |
-| GQL-INS-03 | [Inbound events: a guard oracle to a replayed transform](#gql-ins-03) | GraphQL API · Blind SSTI + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext) Node.js 22.23 | `/graphql` | `Not named: finding it is part of this level` | CWE-94 (CWE-1336, CWE-200) | Node token read |
-| GQL-INS-04 | [Delegated routing: a layout check to a legacy route](#gql-ins-04) | GraphQL API · Blind SSTI + Expression evaluation | Insane | FreeMarker + SpEL FreeMarker 2.3.34; spring-expression 6.2.1 | `/graphql` | `Not named: finding it is part of this level` | CWE-917 (CWE-1336, CWE-200) | Node token read |
+| REST-INS-03 | [Ledger columns: a dunning letter to a stored formula](#rest-ins-03) | REST API · Template context + Expression evaluation | Insane | Twig + PHP eval() Twig 3.31.1; PHP 8.3.37 eval() | `/api/v2/ledger` | `Not named: finding it is part of this level` | CWE-95 (CWE-94, CWE-1336, CWE-200) | Node token read |
+| REST-INS-04 | [Signed automations: a rule oracle to a trusted dry run](#rest-ins-04) | REST API · Blind SSTI + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext, 1 s timeout) Node.js 22.23 | `/api/v2/forms` | `Not named: finding it is part of this level` | CWE-94 (CWE-95, CWE-200) | Node token read |
+| SOAP-VH-01 | [Cover notes: an attachment the XML firewall never reads](#soap-vh-01) | SOAP API · Basic SSTI | Very Hard | Jinja2 3.1.6 | `/soap/v2/DocumentService` | `Not named: finding it is part of this level` | CWE-1336 | Server-computed value |
+| SOAP-VH-02 | [Report footers: an envelope in another encoding](#soap-vh-02) | SOAP API · Template context | Very Hard | Django Templates Django 5.2.19 | `/soap/v2/ReportService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200) | Context secret disclosed |
+| SOAP-VH-03 | [Digest queue: the same answer, a different time](#soap-vh-03) | SOAP API · Blind SSTI | Very Hard | Twig 3.31.1 | `/soap/v2/TemplateService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200) | Extracted value submitted |
+| SOAP-VH-04 | [Rating v2: identifiers the firewall cannot read](#soap-vh-04) | SOAP API · Expression evaluation | Very Hard | Python eval() CPython 3.12 | `/soap/v2/RatingService` | `Not named: finding it is part of this level` | CWE-95 (CWE-94) | Node token read |
+| SOAP-INS-01 | [Countersigned contracts: a yes/no condition to a trusted layout](#soap-ins-01) | SOAP API · Blind SSTI + Advanced SSTI | Insane | SpEL + FreeMarker spring-expression 6.2.1; FreeMarker 2.3.34 | `/soap/ContractService` | `Not named: finding it is part of this level` | CWE-1336 (CWE-94, CWE-917, CWE-200) | Node token read |
+| SOAP-INS-02 | [Approval bridge: a notice template to a service account](#soap-ins-02) | SOAP API · Template context + Expression evaluation | Insane | FreeMarker + SpEL FreeMarker 2.3.34; spring-expression 6.2.1 | `/soap/ApprovalService` | `Not named: finding it is part of this level` | CWE-917 (CWE-94, CWE-1336, CWE-200) | Node token read |
+| SOAP-INS-03 | [Partner rate cards: a fault oracle to a stored formula](#soap-ins-03) | SOAP API · Blind SSTI + Expression evaluation | Insane | Jinja2 sandbox + Python eval() Jinja2 3.1.6; CPython 3.12 eval() | `/soap/RatingService` | `Not named: finding it is part of this level` | CWE-95 (CWE-94, CWE-1336, CWE-200) | Node token read |
+| SOAP-INS-04 | [Partner triggers: a trigger description to a trusted script](#soap-ins-04) | SOAP API · Template context + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext) Node.js 22.23 | `/soap/AutomationService` | `Not named: finding it is part of this level` | CWE-94 (CWE-95, CWE-200) | Node token read |
+| GQL-VH-01 | [Layout preview: an enum that changes the syntax](#gql-vh-01) | GraphQL API · Basic SSTI | Very Hard | FreeMarker 2.3.34 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 | Server-computed value |
+| GQL-VH-02 | [Deliverability: aliases capped, batches not](#gql-vh-02) | GraphQL API · Blind SSTI | Very Hard | Django Templates Django 5.2.19 | `/graphql/notifications` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200) | Extracted value submitted |
+| GQL-VH-03 | [Email blocks: escapes the firewall does not decode](#gql-vh-03) | GraphQL API · Template context | Very Hard | Twig 3.31.1 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-200) | Context secret disclosed |
+| GQL-VH-04 | [Theme preview: snippets that skip the sandbox](#gql-vh-04) | GraphQL API · Advanced SSTI | Very Hard | Jinja2 sandbox + Jinja2 Jinja2 3.1.6 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-94) | Node token read |
+| GQL-INS-01 | [Shared dashboards: a lint oracle to widget formulas](#gql-ins-01) | GraphQL API · Blind SSTI + Expression evaluation | Insane | Twig + PHP eval() Twig 3.31.1; PHP 8.3.37 eval() | `/graphql` | `Not named: finding it is part of this level` | CWE-95 (CWE-94, CWE-1336, CWE-200) | Node token read |
+| GQL-INS-02 | [Helpdesk integration: a signature preview to a trusted template](#gql-ins-02) | GraphQL API · Template context + Advanced SSTI | Insane | Django Templates + Jinja2 Django 5.2.19; Jinja2 3.1.6 | `/graphql` | `Not named: finding it is part of this level` | CWE-1336 (CWE-94, CWE-200) | Node token read |
+| GQL-INS-03 | [Inbound events: a guard oracle to a replayed transform](#gql-ins-03) | GraphQL API · Blind SSTI + Scripting interfaces | Insane | node:vm (data-only context, then vm.runInNewContext) Node.js 22.23 | `/graphql` | `Not named: finding it is part of this level` | CWE-94 (CWE-95, CWE-200) | Node token read |
+| GQL-INS-04 | [Delegated routing: a layout check to a legacy route](#gql-ins-04) | GraphQL API · Blind SSTI + Expression evaluation | Insane | FreeMarker + SpEL FreeMarker 2.3.34; spring-expression 6.2.1 | `/graphql` | `Not named: finding it is part of this level` | CWE-917 (CWE-94, CWE-1336, CWE-200) | Node token read |
 
 ## Basic SSTI
 
@@ -190,7 +190,7 @@ Walkthrough: [`labs/ssti-context-report-layout/walkthrough.md`](../labs/ssti-con
 
 ### SSTI-04 · Approval notifications: blind boolean extraction
 
-**Difficulty:** Intermediate · **CWE:** CWE-1336 · **Lab id:** `ssti-blind-workflow-notification`
+**Difficulty:** Intermediate · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `ssti-blind-workflow-notification`
 
 Workflow designers write the e-mail an approver receives when a purchase request reaches their step. "Send test" renders the template and hands it to the mail relay; NexaFlow only reports whether the test was sent or skipped because the message came out empty. The template is evaluated, and the sent/skipped status leaks the result of any condition you write.
 
@@ -335,7 +335,7 @@ Walkthrough: [`labs/ssti-adv-sandboxed-campaign/walkthrough.md`](../labs/ssti-ad
 
 ### SSTI-08 · Support macros: bypassing a template denylist
 
-**Difficulty:** Advanced · **CWE:** CWE-1336 · **Lab id:** `ssti-adv-support-macros`
+**Difficulty:** Advanced · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `ssti-adv-support-macros`
 
 Support agents write canned replies (macros) with merge fields and conditions. After an incident the developers removed Jinja2's global helpers and added a denylist that rejects macros containing double underscores, "os", "import", "self" and similar words. The macro is still rendered by an unsandboxed Jinja2 environment.
 
@@ -479,7 +479,7 @@ Walkthrough: [`labs/ci-php-report-formula/walkthrough.md`](../labs/ci-php-report
 
 ### CI-04 · Approval routing: Spring Expression Language
 
-**Difficulty:** Advanced · **CWE:** CWE-95 (CWE-917) · **Lab id:** `ci-java-approval-condition`
+**Difficulty:** Advanced · **CWE:** CWE-917 (CWE-94) · **Lab id:** `ci-java-approval-condition`
 
 Operations teams decide which approver a purchase request goes to with routing conditions such as amount > 25000 and department == 'Finance'. The rule editor's Test condition button evaluates the condition against a sample request on the approvals rule service, which uses Spring Expression Language (SpEL) with a full StandardEvaluationContext. SpEL is a complete expression language: type references, constructors and method calls all work, so a routing condition can run arbitrary Java.
 
@@ -555,7 +555,7 @@ Walkthrough: [`labs/ci-js-automation-script/walkthrough.md`](../labs/ci-js-autom
 
 ### REST-01 · Quote API: template code in a nested notes array
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-rest-quote-notes`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-rest-quote-notes`
 
 NexaFlow's partner and mobile API prices quotes: POST /api/v2/quotes/preview takes a customer, product lines and an array of note objects, and returns the quote document. Notes addressed to the customer are printed under the totals. The rendering service writes each customer note straight into the Jinja2 quote layout before compiling it, so template syntax inside notes[].text is evaluated on the server.
 
@@ -592,7 +592,7 @@ Walkthrough: [`labs/api-rest-quote-notes/walkthrough.md`](../labs/api-rest-quote
 
 ### REST-02 · Partner messages: the XML body that becomes a template
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-rest-partner-message`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-rest-partner-message`
 
 Partners preview customer messages through POST /api/v2/messages/preview. The endpoint accepts JSON, a form post and, for partners on the original integration, an XML message (<message> with <template> and <body>). JSON and form bodies only have their merge tags such as {customer.first_name} filled in. The legacy XML path turns merge tags into Twig tags and compiles the whole body as a Twig template.
 
@@ -629,7 +629,7 @@ Walkthrough: [`labs/api-rest-partner-message/walkthrough.md`](../labs/api-rest-p
 
 ### REST-03 · Statement API v1: a retired version that still renders
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-rest-legacy-statement`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-rest-legacy-statement`
 
 Customer statements come from GET /api/v2/customers/{account}/statement, which takes no options. Version 1 of the API is retired but still answers, and its statement endpoint accepts a footer printed at the bottom of the statement. The statement service pastes that footer into the FreeMarker statement layout before parsing it, so FreeMarker expressions in the v1 footer are evaluated.
 
@@ -702,7 +702,7 @@ Walkthrough: [`labs/api-rest-report-fields/walkthrough.md`](../labs/api-rest-rep
 
 ### REST-05 · Batch API: blind extraction, many checks per request
 
-**Difficulty:** Intermediate · **Technique:** Blind SSTI · **CWE:** CWE-1336 · **Lab id:** `api-rest-batch-notify`
+**Difficulty:** Intermediate · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-rest-batch-notify`
 
 Integrations check a workflow notification with POST /api/v2/notifications/check, which answers only {"deliverable": true} or {"deliverable": false}: a message whose body renders empty is not sent. The template is evaluated with the tenant settings object, which also holds the outbound mail relay's credentials. Single checks are limited to 10 a minute per key, but POST /api/v2/batch runs up to 50 requests in one call and is counted as one request.
 
@@ -813,7 +813,7 @@ Walkthrough: [`labs/api-rest-receipt-override/walkthrough.md`](../labs/api-rest-
 
 ### REST-08 · Approval rules: an endpoint the OpenAPI document leaves out
 
-**Difficulty:** Advanced · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-917) · **Lab id:** `api-rest-internal-rules`
+**Difficulty:** Advanced · **Technique:** Expression evaluation · **CWE:** CWE-917 (CWE-94) · **Lab id:** `api-rest-internal-rules`
 
 The OpenAPI document lists every public resource of the v2 API, but NexaFlow's own workflow designer uses one more: an internal endpoint that evaluates an approval routing condition against a purchase request. It is not in /api/openapi.json, yet the JavaScript client NexaFlow publishes for developers still calls it. The rules service behind it evaluates the condition with Spring Expression Language and a full StandardEvaluationContext.
 
@@ -887,7 +887,7 @@ Walkthrough: [`labs/api-rest-webhook-transform/walkthrough.md`](../labs/api-rest
 
 ### REST-VH-01 · Partner messages v3: a dialect header behind the firewall
 
-**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-184) · **Lab id:** `api-rest-vh-legacy-dialect`
+**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-rest-vh-legacy-dialect`
 
 Version 3 of NexaFlow's API, in preview for partner integrations, renders the messages partners send to their customers. Every value of a v3 request first passes an API firewall that normalises Unicode, refuses the usual template delimiters wherever they appear and caps each value at 240 characters. Partners who integrated with the original partner API still send templates written for the partner template engine of 2019, and v3 keeps accepting them. Nothing on the Developers page says how.
 
@@ -923,7 +923,7 @@ Walkthrough: [`labs/api-rest-vh-legacy-dialect/walkthrough.md`](../labs/api-rest
 
 ### REST-VH-02 · Notification dry-run: a status code is the only answer
 
-**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200, CWE-184) · **Lab id:** `api-rest-vh-status-oracle`
+**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-rest-vh-status-oracle`
 
 Workflow tools ask NexaFlow's v3 API whether a changed approval notification would still be delivered. The dry run accepts only one content type, saves nothing and returns nothing: an empty 204 when the message would go out, an empty 422 when it would not, and the same 422 for every rendering problem. The notification is rendered with the tenant's settings, which include the outbound mail relay's credentials. The API firewall refuses the obvious words and characters, and each key may make 120 dry runs a minute.
 
@@ -959,7 +959,7 @@ Walkthrough: [`labs/api-rest-vh-status-oracle/walkthrough.md`](../labs/api-rest-
 
 ### REST-VH-03 · Routing rules v3: a type allowlist that forgets getClass()
 
-**Difficulty:** Very Hard · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-917, CWE-184) · **Lab id:** `api-rest-vh-routing-reflection`
+**Difficulty:** Very Hard · **Technique:** Expression evaluation · **CWE:** CWE-917 (CWE-94) · **Lab id:** `api-rest-vh-routing-reflection`
 
 The v3 workflow API lets the approval designer test a routing rule against a purchase request before the rule is published: each condition of the rule is evaluated and its value returned. Since REST-08 the rules service only resolves the types a routing condition needs (java.lang.Math and java.time), and an API firewall refuses the usual ways into the Java runtime, with whitespace removed and case ignored, up to 500 characters a value.
 
@@ -995,7 +995,7 @@ Walkthrough: [`labs/api-rest-vh-routing-reflection/walkthrough.md`](../labs/api-
 
 ### REST-VH-04 · Automation import: a hardened sandbox and a host-realm helper
 
-**Difficulty:** Very Hard · **Technique:** Scripting interfaces · **CWE:** CWE-94 (CWE-184) · **Lab id:** `api-rest-vh-automation-import`
+**Difficulty:** Very Hard · **Technique:** Scripting interfaces · **CWE:** CWE-94 (CWE-95) · **Lab id:** `api-rest-vh-automation-import`
 
 Automations exported from another NexaFlow workspace can be imported through the v2 API and dry-run against a recent event before anyone switches them on. Exports from older workspaces may still contain steps written in JavaScript, and the automation service runs those in what its developers call a hardened sandbox: a context with no prototype and no code generation, the event data cloned inside it, a keyword filter, and helper functions that hide their constructors.
 
@@ -1031,7 +1031,7 @@ Walkthrough: [`labs/api-rest-vh-automation-import/walkthrough.md`](../labs/api-r
 
 ### REST-INS-01 · Partner pricing: portal branding to quote simulation
 
-**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-95 (CWE-1336, CWE-200) · **Lab id:** `api-rest-ins-partner-pricing`
+**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-rest-ins-partner-pricing`
 
 Kestrel Ridge's distributors buy through a partner portal. Marketing looks after its branding in NexaFlow, and partner systems connect to a separate partner API that takes OAuth access tokens, not NexaFlow API keys, and documents itself only to the partners it has authenticated. Partners price quotes with their own discount agreements. Nothing on the Developers page mentions any of it, and no single step gets you to the pricing service's files: each one needs what the step before it gave you.
 
@@ -1117,7 +1117,7 @@ Walkthrough: [`labs/api-rest-ins-signed-exports/walkthrough.md`](../labs/api-res
 
 ### REST-INS-03 · Ledger columns: a dunning letter to a stored formula
 
-**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-95 (CWE-1336, CWE-200) · **Lab id:** `api-rest-ins-ledger-session`
+**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-rest-ins-ledger-session`
 
 The finance team's ledger runs on a separate ledger service. Finance writes payment reminders in NexaFlow, the ledger integration has its own service account, and the team shares computed columns in a custom ledger view. Some of this only exists in the API's older version, which is deprecated but still answers. No single step gets you to the ledger service's files: each one needs what the step before it gave you, and the last one happens when someone simply looks at the ledger.
 
@@ -1160,7 +1160,7 @@ Walkthrough: [`labs/api-rest-ins-ledger-session/walkthrough.md`](../labs/api-res
 
 ### REST-INS-04 · Signed automations: a rule oracle to a trusted dry run
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Scripting interfaces · **CWE:** CWE-94 (CWE-200) · **Lab id:** `api-rest-ins-signed-automation`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Scripting interfaces · **CWE:** CWE-94 (CWE-95, CWE-200) · **Lab id:** `api-rest-ins-signed-automation`
 
 NexaFlow's intake forms are connected to an integration that publishes automations for their events. Each automation it publishes is signed with the integration's automation signing key, and signed automations are trusted: operations can import them into NexaFlow and dry-run them like any other. The form API is documented, but an API can say more than its document does, and the form service answers its questions with a single yes or no. No single step gets you to the automation service's files: each one needs what the step before it gave you.
 
@@ -1205,7 +1205,7 @@ Walkthrough: [`labs/api-rest-ins-signed-automation/walkthrough.md`](../labs/api-
 
 ### SOAP-01 · SOAP letters: the closing line that is part of the letterhead
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-soap-letter-closing`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-soap-letter-closing`
 
 NexaFlow's DocumentService prints customer letters for CRM integrations. The WSDL describes an operation the Developers page does not list, RenderLetter, whose optional closing element is the line above the sender's name. The letter service splices the closing into the Jinja2 source of the letterhead before it compiles the layout, so template syntax in the closing is evaluated on the server.
 
@@ -1242,7 +1242,7 @@ Walkthrough: [`labs/api-soap-letter-closing/walkthrough.md`](../labs/api-soap-le
 
 ### SOAP-02 · SOAP e-mail previews: the SOAPAction that picks the old mail engine
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-soap-email-action`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-soap-email-action`
 
 TemplateService previews customer e-mails for mail-merge integrations. PreviewTemplate and PreviewEmail take the same request document, MessageTemplate, so the body element alone cannot tell them apart: the SOAPAction HTTP header chooses the operation. PreviewTemplate fills merge tags such as {customer.first_name}; PreviewEmail, kept for integrations built against TemplateService 1.x, translates the merge tags into Twig and compiles the whole message.
 
@@ -1279,7 +1279,7 @@ Walkthrough: [`labs/api-soap-email-action/walkthrough.md`](../labs/api-soap-emai
 
 ### SOAP-03 · SOAP 1.2 statements: an operation only one binding offers
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-soap-statement-12`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-soap-statement-12`
 
 DocumentService speaks SOAP 1.1 and SOAP 1.2, and its WSDL has a binding for each. RenderStatement, which prints a customer's account statement with an optional remark, is only on the SOAP 1.2 binding: a SOAP 1.1 request for it gets a fault. The statement service merges the remark into the FreeMarker source of the statement layout so that it can mention the customer's name or balance, which makes the remark template code.
 
@@ -1390,7 +1390,7 @@ Walkthrough: [`labs/api-soap-report-namespace/walkthrough.md`](../labs/api-soap-
 
 ### SOAP-06 · SOAP discount formulas: a request policy that reads the bytes, not the XML
 
-**Difficulty:** Intermediate · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-184) · **Lab id:** `api-soap-rating-charrefs`
+**Difficulty:** Intermediate · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-94) · **Lab id:** `api-soap-rating-charrefs`
 
 RatingService.QuoteDiscount evaluates the deal desk's discount formula for a quote, for example subtotal * 0.05 if customer.segment == 'Gold' else 0. The rating engine runs the formula with Python's eval() and no builtins. In front of it, NexaFlow applies a request policy that turns away any request whose raw body contains __, import or open(. The policy reads the bytes of the request; the XML parser that runs afterwards decodes character references such as &#95; into the characters they stand for.
 
@@ -1501,7 +1501,7 @@ Walkthrough: [`labs/api-soap-transform-steps/walkthrough.md`](../labs/api-soap-t
 
 ### SOAP-VH-01 · Cover notes: an attachment the XML firewall never reads
 
-**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94, CWE-693) · **Lab id:** `api-soap-vh-mtom-cover-note`
+**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-soap-vh-mtom-cover-note`
 
 Mailroom integrations print cover notes for customer mailings through version 2 of NexaFlow's DocumentService. An XML gateway now sits in front of the version 2 services: it parses every message, decodes character references and CDATA sections, normalises the text and refuses any value that looks like template markup, and it keeps messages small. The cover note is printed on the company letterhead by a template engine, and the service's WSDL says more about the messages it accepts than its documentation does.
 
@@ -1537,7 +1537,7 @@ Walkthrough: [`labs/api-soap-vh-mtom-cover-note/walkthrough.md`](../labs/api-soa
 
 ### SOAP-VH-02 · Report footers: an envelope in another encoding
 
-**Difficulty:** Very Hard · **Technique:** Template context · **CWE:** CWE-1336 (CWE-200, CWE-172) · **Lab id:** `api-soap-vh-utf16-footer`
+**Difficulty:** Very Hard · **Technique:** Template context · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-soap-vh-utf16-footer`
 
 Board-pack tools print the page footer of a saved report through version 2 of NexaFlow's ReportService. Footers use single-brace merge tags such as {report.title}, and the reporting service renders them with the organisation's own settings object at hand. An XML gateway reads every request before it is parsed: it decodes character references and CDATA sections, refuses template syntax and anything that names the organisation's settings, and accepts at most 2 KB. The gateway and the XML parser do not always read the same bytes the same way.
 
@@ -1572,7 +1572,7 @@ Walkthrough: [`labs/api-soap-vh-utf16-footer/walkthrough.md`](../labs/api-soap-v
 
 ### SOAP-VH-03 · Digest queue: the same answer, a different time
 
-**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200, CWE-208) · **Lab id:** `api-soap-vh-digest-timing`
+**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-soap-vh-digest-timing`
 
 Approvers get a daily digest of the purchase requests waiting for them, and operations can queue a digest with their own subject and body through version 2 of NexaFlow's TemplateService. The answer never changes: the service says the digest was accepted, whatever the template does, and keeps rendering problems to itself. The digest is rendered with the tenant's settings, which include the outbound mail relay's credentials, before it is queued. An XML gateway refuses the obvious words and characters and keeps every value short.
 
@@ -1608,7 +1608,7 @@ Walkthrough: [`labs/api-soap-vh-digest-timing/walkthrough.md`](../labs/api-soap-
 
 ### SOAP-VH-04 · Rating v2: identifiers the firewall cannot read
 
-**Difficulty:** Very Hard · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-176, CWE-184) · **Lab id:** `api-soap-vh-rating-nfkc`
+**Difficulty:** Very Hard · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-94) · **Lab id:** `api-soap-vh-rating-nfkc`
 
 Version 2 of RatingService evaluates the deal desk's discount formulas, as version 1 did, with Python's eval() and no builtins. The request policy that version 1 applied to the raw bytes has been replaced by an XML gateway that reads the parsed message: character references and CDATA sections are decoded before its rules run, and any value containing double underscores or the usual names of Python's dangerous functions is refused, as is any value over 400 characters. The gateway compares the text it reads; Python reads identifiers its own way.
 
@@ -1643,7 +1643,7 @@ Walkthrough: [`labs/api-soap-vh-rating-nfkc/walkthrough.md`](../labs/api-soap-vh
 
 ### SOAP-INS-01 · Countersigned contracts: a yes/no condition to a trusted layout
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Advanced SSTI · **CWE:** CWE-1336 (CWE-917, CWE-200, CWE-94) · **Lab id:** `api-soap-ins-countersigned`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Advanced SSTI · **CWE:** CWE-1336 (CWE-94, CWE-917, CWE-200) · **Lab id:** `api-soap-ins-countersigned`
 
 NexaFlow's contract service prints customer agreements from contract layouts. The contracts office approves layouts and countersigns them with its own key: countersigned layouts are printed as approved agreements, with everything the document template language offers, while draft layouts are printed in a restricted mode. The contract service's documentation covers the clause library and the office's policy, but its WSDL describes more than that. No single step gets you to the contract service's files: each one needs what the step before it gave you.
 
@@ -1686,7 +1686,7 @@ Walkthrough: [`labs/api-soap-ins-countersigned/walkthrough.md`](../labs/api-soap
 
 ### SOAP-INS-02 · Approval bridge: a notice template to a service account
 
-**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-917 (CWE-1336, CWE-200, CWE-95) · **Lab id:** `api-soap-ins-approval-bridge`
+**Difficulty:** Insane · **Techniques:** Template context + Expression evaluation · **CWE:** CWE-917 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-soap-ins-approval-bridge`
 
 Purchase requests raised in the company's ERP reach NexaFlow approvers through an approval bridge, an integration that calls NexaFlow's ApprovalService with a service account of its own instead of a person's API key. Operations staff manage the approval integrations; everyone else only sees the approvals themselves. The approval service's documentation is short, and the operations it does not document are the interesting ones. No single step gets you to the approval service's files: each one needs what the step before it gave you.
 
@@ -1728,7 +1728,7 @@ Walkthrough: [`labs/api-soap-ins-approval-bridge/walkthrough.md`](../labs/api-so
 
 ### SOAP-INS-03 · Partner rate cards: a fault oracle to a stored formula
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-95 (CWE-1336, CWE-200) · **Lab id:** `api-soap-ins-rate-cards`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-soap-ins-rate-cards`
 
 Distribution partners send NexaFlow rate cards: price tiers with a discount formula each. Finance imports them, and the rating service accepts a card only when it carries the key the service issued to that partner. Quoting with an imported card is documented; checking a card before it is imported is not, though the WSDL knows how. RatingService still sits behind the request policy that refuses code-like words. No single step gets you to the rating service's files: each one needs what the step before it gave you.
 
@@ -1771,9 +1771,9 @@ Walkthrough: [`labs/api-soap-ins-rate-cards/walkthrough.md`](../labs/api-soap-in
 
 ### SOAP-INS-04 · Partner triggers: a trigger description to a trusted script
 
-**Difficulty:** Insane · **Techniques:** Template context + Scripting interfaces · **CWE:** CWE-94 (CWE-1336, CWE-200) · **Lab id:** `api-soap-ins-partner-triggers`
+**Difficulty:** Insane · **Techniques:** Template context + Scripting interfaces · **CWE:** CWE-94 (CWE-95, CWE-200) · **Lab id:** `api-soap-ins-partner-triggers`
 
-Connected integrations can register partner triggers: small scripts that run when a NexaFlow event happens. Operations staff register them on a page of their own, and a trigger registered with the integration's webhook secret is verified and trusted, while the others run in the restricted automation rule language. Firing a trigger is documented in AutomationService; the operation that fills in a trigger's description is only in the WSDL. No single step gets you to the trigger service's files: each one needs what the step before it gave you.
+Connected integrations can register partner triggers: small scripts that run when a NexaFlow event happens. Operations staff register them on a page of their own, and a trigger registered with the integration's webhook secret is verified and trusted, while the others run in NexaFlow's automation language. Firing a trigger is documented in AutomationService; the operation that fills in a trigger's description is only in the WSDL. No single step gets you to the trigger service's files: each one needs what the step before it gave you.
 
 | | |
 |---|---|
@@ -1786,7 +1786,7 @@ Connected integrations can register partner triggers: small scripts that run whe
 | Engine / environment | node:vm (data-only context, then vm.runInNewContext) Node.js 22.23 on Node.js 22 (CommonJS), one executor child process per operation (worker `api-ins-triggers`) |
 | Sandbox | Descriptions: a null-prototype vm context with code generation off and the data created inside it; verified triggers: vm.runInNewContext with the host's helper functions bound into the context |
 | Completion | A trigger run by the vulnerable build returns this reset's node token for api-ins-triggers, and the token is not part of the values you sent. |
-| Secure implementation | Both injection steps are fixed. Descriptions are filled in from an allowlist of placeholders (${event}, ${record.<field>} and ${integration.name}) without evaluating anything, and the webhook secret is not in their data (secureDescribe). Every trigger, verified or not, runs in the automation rule language (secureFire): a verified trigger is one the integration sent, not one that may run JavaScript. Registration and the secret check are unchanged. |
+| Secure implementation | Both injection steps are fixed. Descriptions are filled in from an allowlist of placeholders (${event}, ${record.<field>} and ${integration.name}) without evaluating anything, and the webhook secret is not in their data (secureDescribe). Every trigger, verified or not, is parsed as automation-language statements (log, actions.tag, actions.notify, actions.set and if conditions) and dispatched to fixed handlers, so no JavaScript runs (secureFire): a verified trigger is one the integration sent, not one that may run JavaScript. Registration and the secret check are unchanged. |
 | Regression test | `tests/e2e/test_hard_soap_labs.py` |
 
 **Chain**
@@ -1815,7 +1815,7 @@ Walkthrough: [`labs/api-soap-ins-partner-triggers/walkthrough.md`](../labs/api-s
 
 ### GQL-01 · Report builder: an argument only introspection shows
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-gql-report-title`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-gql-report-title`
 
 The report builder's GraphQL API answers reportPreview with a saved report printed as a page. The field has a deprecated argument, titleTemplate, left in for clients from before version 4.0. Deprecated arguments are left out of the schema documentation and of a default introspection query, but an introspection query that asks for them lists it. The report service splices the title into the Jinja2 source of the report layout before it compiles the layout, so template syntax in the title is evaluated on the server.
 
@@ -1852,7 +1852,7 @@ Walkthrough: [`labs/api-gql-report-title/walkthrough.md`](../labs/api-gql-report
 
 ### GQL-02 · Report builder: a field behind an interface
 
-**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-gql-template-fragment`
+**Difficulty:** Beginner · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-gql-template-fragment`
 
 Stored customer e-mail templates are reachable in the report builder's GraphQL API only through the Node interface: search and node return a Node, and the EmailTemplate type's preview field, which fills a template or an unsaved draft body with a customer's data, can only be selected inside an inline fragment (... on EmailTemplate). The preview is produced by the mail service, which turns NexaFlow's {customer.first_name} merge tags into Twig and compiles the whole draft with Twig, so Twig syntax in the body is evaluated.
 
@@ -2037,7 +2037,7 @@ Walkthrough: [`labs/api-gql-nested-layout/walkthrough.md`](../labs/api-gql-neste
 
 ### GQL-07 · Approval routing: a SpEL condition through a mutation
 
-**Difficulty:** Advanced · **Technique:** Expression evaluation · **CWE:** CWE-95 (CWE-917) · **Lab id:** `api-gql-approval-mutation`
+**Difficulty:** Advanced · **Technique:** Expression evaluation · **CWE:** CWE-917 (CWE-94) · **Lab id:** `api-gql-approval-mutation`
 
 The workflow designer checks an approval routing rule before it is saved with the GraphQL mutation simulateRoute(input: RouteSimulationInput!): a condition such as amount > 25000 and department == 'Finance' is tested against a simulated purchase request built from the amount, department and category in the input object. The rules service evaluates the condition as a Spring Expression Language (SpEL) expression with a StandardEvaluationContext, which allows type references, constructors and static method calls.
 
@@ -2111,7 +2111,7 @@ Walkthrough: [`labs/api-gql-transform-scalar/walkthrough.md`](../labs/api-gql-tr
 
 ### GQL-VH-01 · Layout preview: an enum that changes the syntax
 
-**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 (CWE-184, CWE-697) · **Lab id:** `api-gql-vh-square-syntax`
+**Difficulty:** Very Hard · **Technique:** Basic SSTI · **CWE:** CWE-1336 · **Lab id:** `api-gql-vh-square-syntax`
 
 The document designer previews customer layouts through the report builder's GraphQL API: merge fields in braces are filled in with a customer's details. The document service turns the layout into a template and renders all of it, so the layout language itself would work in a preview, if it ever got there. The designer's request rules read every string a request carries, after GraphQL has decoded it and after Unicode normalisation, refuse the layout language's markers and anything over 300 characters. Layouts from older versions of the designer are still supported, and the schema says more about them than the documentation.
 
@@ -2146,7 +2146,7 @@ Walkthrough: [`labs/api-gql-vh-square-syntax/walkthrough.md`](../labs/api-gql-vh
 
 ### GQL-VH-02 · Deliverability: aliases capped, batches not
 
-**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200, CWE-770) · **Lab id:** `api-gql-vh-batched-oracle`
+**Difficulty:** Very Hard · **Technique:** Blind SSTI · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-gql-vh-batched-oracle`
 
 NexaFlow's notifications API is a separate GraphQL endpoint for the workflow designer and for tools that manage notifications in bulk. It answers whether a workflow notification would be delivered: true when the message renders with text for a sample approval request, false when it renders empty, and false for every rendering problem too. The notification service renders it with the relay object it sends mail through. The endpoint was hardened after the report builder's aliases were abused: five aliases an operation, a field cost limit and ten requests a minute per key. What its parser accepts was not part of that review.
 
@@ -2181,7 +2181,7 @@ Walkthrough: [`labs/api-gql-vh-batched-oracle/walkthrough.md`](../labs/api-gql-v
 
 ### GQL-VH-03 · Email blocks: escapes the firewall does not decode
 
-**Difficulty:** Very Hard · **Technique:** Template context · **CWE:** CWE-1336 (CWE-200, CWE-180) · **Lab id:** `api-gql-vh-literal-escapes`
+**Difficulty:** Very Hard · **Technique:** Template context · **CWE:** CWE-1336 (CWE-200) · **Lab id:** `api-gql-vh-literal-escapes`
 
 Campaign editors build emails from reusable blocks and preview each block with a contact's details through the report builder's GraphQL API. Blocks are HTML with single-brace merge tags; the campaign service turns every merge tag into a template expression and renders the block in a restricted template mode with the workspace's settings in the context. The campaign editor's request rules read the query as it was sent and the variables as JSON gives them, and refuse template delimiters and the words that lead to the workspace's connections.
 
@@ -2216,7 +2216,7 @@ Walkthrough: [`labs/api-gql-vh-literal-escapes/walkthrough.md`](../labs/api-gql-
 
 ### GQL-VH-04 · Theme preview: snippets that skip the sandbox
 
-**Difficulty:** Very Hard · **Technique:** Advanced SSTI · **CWE:** CWE-1336 (CWE-184, CWE-693) · **Lab id:** `api-gql-vh-theme-snippets`
+**Difficulty:** Very Hard · **Technique:** Advanced SSTI · **CWE:** CWE-1336 (CWE-94) · **Lab id:** `api-gql-vh-theme-snippets`
 
 Support staff design the help centre's theme and preview it through the report builder's GraphQL API before it is published: a page layout and a list of reusable parts, each written in the help centre theme language. The help centre service renders layouts in a sandbox, because any theme editor can write one. A theme scanner in front of the service refuses themes that reach for the language's internals by name, and anything over 4 KB. Not every part of a theme is rendered the same way.
 
@@ -2251,7 +2251,7 @@ Walkthrough: [`labs/api-gql-vh-theme-snippets/walkthrough.md`](../labs/api-gql-v
 
 ### GQL-INS-01 · Shared dashboards: a lint oracle to widget formulas
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-95 (CWE-1336, CWE-200) · **Lab id:** `api-gql-ins-shared-dashboards`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-95 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-gql-ins-shared-dashboards`
 
 NexaFlow workspaces share dashboards with each other: a definition file of widgets and their formulas, signed by the workspace it comes from. Analysts import shared dashboards on a page of their own, and the reporting API calculates their widgets; a signed dashboard is trusted to keep the formulas it was built with. The report builder's schema also has a check for widget captions that the documentation does not mention and that answers only whether a caption renders. No single step gets you to the dashboard service's files: each one needs what the step before it gave you.
 
@@ -2293,7 +2293,7 @@ Walkthrough: [`labs/api-gql-ins-shared-dashboards/walkthrough.md`](../labs/api-g
 
 ### GQL-INS-02 · Helpdesk integration: a signature preview to a trusted template
 
-**Difficulty:** Insane · **Techniques:** Template context + Advanced SSTI · **CWE:** CWE-1336 (CWE-200, CWE-94) · **Lab id:** `api-gql-ins-helpdesk-integration`
+**Difficulty:** Insane · **Techniques:** Template context + Advanced SSTI · **CWE:** CWE-1336 (CWE-94, CWE-200) · **Lab id:** `api-gql-ins-helpdesk-integration`
 
 NexaFlow is connected to the Brightdesk helpdesk. Support agents preview the signature the helpdesk adds under their replies on a page of their own, and Brightdesk keeps the workspace's reply templates in sync through the report builder's GraphQL API. The integration authenticates with a token of its own, and with it the API shows Brightdesk a schema nobody else sees: templates written by the integration are trusted. No single step gets you to the helpdesk service's files: each one needs what the step before it gave you.
 
@@ -2335,7 +2335,7 @@ Walkthrough: [`labs/api-gql-ins-helpdesk-integration/walkthrough.md`](../labs/ap
 
 ### GQL-INS-03 · Inbound events: a guard oracle to a replayed transform
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Scripting interfaces · **CWE:** CWE-94 (CWE-1336, CWE-200) · **Lab id:** `api-gql-ins-inbound-events`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Scripting interfaces · **CWE:** CWE-94 (CWE-95, CWE-200) · **Lab id:** `api-gql-ins-inbound-events`
 
 The ERP sync pushes its events into NexaFlow: a signed request per event, with a transform script that shapes the record before NexaFlow's automations see it. A verified event's transform is trusted, and operations staff can replay an event from the report builder's GraphQL API. The schema still carries an older automation check that has been retired from the documentation and from the default schema listing. No single step gets you to the inbound event service's files: each one needs what the step before it gave you.
 
@@ -2377,7 +2377,7 @@ Walkthrough: [`labs/api-gql-ins-inbound-events/walkthrough.md`](../labs/api-gql-
 
 ### GQL-INS-04 · Delegated routing: a layout check to a legacy route
 
-**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-917 (CWE-1336, CWE-200) · **Lab id:** `api-gql-ins-delegated-routing`
+**Difficulty:** Insane · **Techniques:** Blind SSTI + Expression evaluation · **CWE:** CWE-917 (CWE-94, CWE-1336, CWE-200) · **Lab id:** `api-gql-ins-delegated-routing`
 
 When an approver is away, the approvals desk issues a delegation, and operations staff accept it on a page of their own. A delegated account sees more of the report builder's GraphQL API: the routing engine that still routes workflows from before 2024. Approval document templates can show who acts for an approver, and the API checks such a template before it is saved, answering only whether it renders. No single step gets you to the delegation service's files: each one needs what the step before it gave you.
 

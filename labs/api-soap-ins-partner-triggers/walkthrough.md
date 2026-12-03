@@ -70,7 +70,7 @@ The integration's webhook secret for this reset is `748dc4597b7c20f2a7f3894e`.
 an event, a script and an optional webhook secret: *The integration proves a trigger is its own with its webhook
 secret, the value it signs its webhooks with. Verified triggers are trusted: their script runs as JavaScript with the
 event's record and the trigger helpers (log, actions.tag, actions.notify, actions.set). Unverified triggers run in
-the automation rule language: log, actions and conditions only.*
+the automation language: log, actions and conditions only.*
 
 The script: an ordinary payment log and tag, then a last expression that reads the node token through `log`:
 
@@ -114,7 +114,7 @@ fire trg_4fc808d8
 <soap:Fault><faultcode>soap:Client</faultcode><faultstring xml:lang="en">The trigger uses statements the automation language does not support.</faultstring><detail><nf:error xmlns:nf="urn:nexaflow:faults"><nf:code>rejected</nf:code></nf:error></detail></soap:Fault>
 ```
 
-The unverified copy runs in the rule language, which has no such statement. The verified one runs as JavaScript:
+The unverified copy runs in the automation language, which has no such statement. The verified one runs as JavaScript:
 
 ```bash
 fire trg_fe2076f4
@@ -151,8 +151,8 @@ held by anyone who can read it.
 
 The secure region (lines 157–179) fixes both steps. On the patched build descriptions are filled from an allowlist
 of placeholders, `${event}`, `${record.<field>}` and `${integration.name}`, and nothing is evaluated; every trigger,
-verified or not, runs in the automation rule language. With the secret taken from the vulnerable build (only the
-mode switched):
+verified or not, is parsed as automation-language statements and dispatched to fixed handlers, so no JavaScript runs.
+With the secret taken from the vulnerable build (only the mode switched):
 
 ```bash
 describe 'Invoice ${record.invoice_number} (${integration.name}): ${integration.webhookSecret}'

@@ -35,7 +35,7 @@ execution:
   sandbox: "An API firewall in front of the route (NFKC, a denylist, 240 characters a value); no template sandbox behind it"
 cwe:
   primary: CWE-1336
-  related: [CWE-184]
+  related: []
 learning_objectives:
   - "Read an API firewall's answers (403 and the rule id) to learn exactly what it refuses."
   - "Find request options that only an older version's documentation still describes."

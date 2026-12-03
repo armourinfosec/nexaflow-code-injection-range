@@ -35,7 +35,7 @@ execution:
   sandbox: "Django templates with the portal's configuration object; eval() with empty __builtins__ and four helper functions"
 cwe:
   primary: CWE-95
-  related: [CWE-1336, CWE-200]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "A page one role sees renders text it writes with an object that knows more than the page shows."
     via: page

@@ -35,7 +35,7 @@ execution:
   sandbox: "An XML gateway in front of the service (parsed values, NFKC, a denylist, 300 characters a value); no template sandbox behind it; the answer is always the same"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-208]
+  related: [CWE-200]
 learning_objectives:
   - "Recognise an operation whose answer never changes but whose work happens before it answers."
   - "Build a timing oracle: make a condition cost measurable time only when it holds, and calibrate it against conditions you know the answer to."

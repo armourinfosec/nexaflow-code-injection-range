@@ -33,7 +33,7 @@ execution:
   sandbox: "None: jinja2.Environment(autoescape=True); the title is spliced into the report layout"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Read a GraphQL schema by introspection, including deprecated fields and arguments (includeDeprecated: true)."
   - "Send a GraphQL query with arguments and global IDs from curl."

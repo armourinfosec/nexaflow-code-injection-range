@@ -519,6 +519,20 @@ def test_inbound_events_are_signed_not_keyed(api, stub):
     assert api("GET", "/api/v2/webhooks/inbound/erp-sync", user=None).status_code in (404, 405)
 
 
+def test_inbound_events_must_be_utf8_json_before_the_handler_runs(api, stub):
+    """The API reads every POST body before a route's handler runs: a body that is not UTF-8 JSON is refused there
+    (400 invalid_json, or 415 for another content type), so the inbound handler only ever sees UTF-8 text."""
+    headers = {"X-NexaFlow-Signature": "sha256=" + "ab" * 32}
+    cases = [(b'{"event": "invoice.paid", "note": "\xff\xfe"}', "application/json", 400, "invalid_json"),
+             ('{"event": "invoice.paid"}'.encode("utf-16"), "application/json", 400, "invalid_json"),
+             (b'event=invoice.paid', "text/plain", 415, "unsupported_media_type")]
+    for payload, content_type, status, code in cases:
+        resp = api("POST", "/api/v2/webhooks/inbound/erp-sync", user=None, headers=headers, data=payload,
+                   content_type=content_type)
+        assert resp.status_code == status and error_code(resp) == code, (payload, resp.get_data(as_text=True))
+    assert not calls(stub, "inbound_event.receive")
+
+
 def test_inbound_events_are_documented_without_a_key(api):
     doc = api("GET", "/api/openapi.json", user=None).get_json()
     op = doc["paths"]["/webhooks/inbound/{source}"]["post"]

@@ -35,7 +35,7 @@ execution:
   sandbox: "Twig's sandbox with a SecurityPolicy that allows every getter of the tenant's classes; stored formulas run with eval() and no sandbox"
 cwe:
   primary: CWE-95
-  related: [CWE-1336, CWE-200]
+  related: [CWE-94, CWE-1336, CWE-200]
 chain:
   - step: "A page one role sees renders text it writes in a sandbox whose policy trusts more than it should."
     via: page

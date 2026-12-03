@@ -36,7 +36,7 @@ execution:
   sandbox: "Approval conditions: SpEL with a read-only data binding context, a yes/no answer only; contract layouts: FreeMarker, restricted for drafts and with the default configuration for countersigned layouts"
 cwe:
   primary: CWE-1336
-  related: [CWE-917, CWE-200, CWE-94]
+  related: [CWE-94, CWE-917, CWE-200]
 chain:
   - step: "The WSDL holds an operation the documentation leaves out."
     via: soap

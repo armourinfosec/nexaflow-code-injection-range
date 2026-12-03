@@ -33,7 +33,7 @@ execution:
   sandbox: "None: Twig\\Environment; an XML message's subject and body are compiled with createTemplate()"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Send the same request as JSON, as a form and as XML, and compare how the server treats each one."
   - "Read the request content types an OpenAPI document lists for one operation."

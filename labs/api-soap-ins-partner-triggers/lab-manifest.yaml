@@ -10,7 +10,7 @@ difficulty: insane
 summary: >-
   Connected integrations can register partner triggers: small scripts that run when a NexaFlow event happens.
   Operations staff register them on a page of their own, and a trigger registered with the integration's webhook
-  secret is verified and trusted, while the others run in the restricted automation rule language. Firing a
+  secret is verified and trusted, while the others run in NexaFlow's automation language. Firing a
   trigger is documented in AutomationService; the operation that fills in a trigger's description is only in the
   WSDL. No single step gets you to the trigger service's files: each one needs what the step before it gave you.
 objective: >-
@@ -35,7 +35,7 @@ execution:
   sandbox: "Descriptions: a null-prototype vm context with code generation off and the data created inside it; verified triggers: vm.runInNewContext with the host's helper functions bound into the context"
 cwe:
   primary: CWE-94
-  related: [CWE-1336, CWE-200]
+  related: [CWE-95, CWE-200]
 chain:
   - step: "An operation only the WSDL lists fills in descriptions with more than the event's record."
     via: soap
@@ -75,8 +75,9 @@ secure_implementation:
   summary: >-
     Both injection steps are fixed. Descriptions are filled in from an allowlist of placeholders (${event},
     ${record.<field>} and ${integration.name}) without evaluating anything, and the webhook secret is not in their
-    data (secureDescribe). Every trigger, verified or not, runs in the automation rule language (secureFire): a
-    verified trigger is one the integration sent, not one that may run JavaScript. Registration and the secret check
+    data (secureDescribe). Every trigger, verified or not, is parsed as automation-language statements (log,
+    actions.tag, actions.notify, actions.set and if conditions) and dispatched to fixed handlers, so no JavaScript
+    runs (secureFire): a verified trigger is one the integration sent, not one that may run JavaScript. Registration and the secret check
     are unchanged.
 source_code:
   vulnerable: services/worker-node/src/labs/ins_partner_triggers.js#vulnerable
@@ -94,7 +95,7 @@ root_cause: >-
   script may do.
 remediation:
   - "Fill in descriptions from an allowlist of placeholders; never evaluate them, and keep secrets out of their data."
-  - "Run every trigger in the restricted rule language or a real isolate; a verified sender is not a safe script."
+  - "Parse every trigger as automation statements dispatched to fixed handlers (or run it in a real isolate); a verified sender is not a safe script."
   - "Never bind host-realm functions into a vm context that runs untrusted code: node:vm is not a security boundary."
 hints:
   - "Compare the AutomationService WSDL with the Developers page. What does a trigger description have access to?"

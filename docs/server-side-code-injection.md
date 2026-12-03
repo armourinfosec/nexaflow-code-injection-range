@@ -16,16 +16,23 @@ CWE-78 is not used here.
 
 * **CWE-94: Improper Control of Generation of Code ('Code Injection').** The application builds or runs code
   that includes untrusted input. CI-05 (an automation scripting interface run in Node's `vm`) is the
-  clearest example. Every Node `vm` lab uses it: CI-05, REST-09, SOAP-08, GQL-08, REST-VH-04, REST-INS-04,
-  SOAP-INS-04 and GQL-INS-03.
+  clearest example, and it is the primary CWE of every Node `vm` lab: CI-05, REST-09, SOAP-08, GQL-08, REST-VH-04,
+  REST-INS-04, SOAP-INS-04 and GQL-INS-03. It is listed as related wherever the exploit goes on to run code in the
+  host runtime (reading the node token): the `eval` and SpEL labs, the advanced template labs (SSTI-06 to
+  SSTI-08, REST-07, SOAP-07, GQL-06, GQL-VH-04) and the Insane chains whose last step runs code. The basic and
+  context template labs stop at evaluation or disclosure and do not list it.
 * **CWE-95: Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection').** The
-  specific case where input reaches an `eval`-like function. CI-01 (Python `eval`), CI-02 (JavaScript
-  `new Function`), CI-03 (PHP `eval`) and CI-04 (SpEL, also CWE-917 Expression Language Injection). The API
-  labs follow the same split: Python `eval` in SOAP-06, SOAP-VH-04, REST-INS-01 and SOAP-INS-03; PHP `eval` in
-  REST-06, GQL-05, REST-INS-03 and GQL-INS-01; SpEL in REST-08, GQL-07 and REST-VH-03 (CWE-917 related).
-* **CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement.**
-  SOAP-INS-02 and GQL-INS-04, whose last step is SpEL with a full `StandardEvaluationContext`, have it as their
-  primary CWE; CI-04, REST-08, GQL-07, REST-VH-03 and SOAP-INS-01 list it as related.
+  specific case where input reaches an `eval`-like function: CI-01 (Python `eval`), CI-02 (JavaScript
+  `new Function`) and CI-03 (PHP `eval`). The API labs follow the same split: Python `eval` in SOAP-06,
+  SOAP-VH-04, REST-INS-01 and SOAP-INS-03; PHP `eval` in REST-06, GQL-05, REST-INS-03 and GQL-INS-01. The `vm`
+  labs list it as related, because their scripts, guards and descriptions are strings handed to `vm` to compile.
+* **CWE-917: Improper Neutralization of Special Elements used in an Expression Language Statement.** Every SpEL
+  sink: CI-04, REST-08, GQL-07, REST-VH-03, SOAP-INS-02 and GQL-INS-04 have it as their primary CWE (with CWE-94,
+  because `T(...)` and reflection reach Java's file API); SOAP-INS-01, whose first step is a SpEL condition,
+  lists it as related.
+* **CWE-200: Exposure of Sensitive Information.** Listed as related where a lab leaks data the page never shows:
+  the context labs (the ERP integration key), the blind labs that extract the mail relay password (every blind
+  lab except SSTI-05, which only measures time) and the Insane chains whose early steps disclose a secret.
 
 ## Why products evaluate user expressions
 

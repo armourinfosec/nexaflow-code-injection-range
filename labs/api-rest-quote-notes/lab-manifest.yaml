@@ -33,7 +33,7 @@ execution:
   sandbox: "None: jinja2.Environment(autoescape=True); customer notes are spliced into the quote layout"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Read an OpenAPI document and build a request whose body holds an array of nested objects."
   - "Use the API's own validation errors to learn the shape it expects (a string where an array is expected is refused)."

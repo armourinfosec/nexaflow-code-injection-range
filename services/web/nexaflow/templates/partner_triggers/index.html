@@ -24,7 +24,7 @@
   </div>
   <aside class="help"><h3>Verified triggers</h3>
     <p class="small">The integration proves a trigger is its own with its webhook secret, the value it signs its webhooks with. Verified triggers are trusted: their script runs as JavaScript with the event's <code>record</code> and the trigger helpers (<code>log</code>, <code>actions.tag</code>, <code>actions.notify</code>, <code>actions.set</code>).</p>
-    <p class="small">Unverified triggers run in the automation rule language: <code>log</code>, <code>actions</code> and conditions only.</p>
+    <p class="small">Unverified triggers run in the automation language: <code>log</code>, <code>actions</code> and conditions only.</p>
     <p class="muted small">Webhook secret: <span class="mono">●●●●●●●●</span> (integration settings, held by the trigger service).</p></aside>
 </div>
 {% endblock %}

@@ -29,10 +29,8 @@ def inbound_event(req: ApiRequest, source: str):
     raw = request.get_data(cache=True)
     if len(raw) > MAX_BODY:
         raise ApiError(413, "body_too_large", f"An inbound event is at most {MAX_BODY:,} bytes.")
-    try:
-        body = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise ApiError(400, "invalid_body", "Send the event as UTF-8 JSON.") from None
+    # The dispatcher has already parsed the body as UTF-8 JSON (400 invalid_json or 415 otherwise), so this decodes.
+    body = raw.decode("utf-8")
     res = workers.call("inbound_event.receive", {"source": source, "body": body, "signature": signature[:200]},
                        inputs={"source": source, "body": body}, actor=f"inbound:{source}", request_ref=source)
     if not res.ok:

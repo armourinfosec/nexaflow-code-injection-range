@@ -33,7 +33,7 @@ execution:
   sandbox: "None: Twig\\Environment; PreviewEmail compiles the message with createTemplate()"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Understand SOAP 1.1 dispatch: when two operations share a request element, the SOAPAction header decides."
   - "Find an operation in a WSDL binding that the documentation leaves out, and call it by its soapAction."

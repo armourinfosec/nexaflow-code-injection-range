@@ -35,7 +35,7 @@ execution:
   sandbox: "Signatures: Django templates with the helpdesk connection in the context; reply templates from the integration: a plain Jinja2 Environment, no sandbox"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-94]
+  related: [CWE-94, CWE-200]
 chain:
   - step: "A page only support agents see previews signatures with more than the agent's details."
     via: page

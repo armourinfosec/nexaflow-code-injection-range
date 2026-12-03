@@ -35,7 +35,7 @@ execution:
   sandbox: "An API firewall in front of the route (NFKC, a denylist, 200 characters a value); no template sandbox behind it; status codes only"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-184]
+  related: [CWE-200]
 learning_objectives:
   - "Find the one content type an endpoint accepts from its 415 answers and its OpenAPI document."
   - "Turn an empty 204 or 422 into a one-bit oracle, and calibrate it with conditions you know the answer to."

@@ -86,7 +86,7 @@ Accounts (synthetic; password `NexaFlow!2026`, set as `LAB_ACCOUNT_PASSWORD` in 
 | 9 | CI-01 | Discount rules: escaping a Python `eval` | Expression evaluation | Advanced | Python `eval` | CWE-95 |
 | 10 | CI-02 | Intake form validation: the `Function` constructor | Expression evaluation | Intermediate | Node.js `new Function` | CWE-95 |
 | 11 | CI-03 | Calculated report columns: PHP `eval` | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
-| 12 | CI-04 | Approval routing: Spring Expression Language | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 12 | CI-04 | Approval routing: Spring Expression Language | Expression evaluation | Advanced | SpEL (Java) | CWE-917 |
 | 13 | CI-05 | Automation scripts: `vm` is not a sandbox (multi-stage) | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 
 ### REST API
@@ -103,11 +103,11 @@ technique its chain uses).
 | 18 | REST-05 | Batch API: blind extraction, many checks per request | Blind SSTI | Intermediate | Jinja2 | CWE-1336 |
 | 19 | REST-06 | Ledger API: an expression inside the pagination cursor | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
 | 20 | REST-07 | Receipt templates: a PATCH behind method override | Advanced SSTI | Advanced | Jinja2 | CWE-1336 |
-| 21 | REST-08 | Approval rules: an endpoint the OpenAPI document leaves out | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 21 | REST-08 | Approval rules: an endpoint the OpenAPI document leaves out | Expression evaluation | Advanced | SpEL (Java) | CWE-917 |
 | 22 | REST-09 | Webhook transforms: when a string becomes an object | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 | 39 | REST-VH-01 | Partner messages v3: a dialect header behind the firewall | Basic SSTI | Very Hard | Twig | CWE-1336 |
 | 40 | REST-VH-02 | Notification dry-run: a status code is the only answer | Blind SSTI | Very Hard | Jinja2 | CWE-1336 |
-| 41 | REST-VH-03 | Routing rules v3: a type allowlist that forgets getClass() | Expression evaluation | Very Hard | SpEL (Java) | CWE-95 |
+| 41 | REST-VH-03 | Routing rules v3: a type allowlist that forgets getClass() | Expression evaluation | Very Hard | SpEL (Java) | CWE-917 |
 | 42 | REST-VH-04 | Automation import: a hardened sandbox and a host-realm helper | Scripting interfaces | Very Hard | Node.js `vm` | CWE-94 |
 | 43 | REST-INS-01 | Partner pricing: portal branding to quote simulation | Template context, Expression evaluation | Insane | Django Templates, Python `eval` | CWE-95 |
 | 44 | REST-INS-02 | Signed exports: a pattern oracle to a trusted template | Blind SSTI, Advanced SSTI | Insane | Jinja2 sandbox, Jinja2 | CWE-1336 |
@@ -150,7 +150,7 @@ Each GraphQL lab names its technique too (an Insane lab names every technique it
 | 34 | GQL-04 | Partner GraphQL: introspection is off, suggestions are not | Template context | Intermediate | Django Templates | CWE-1336 |
 | 35 | GQL-05 | Report builder: formulas inside an input object | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
 | 36 | GQL-06 | Customer documents: an argument three levels down | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
-| 37 | GQL-07 | Approval routing: a SpEL condition through a mutation | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 37 | GQL-07 | Approval routing: a SpEL condition through a mutation | Expression evaluation | Advanced | SpEL (Java) | CWE-917 |
 | 38 | GQL-08 | Automation preview: a custom scalar that takes more than a name | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 | 55 | GQL-VH-01 | Layout preview: an enum that changes the syntax | Basic SSTI | Very Hard | FreeMarker | CWE-1336 |
 | 56 | GQL-VH-02 | Deliverability: aliases capped, batches not | Blind SSTI | Very Hard | Django Templates | CWE-1336 |
@@ -348,13 +348,13 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
-- the launcher's own tests (33): `up` without an address binds 127.0.0.1, bad addresses are refused before
-  anything starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
-  counts every runner's results correctly;
+- the launcher's own tests (37): `up` without an address binds 127.0.0.1, bad addresses are refused before
+  anything starts, `.env` never receives the address and only gains internal secrets it lacks, the validator is
+  given only the secrets it uses, and the summary below counts every runner's results correctly;
 - the regression suites of the four worker images: 129 Python, 98 PHP, 137 Java and 62 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (55, including the solve notification) and NexaFlow (285, including the REST API,
+- the validator (30), Academy (56, including the solve notification) and NexaFlow (286, including the REST API,
   the SOAP services and the GraphQL API) suites;
 - a host-side isolation inspection (1093 checks across 68 containers);
 - 422 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
@@ -369,7 +369,7 @@ This runs every suite against a separate, throwaway copy of the range and remove
   training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 2344 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 2350 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

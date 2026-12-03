@@ -29,8 +29,8 @@ Approval routing rules send a purchase request to the right approver. Each rule 
 
 `EL1042E` is a Spring Expression Language message code. The test shows whatever value the expression
 returns, not just true or false. Method calls work, and `T(...)` resolves any Java type. This is general
-code injection through an expression language (CWE-95, an instance of EL injection, CWE-917). No template
-engine or operating-system command is involved.
+code injection through an expression language: expression language injection (CWE-917), which reaches
+Java code through `T(...)` (CWE-94). No template engine or operating-system command is involved.
 
 ## 3. Complete the lab
 

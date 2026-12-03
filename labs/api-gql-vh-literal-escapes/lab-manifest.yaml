@@ -34,7 +34,7 @@ execution:
   sandbox: "Request rules on the raw query and the decoded variables; Twig's sandbox with a policy that allows if, for, set and common filters only"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-180]
+  related: [CWE-200]
 learning_objectives:
   - "Find out where in a request a filter looks, and where the value it checks is decoded later."
   - "Use the GraphQL grammar's own string encoding to carry characters past a filter."

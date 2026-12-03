@@ -36,7 +36,7 @@ execution:
   sandbox: "Request rules in front of the field (every decoded string and variable, NFKC, four layout-language markers, 300 characters); FreeMarker with the safer class resolver and ?api off, in the syntax the request names"
 cwe:
   primary: CWE-1336
-  related: [CWE-184, CWE-697]
+  related: []
 learning_objectives:
   - "Read a GraphQL schema completely with introspection: input types, enum values and their descriptions."
   - "Fingerprint a template engine from the errors of a preview."

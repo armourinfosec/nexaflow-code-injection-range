@@ -30,7 +30,7 @@ execution:
   sandbox: "None: jinja2.Environment with globals cleared, plus an input denylist"
 cwe:
   primary: CWE-1336
-  related: []
+  related: [CWE-94]
 learning_objectives:
   - "Walk Python's object model from a literal: __class__, __base__, __subclasses__(), __init__.__globals__."
   - "Use Jinja2's attr filter and escape sequences in string literals to evade a text denylist."

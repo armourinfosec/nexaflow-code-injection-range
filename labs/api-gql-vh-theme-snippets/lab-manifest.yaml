@@ -35,7 +35,7 @@ execution:
   sandbox: "A theme scanner in front of the service (a denylist of internals' names, 4 KB a part); layouts render in Jinja2's SandboxedEnvironment"
 cwe:
   primary: CWE-1336
-  related: [CWE-184, CWE-693]
+  related: [CWE-94]
 learning_objectives:
   - "Find a list argument nested in a GraphQL input object and what each of its items is for."
   - "Work out which part of a feature is sandboxed by comparing the same probe in each part."

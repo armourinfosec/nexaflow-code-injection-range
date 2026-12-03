@@ -152,7 +152,7 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
-| `SERVICE_KEY` | web, jobs, every worker (also in the validator's environment, unused) | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
+| `SERVICE_KEY` | web, jobs, every worker (not the validator, which never calls a worker operation) | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
 | `WORKER_KEY_<NAME>` (62, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |

@@ -36,7 +36,7 @@ execution:
   sandbox: "An XML gateway that reads the raw request as text before it is parsed (character references and CDATA decoded, 2 KB); Django template language with the organisation's settings object in the context"
 cwe:
   primary: CWE-1336
-  related: [CWE-200, CWE-172]
+  related: [CWE-200]
 learning_objectives:
   - "Find out what a gateway reads: the raw bytes of the request, or the document the parser builds from them."
   - "Use the encodings an XML parser must accept to send a document the gateway cannot read."

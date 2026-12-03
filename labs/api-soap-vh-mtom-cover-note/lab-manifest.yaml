@@ -35,7 +35,7 @@ execution:
   sandbox: "An XML gateway in front of the service (parsed values, character references and CDATA decoded, NFKC, 4 KB a message); no template sandbox behind it"
 cwe:
   primary: CWE-1336
-  related: [CWE-94, CWE-693]
+  related: []
 learning_objectives:
   - "Read a WSDL's policy assertions as well as its operations: they say which message formats a service accepts."
   - "Find the part of a message a gateway inspects, and the parts it hands on without reading."

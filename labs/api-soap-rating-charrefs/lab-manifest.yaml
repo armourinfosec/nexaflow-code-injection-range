@@ -33,7 +33,7 @@ execution:
   sandbox: "eval() with {'__builtins__': {}} and min, max, round, abs"
 cwe:
   primary: CWE-95
-  related: [CWE-94, CWE-184]
+  related: [CWE-94]
 learning_objectives:
   - "Recognise a filter that inspects the raw request while the application acts on the parsed document."
   - "Encode characters in XML with numeric character references (&#95;) so they reach the application intact."

@@ -282,7 +282,10 @@ services:
     hostname: nexaflow-validator
     user: "10001:10001"
     environment:
-      <<: [*service-keys, *worker-keys]
+      # Only what the validator uses: it never calls a worker operation, so it has no SERVICE_KEY.
+      <<: *worker-keys
+      OBSERVER_TOKEN: ${OBSERVER_TOKEN:-nexaflow-local-observer-token}
+      LAB_CONTROL_TOKEN: ${LAB_CONTROL_TOKEN:-nexaflow-local-control-token}
       ACADEMY_TOKEN: ${ACADEMY_TOKEN:-nexaflow-local-academy-token}
       WEB_INTERNAL_URL: http://web:9000
       WORKER_URL_TEMPLATE: "http://{name}:8700"

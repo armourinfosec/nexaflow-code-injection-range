@@ -32,7 +32,7 @@ execution:
   sandbox: "None: default Configuration; the remark is spliced into the statement layout source before parsing"
 cwe:
   primary: CWE-1336
-  related: [CWE-94]
+  related: []
 learning_objectives:
   - "Read the bindings of a WSDL: an operation can exist on one SOAP version and not the other."
   - "Send a SOAP 1.2 request: application/soap+xml with an action parameter, and the SOAP 1.2 envelope namespace."
