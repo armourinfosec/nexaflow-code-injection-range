@@ -49,7 +49,7 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * SSTI-02 also needs the engine named in **Check your solution**. SSTI-04 needs the extracted password
   submitted there.
 * CI-05 counts only runs triggered by a payment (an event), not by anything else.
-* REST-05 and SOAP-04 need the extracted password submitted in **Check your solution**, like SSTI-04.
+* REST-05, SOAP-04 and GQL-03 need the extracted password submitted in **Check your solution**, like SSTI-04.
 * After `./nexaflow reset <lab-id>` the operands, secrets and node token change.
 
 ## The REST API answers 401, 405 or 429
@@ -72,6 +72,23 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * *Document type declarations and entities are not allowed*: remove the `<!DOCTYPE>`. Character references
   (`&#95;`) and CDATA sections are fine. Markup inside an element must be escaped or in CDATA.
 * *Your role does not include access to this operation*: use the lab's account and that account's key.
+
+## The GraphQL API answers with an error
+
+GraphQL errors are in `errors`, with a code in `extensions.code`:
+
+* `401 UNAUTHENTICATED` *Send your API key in the X-API-Key header or as an Authorization: Bearer token.*: the
+  GraphQL API takes the same key as the REST API.
+* `415` *Send the request as application/json*: POST a JSON body (`{"query": "...", "variables": {...}}`) or use
+  GET with `query` and `variables` parameters. Mutations need POST (`405` *Mutations are sent with POST.*).
+* `GRAPHQL_PARSE_FAILED` or `GRAPHQL_VALIDATION_FAILED`: the message gives the line and column; validation
+  errors name the type and often suggest the field or argument you meant. `/graphql/partner` does not answer
+  introspection queries.
+* `OPERATION_RESOLUTION_FAILURE`: a document with several operations needs `operationName`.
+* `QUERY_TOO_COMPLEX`: a request may be 20,000 characters, 8 levels of nesting and 250 fields at most.
+* `FORBIDDEN` *Your role does not include access to this field.*: use the lab's account and that account's key.
+* `429 RATE_LIMITED`: requests that select `notificationDeliverable` are limited to 10 a minute per key; wait
+  for `Retry-After` seconds.
 
 ## The Academy shows a worker as offline
 

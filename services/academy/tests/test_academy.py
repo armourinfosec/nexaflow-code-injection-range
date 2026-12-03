@@ -25,8 +25,8 @@ from academy.config import load_settings  # noqa: E402
 FIXTURES = HERE / "fixtures"
 ACADEMY_PKG = HERE.parent / "academy"
 
-# The user's answers: Beginner 2, Intermediate 5, Advanced 6, then the REST API labs (3, 3, 3) and the SOAP API
-# labs (3, 3, 2).
+# The user's answers: Beginner 2, Intermediate 5, Advanced 6, then the REST API labs (3, 3, 3), the SOAP API
+# labs (3, 3, 2) and the GraphQL API labs (2, 3, 3).
 EXPECTED = {
     "ssti-basic-invoice-note": ("SSTI-01", 1, "beginner"),
     "ssti-basic-email-preview": ("SSTI-02", 2, "beginner"),
@@ -58,6 +58,14 @@ EXPECTED = {
     "api-soap-rating-charrefs": ("SOAP-06", 28, "intermediate"),
     "api-soap-clause-wsse": ("SOAP-07", 29, "advanced"),
     "api-soap-transform-steps": ("SOAP-08", 30, "advanced"),
+    "api-gql-report-title": ("GQL-01", 31, "beginner"),
+    "api-gql-template-fragment": ("GQL-02", 32, "beginner"),
+    "api-gql-alias-oracle": ("GQL-03", 33, "intermediate"),
+    "api-gql-partner-suggestions": ("GQL-04", 34, "intermediate"),
+    "api-gql-column-input": ("GQL-05", 35, "intermediate"),
+    "api-gql-nested-layout": ("GQL-06", 36, "advanced"),
+    "api-gql-approval-mutation": ("GQL-07", 37, "advanced"),
+    "api-gql-transform-scalar": ("GQL-08", 38, "advanced"),
 }
 # PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
 EXPECTED_TECHNIQUES = {
@@ -70,6 +78,12 @@ EXPECTED_SOAP = {
     "SOAP-03": ("basic", "DocumentService"), "SOAP-04": ("blind", "TemplateService"),
     "SOAP-05": ("context", "ReportService"), "SOAP-06": ("expression", "RatingService"),
     "SOAP-07": ("advanced", "ContractService"), "SOAP-08": ("scripting", "AutomationService"),
+}
+# PLAN.md section 10.2: the technique each GraphQL API lab teaches, and the endpoint its entry point names.
+EXPECTED_GQL = {
+    "GQL-01": ("basic", "/graphql"), "GQL-02": ("basic", "/graphql"), "GQL-03": ("blind", "/graphql"),
+    "GQL-04": ("context", "/graphql/partner"), "GQL-05": ("expression", "/graphql"),
+    "GQL-06": ("advanced", "/graphql"), "GQL-07": ("expression", "/graphql"), "GQL-08": ("scripting", "/graphql"),
 }
 # SHA-256 of the shared files in templates/ (they must be copied unchanged; checked in the image too).
 SHARED_SHA256 = {
@@ -220,16 +234,16 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 30
-    assert [lab.number for lab in catalog.labs] == list(range(1, 31))
+    assert len(catalog.labs) == 38
+    assert [lab.number for lab in catalog.labs] == list(range(1, 39))
     assert {lab.id for lab in catalog.labs} == set(EXPECTED)
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
     counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in ("beginner", "intermediate", "advanced")}
-    assert counts == {"beginner": 8, "intermediate": 11, "advanced": 11}
-    assert len({lab.worker for lab in catalog.labs}) == 30
+    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14}
+    assert len({lab.worker for lab in catalog.labs}) == 38
     rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
     assert all(lab.data["api"] == "rest" and lab.entry_point == "/api/v2" for lab in rest)
@@ -239,9 +253,20 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
         service = EXPECTED_SOAP[lab.lab_code][1]
         assert lab.data["api"] == "soap" and lab.entry_point.startswith(f"/soap/{service}?wsdl"), lab.id
         assert lab.data["application"]["route"] == f"/soap/{service}", lab.id
+    gql = [lab for lab in catalog.labs if lab.category == "graphql-api"]
+    assert {lab.lab_code: lab.data["technique"] for lab in gql} == {c: t for c, (t, _) in EXPECTED_GQL.items()}
+    for lab in gql:
+        endpoint = EXPECTED_GQL[lab.lab_code][1]
+        assert lab.data["api"] == "graphql" and lab.entry_point.split(" ")[0] == endpoint, lab.id
+        assert lab.data["application"]["route"] == endpoint, lab.id
+        assert lab.worker.startswith("api-gql-") and lab.data["completion"]["operation"].startswith("api.gql."), lab.id
     assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs
-               if lab.category not in ("rest-api", "soap-api"))
+               if lab.category not in ("rest-api", "soap-api", "graphql-api"))
     assert all(lab.lab_code.startswith("SOAP-") for lab in soap) and len(soap) == 8
+    assert all(lab.lab_code.startswith("GQL-") for lab in gql) and len(gql) == 8
+    api_labs = rest + soap + gql
+    assert {lab.data["technique"] for lab in api_labs} == {"basic", "context", "blind", "advanced", "expression",
+                                                           "scripting"}
 
 
 def test_real_manifest_sources_resolve():
@@ -369,6 +394,40 @@ def test_soap_labs_show_their_api_technique_and_entry_point(tmp_path):
             page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
             details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
             assert "<dt>API</dt><dd>SOAP API" in details, lab.id
+            assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
+            assert f"<dt>Technique</dt><dd>{lab.technique_title}</dd>" in details, lab.id
+    finally:
+        views._invalidate()
+
+
+def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
+    """The real GraphQL lab manifests: catalogue cards carry the GraphQL API and technique badges, lab pages name
+    the API and its entry point (the GraphQL endpoint), and the API chips come in the order REST, SOAP, GraphQL."""
+    from academy import views
+
+    labs_dir, sources = real_labs_dir(), real_sources_dir()
+    if labs_dir is None or sources is None:
+        pytest.skip("real manifests or worker sources not present")
+    views._invalidate()
+    settings = load_settings(database_path=tmp_path / "academy.db", labs_dir=labs_dir, sources_dir=sources,
+                             secret_key="test", public_app_url="http://127.0.0.1:8580")
+    catalog = Catalog(settings.labs_dir)
+    app = create_app(settings, validator=FakeValidator(catalog))
+    app.config["TESTING"] = True
+    client = app.test_client()
+    try:
+        index = client.get("/").get_data(as_text=True)
+        assert index.index("REST API (9)") < index.index("SOAP API (8)") < index.index("GraphQL API (8)")
+        listed = client.get("/?category=graphql-api").get_data(as_text=True)
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"GQL-0{n}" for n in range(1, 9)]
+        for lab in (lab for lab in catalog.labs if lab.category == "graphql-api"):
+            card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
+            badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
+            assert badges[:3] == [("b-cat", "GraphQL API"), ("b-technique", lab.technique_title),
+                                  (f"b-{lab.difficulty}", lab.difficulty.capitalize())], lab.id
+            page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
+            details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
+            assert "<dt>API</dt><dd>GraphQL API" in details, lab.id
             assert f"<code>{html.escape(lab.entry_point, quote=False)}</code>" in details, lab.id
             assert f"<dt>Technique</dt><dd>{lab.technique_title}</dd>" in details, lab.id
     finally:

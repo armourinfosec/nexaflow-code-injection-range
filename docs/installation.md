@@ -10,7 +10,7 @@
 |---|---|
 | Linux, macOS or Windows with WSL 2 | Docker containers (Linux images only) |
 | **Docker Engine 28 or newer** with the Compose plugin (`docker compose`) | The lab network uses `com.docker.network.bridge.gateway_mode_ipv4: isolated`, added in Engine 28. It removes the host from the lab network. |
-| About 4 GB of free RAM (a little over 2 GB is used when idle) | 30 lab workers (seven of them JVMs) plus NexaFlow, PostgreSQL, the Academy and the validator |
+| About 4 GB of free RAM (about 2.4 GB is used when idle) | 38 lab workers (nine of them JVMs) plus NexaFlow, PostgreSQL, the Academy and the validator |
 | About 3 GB of disk | Images (Python, PHP, Java, Node, PostgreSQL, nginx) |
 | Internet access **while building** only | Base images and pinned packages (pip, Composer, Maven) are downloaded during `./nexaflow up`. The running range needs no internet. |
 | Free ports `8580` and `8590` on 127.0.0.1 | NexaFlow and the Academy (change them in `.env`) |
@@ -69,7 +69,7 @@ this machine's own IPv4 addresses instead (list them with `ip -4 -o addr show`):
 | `./nexaflow status` | Container status and the URLs the range is actually running on. |
 | `./nexaflow logs [service]` | Follow logs, for example `./nexaflow logs render-invoice`. |
 | `./nexaflow reset <lab-id>` | Recreate the lab's worker, rotate its secrets and restore its NexaFlow data. |
-| `./nexaflow reset all` | The same for all 30 labs, plus a full restore of the NexaFlow data. |
+| `./nexaflow reset all` | The same for all 38 labs, plus a full restore of the NexaFlow data. |
 | `./nexaflow stop` | Stop the containers and keep their data (progress, NexaFlow data). |
 | `./nexaflow down` | **Remove** containers, networks, volumes and the range's images. |
 | `./nexaflow test` | Run every test suite in a separate, throwaway copy of the range (see below). |

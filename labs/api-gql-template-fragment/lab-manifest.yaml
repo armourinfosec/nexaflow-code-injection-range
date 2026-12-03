@@ -1,0 +1,92 @@
+id: api-gql-template-fragment
+number: 32
+code: GQL-02
+title: "Report builder: a field behind an interface"
+category: graphql-api
+api: graphql
+technique: basic
+difficulty: beginner
+summary: >-
+  Stored customer e-mail templates are reachable in the report builder's GraphQL API only through the Node
+  interface: search and node return a Node, and the EmailTemplate type's preview field, which fills a template or
+  an unsaved draft body with a customer's data, can only be selected inside an inline fragment
+  (... on EmailTemplate). The preview is produced by the mail service, which turns NexaFlow's {customer.first_name}
+  merge tags into Twig and compiles the whole draft with Twig, so Twig syntax in the body is evaluated.
+objective: >-
+  Make an e-mail template preview contain the product of the two numbers shown on this page, computed by the
+  server.
+application:
+  feature: "GraphQL report builder API: customer e-mail template previews"
+  route: /graphql
+  endpoint: "POST /graphql (query node(id) { ... on EmailTemplate { preview } })"
+  method: POST
+  vulnerable_parameter: "EmailTemplate.preview(body:)"
+  other_parameters: [id, subject, customer]
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: "/graphql (Query.node, ... on EmailTemplate)"
+execution:
+  worker: api-gql-snippet
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: Twig\\Environment; merge tags are translated to Twig and the draft is compiled with createTemplate()"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Query a field that only one implementation of an interface has, with an inline fragment (... on EmailTemplate)."
+  - "Find objects through a search that returns an interface, and use their global IDs with node(id:)."
+  - "Tell a merge-tag syntax ({customer.first_name}) from the template engine behind it ({{ ... }})."
+  - "Explain why a strict merge-tag renderer, not the template engine, is the fix."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-02 is helpful (Twig in an e-mail preview)."
+completion:
+  type: designated-value
+  operation: api.gql.snippet
+  condition: >-
+    An e-mail preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in none of the arguments you sent (subject and body).
+  evidence: >-
+    NexaFlow relays every preview it receives from the mail service to the validator, which looks for the product
+    in the preview and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-gql-snippet worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Previews are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/GqlSnippet.php::securePreview
+  summary: >-
+    The subject and body go through the strict merge-tag renderer: the documented tags such as
+    {customer.first_name} are replaced by their values and everything else, {{ ... }} included, stays literal
+    text. Neither a stored template nor a draft is compiled by Twig.
+source_code:
+  vulnerable: services/worker-php/src/Labs/GqlSnippet.php#vulnerable
+  secure: services/worker-php/src/Labs/GqlSnippet.php#secure
+source_to_sink:
+  - "search(text:) and node(id:) return the Node interface; EmailTemplate.preview(subject, body, customer) is selected with ... on EmailTemplate."
+  - "A client posts { node(id: ...) { ... on EmailTemplate { preview(body: ...) { html } } } } to /graphql with X-API-Key."
+  - "resolve_template_preview() loads the customer's sample data and sends the subject and body to api-gql-snippet as api.gql.snippet."
+  - "vulnerablePreview() translates merge tags ({customer.first_name} → {{ customer.first_name }}) and leaves the rest of the body as it is."
+  - "Sink: $twig->createTemplate($body)->render($sample) compiles the draft, so {{ ... }} in the body is evaluated."
+  - "The rendered message is returned as EmailPreview.html."
+root_cause: >-
+  A merge-tag feature is implemented by translating user text into template source for a full template engine.
+  Whatever else the text contains is compiled with it.
+remediation:
+  - "Fill merge tags with a renderer that knows only the documented tags and treats everything else as text."
+  - "Never hand user-written text to a template engine's compiler."
+  - "Review every field reachable through an interface: hiding a field behind a fragment does not protect it."
+hints:
+  - "search(text: \"invoice\") returns a list of Node. Ask for __typename and id of each result."
+  - "Fields that only an EmailTemplate has are selected inside an inline fragment: ... on EmailTemplate { key preview { html } }."
+  - "preview takes a draft body. {customer.first_name} is a merge tag; what does {{ 7*7 }} give?"
+  - "Send the two numbers shown on this page as {{ a*b }} in the body."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

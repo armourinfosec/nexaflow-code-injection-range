@@ -1,0 +1,94 @@
+id: api-gql-alias-oracle
+number: 33
+code: GQL-03
+title: "Notifications: many guesses in one query with aliases"
+category: graphql-api
+api: graphql
+technique: blind
+difficulty: intermediate
+summary: >-
+  The workflow designer asks the report builder's GraphQL API notificationDeliverable before it saves a
+  notification step: the message is rendered with a sample approval request and the answer is only true (it
+  renders with text) or false (it renders empty). The notification service renders it with Jinja2 and the tenant
+  settings object, which also holds the outbound mail relay's credentials. Requests that select the field are
+  limited to 10 a minute per API key, but the limit counts requests, not fields: aliases ask the field many times
+  in one request.
+objective: >-
+  Use deliverability answers to recover the 8-character password of the outbound mail relay, then submit it on
+  this page.
+application:
+  feature: "GraphQL report builder API: workflow notification deliverability checks"
+  route: /graphql
+  endpoint: "POST /graphql (query notificationDeliverable, aliased)"
+  method: POST
+  vulnerable_parameter: "notificationDeliverable(template:)"
+  other_parameters: [subject, request]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/graphql (Query.notificationDeliverable)"
+execution:
+  worker: api-gql-deliverable
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment, tenant settings object in the context"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Use GraphQL aliases to select one field many times, with different arguments, in a single request."
+  - "Get past a per-request rate limit that does not count fields."
+  - "Turn a true/false answer into a blind template injection oracle ({% if ... %}x{% endif %})."
+  - "Recover a value with few questions by testing sets of characters instead of one guess per question."
+prerequisites:
+  - "curl and a short script (Python or a shell loop) to build the query."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-04 or REST-05 is helpful (the same password through other oracles)."
+completion:
+  type: submitted-secret
+  operation: api.gql.deliverable
+  condition: >-
+    You submit the current mail relay password on this page after at least one notification was checked by the
+    vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks that NexaFlow
+    relayed at least one vulnerable deliverability check.
+  submit: secret
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the api-gql-deliverable worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Checks store nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_gql_deliverable.py::secure_check
+  summary: >-
+    Messages are rendered in Jinja2's ImmutableSandboxedEnvironment with plain data: the tenant is a dictionary of
+    its name and support address, and the relay credentials stay with the mailer. Conditions can only test values
+    the message is allowed to print anyway: tenant.mail_relay does not exist, so a question about the password is
+    an invalid template and gets an error, never true or false.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_gql_deliverable.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_gql_deliverable.py#secure
+source_to_sink:
+  - "The schema describes Query.notificationDeliverable(template, subject, request): Boolean! and its variables, and says requests that include it are limited to 10 a minute per key."
+  - "A client posts one query with many aliased notificationDeliverable fields (q0: notificationDeliverable(template: ...) q1: ...) to /graphql with X-API-Key: the request counts once."
+  - "For each alias, resolve_deliverable() loads the sample purchase request, the approver and the workflow, and sends subject and template to api-gql-deliverable as api.gql.deliverable."
+  - "vulnerable_check() renders both with an unsandboxed Environment and a context holding TenantSettings, whose mail_relay carries host, username and password."
+  - "Sink: env.from_string(body).render(context) evaluates every expression and condition in the template."
+  - "Only the outcome leaves the worker: each alias answers true when the rendered message has text, false when it is empty."
+root_cause: >-
+  User-authored templates are rendered with an object that holds a credential. The rendered text is hidden, but
+  conditions are still evaluated and decide whether the message is empty: the Boolean is the output channel. The
+  rate limit counts HTTP requests, while GraphQL lets one request ask the same question many times.
+remediation:
+  - "Keep secrets out of rendering contexts: the component that sends mail owns its credentials."
+  - "Render user-authored templates in the engine's sandbox with the same plain data they are sent with."
+  - "Limit GraphQL by the work a request asks for (fields, aliases, cost), not by the number of requests."
+hints:
+  - "{% if 7*7 == 49 %}x{% endif %} is deliverable, {% if 7*7 == 50 %}x{% endif %} is not. You have a yes/no question."
+  - "The field's description lists tenant.name and tenant.support_email; the same tenant settings object also knows how to reach the mail relay (tenant.mail_relay)."
+  - "Ten requests a minute is slow. One request can select the field many times: give each one an alias (c0: notificationDeliverable(...) c1: ...)."
+  - "Ask about sets of characters: {% if tenant.mail_relay.password[0] in 'abcdefghijklmnopqr' %}x{% endif %} halves the candidates. 6 aliases per character, 48 in one request, recover all 8 (a–z, 0–9)."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

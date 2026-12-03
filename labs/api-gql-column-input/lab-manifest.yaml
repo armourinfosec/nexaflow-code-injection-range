@@ -1,0 +1,89 @@
+id: api-gql-column-input
+number: 35
+code: GQL-05
+title: "Report builder: formulas inside an input object"
+category: graphql-api
+api: graphql
+technique: expression
+difficulty: intermediate
+summary: >-
+  The report designer previews an unsaved report with the GraphQL query previewReport(input: ReportInput!). The
+  input object names a dataset and a list of calculated columns, each a ColumnInput with a label and a formula
+  such as round({amount} * 0.2, 2). The calculation service fills the row's values into the formula and runs it
+  with PHP's eval(), one cell per row and column.
+objective: >-
+  Make a report preview return this reset's node token, which only exists in a file on the calculation service.
+application:
+  feature: "GraphQL report builder API: report designer previews with calculated columns"
+  route: /graphql
+  endpoint: "POST /graphql (query previewReport(input: $input), variables)"
+  method: POST
+  vulnerable_parameter: "previewReport(input: {columns: [{formula}]})"
+  other_parameters: [input.dataset, "input.columns[].label", input.limit]
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: "/graphql (Query.previewReport)"
+execution:
+  worker: api-gql-columns
+  image: worker-php
+  engine: "PHP eval()"
+  engine_version: "PHP 8.3.37"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: eval() in a short-lived executor process (the secure build uses Symfony ExpressionLanguage 7.4.25)"
+cwe:
+  primary: CWE-95
+  related: [CWE-94]
+learning_objectives:
+  - "Send GraphQL input objects and lists of input objects as variables (JSON) with a typed operation."
+  - "Read an input type's fields and descriptions from the schema."
+  - "Recognise a formula language that is really PHP: PHP_VERSION, strtoupper(), string functions."
+  - "Explain why an expression language over scalars, not eval(), is the fix."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-03 or REST-06 is helpful (PHP eval() formulas)."
+completion:
+  type: node-token
+  operation: api.gql.columns
+  submit: none
+  condition: >-
+    A report preview calculated by the vulnerable build returns this reset's node token for api-gql-columns, and
+    the token is not part of the dataset or the columns you sent.
+  evidence: >-
+    NexaFlow relays every calculation (your columns and the calculated values) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the calculation service.
+reset:
+  procedure:
+    - "The api-gql-columns workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Previews are never saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/GqlColumns.php::secureCompute
+  summary: >-
+    Formulas are parsed by Symfony ExpressionLanguage with the dataset's field names as the only variables and
+    round, min, max and abs as the only functions, then evaluated over the row's scalar values. Nothing is
+    compiled to PHP; a function call such as file_get_contents() is a syntax error.
+source_code:
+  vulnerable: services/worker-php/src/Labs/GqlColumns.php#vulnerable
+  secure: services/worker-php/src/Labs/GqlColumns.php#secure
+source_to_sink:
+  - "The schema has previewReport(input: ReportInput!): ReportInput holds dataset, limit and columns: [ColumnInput!]!, and ColumnInput holds label and formula."
+  - "A client posts query Preview($input: ReportInput!) { previewReport(input: $input) { rows { values } } } with the input object in variables to /graphql with X-API-Key."
+  - "resolve_preview_report() checks the dataset, loads its first rows and sends the rows and the columns to api-gql-columns as api.gql.columns."
+  - "vulnerableCompute() replaces each {field} in a formula with the row's value (var_export)."
+  - "Sink: eval('return ' . $expression . ';') runs the formula as PHP in the executor process."
+  - "Each cell's value is returned in ReportRow.values."
+root_cause: >-
+  A formula feature is implemented by evaluating user text as PHP. Filling in the fields with var_export() keeps
+  the values safe, but the formula around them is still code.
+remediation:
+  - "Evaluate formulas with an expression language that only knows the dataset's fields and a few functions."
+  - "Pass only scalar values into the expression language: objects expose their methods."
+  - "Never pass user text to eval()."
+hints:
+  - "previewReport takes one argument, an input object. Write the operation with a variable ($input: ReportInput!) and send the object in variables."
+  - "A column's formula is calculated for every row: {amount} * 0.2. What does PHP_VERSION give as a formula?"
+  - "strtoupper({customer}) works too: the formula is PHP."
+  - "file_get_contents('/srv/worker/secrets/node-token') as a formula puts the token in every row."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

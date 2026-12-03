@@ -1,0 +1,32 @@
+<div class="nf-report" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2933;max-width:960px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:32px 40px;font-size:13px;line-height:1.5">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+    <tr>
+      <td style="vertical-align:top">
+        <div style="font-size:16px;font-weight:700;color:#0f766e;letter-spacing:-0.01em">{{ org.name }}</div>
+        <div style="color:#829ab1;font-size:11px">{{ org.website }}</div>
+      </td>
+      <td style="vertical-align:top;text-align:right;color:#52606d;font-size:11px">
+        Report {{ report.id }}<br>Dataset: {{ report.dataset }}
+      </td>
+    </tr>
+  </table>
+
+  <h1 class="nf-report-title" style="margin:28px 0 4px;font-size:22px;font-weight:700;color:#102a43;letter-spacing:-0.01em">{{ title }}</h1>
+  <p class="nf-report-meta" style="margin:0;color:#52606d;font-size:12px">{{ report.period }} &middot; {{ report.row_count }} rows &middot; {{ report.owner }} &middot; generated {{ report.generated_at }}</p>
+  {% if report.description %}<p class="nf-report-description" style="margin:14px 0 0;color:#334e68">{{ report.description }}</p>{% endif %}
+
+  <table class="nf-report-table" width="100%" cellpadding="0" cellspacing="0" style="margin-top:22px;border-collapse:collapse;font-size:12px">
+    {% if columns %}<thead>
+      <tr>{% for column in columns %}<th style="text-align:left;padding:8px 10px;background:#f0f4f8;color:#334e68;font-weight:600;border-bottom:1px solid #d9e2ec">{{ column }}</th>{% endfor %}</tr>
+    </thead>{% endif %}
+    <tbody>
+      {% for row in rows %}<tr>{% for cell in row %}<td style="padding:7px 10px;border-bottom:1px solid #eef2f6">{{ cell }}</td>{% endfor %}</tr>
+      {% else %}<tr><td colspan="{{ columns|length or 1 }}" style="padding:16px 10px;color:#829ab1;text-align:center">No rows for this period.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div style="margin-top:30px;padding-top:12px;border-top:1px solid #e3e8ee;color:#829ab1;font-size:11px;text-align:center">
+    {{ org.legal_name }}{% if org.website %} &middot; {{ org.website }}{% endif %}
+  </div>
+</div>

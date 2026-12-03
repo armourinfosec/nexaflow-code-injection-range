@@ -8,16 +8,18 @@ here is estimated.
 
 | Value | Amount | Source |
 |---|---|---|
-| Labs | 30 (8 SSTI, 5 general code injection, 9 REST API, 8 SOAP API) | `labs/*/lab-manifest.yaml` |
+| Labs | 38 (8 SSTI, 5 general code injection, 9 REST API, 8 SOAP API, 8 GraphQL API) | `labs/*/lab-manifest.yaml` |
 | Basic SSTI / Template context / Blind SSTI / Advanced SSTI | 2 / 1 / 2 / 3 | manifest `category` |
 | Expression evaluation / Scripting interfaces | 4 / 1 | manifest `category` |
-| REST API / SOAP API / GraphQL API | 9 / 8 / 0 | manifest `category` |
+| REST API / SOAP API / GraphQL API | 9 / 8 / 8 | manifest `category` |
 | REST API labs by technique: basic / context / blind / advanced / expression / scripting | 3 / 1 / 1 / 1 / 2 / 1 | manifest `technique` |
 | REST API labs: Beginner / Intermediate / Advanced | 3 / 3 / 3 | manifest `difficulty` |
 | SOAP API labs by technique: basic / context / blind / advanced / expression / scripting | 3 / 1 / 1 / 1 / 1 / 1 | manifest `technique` |
 | SOAP API labs: Beginner / Intermediate / Advanced | 3 / 3 / 2 | manifest `difficulty` |
-| Beginner / Intermediate / Advanced | 8 / 11 / 11 | manifest `difficulty` |
-| Template engines | Jinja2 3.1.6 (8 labs), Twig 3.31.1 (4), FreeMarker 2.3.34 (5), Django 5.2.19 (3) | manifest `execution` |
+| GraphQL API labs by technique: basic / context / blind / advanced / expression / scripting | 2 / 1 / 1 / 1 / 2 / 1 | manifest `technique` |
+| GraphQL API labs: Beginner / Intermediate / Advanced | 2 / 3 / 3 | manifest `difficulty` |
+| Beginner / Intermediate / Advanced | 10 / 14 / 14 | manifest `difficulty` |
+| Template engines | Jinja2 3.1.6 (10 labs), Twig 3.31.1 (5), FreeMarker 2.3.34 (6), Django 5.2.19 (4) | manifest `execution` |
 | Code injection runtimes | Python 3.12 `eval`, Node.js 22 `new Function` and `vm`, PHP 8.3 `eval`, SpEL 6.2 | manifest `execution` |
 | Hints per lab | 4 (SSTI-01: 3), revealed one at a time | manifest `hints` |
 | Labs per worker container | 1 | `docker-compose.yml` |
@@ -26,10 +28,10 @@ here is estimated.
 
 | Value | Amount | Source |
 |---|---|---|
-| Designated-value operands (SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03) | two random integers 1000–9999 per reset | `services/validator/validator/rules.py` |
+| Designated-value operands (SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02) | two random integers 1000–9999 per reset | `services/validator/validator/rules.py` |
 | Node token | 32 hex characters per reset, file mode 0400 | `services/validator/validator/rules.py`, workers |
-| SSTI-03, REST-04 and SOAP-05 context secret | `erp-` + 24 hex characters per reset | `services/validator/validator/rules.py` |
-| SSTI-04, REST-05 and SOAP-04 relay password | 8 characters from `a–z0–9` per reset | `services/validator/validator/rules.py` |
+| SSTI-03, REST-04, SOAP-05 and GQL-04 context secret | `erp-` + 24 hex characters per reset | `services/validator/validator/rules.py` |
+| SSTI-04, REST-05, SOAP-04 and GQL-03 relay password | 8 characters from `a–z0–9` per reset | `services/validator/validator/rules.py` |
 | SSTI-05 timing threshold | export rendered in ≥ 4,000 ms and ≤ 14,000 ms, finished normally | manifest `threshold_ms`, `validator/manifests.py` |
 | SSTI-05 calibrated delay | `<#list 1..13000>` nested twice ≈ 6.3 s at 0.5 CPU (legitimate letters 3–4 ms) | `services/worker-java` tests |
 | Values typed into an input | never count (checked per field and joined) | `services/validator/validator/rules.py` |
@@ -49,7 +51,7 @@ here is estimated.
 | Value | Amount | Source |
 |---|---|---|
 | Wall-clock budgets | previews and tests 5 s, rule evaluations 3 s, automation runs 5 s, exports 12 s | `docs/architecture.md`, worker sources |
-| Node `vm` timeout (CI-05, REST-09, SOAP-08) | 1 s | `services/worker-node/src/labs/automation_script.js`, `webhook_transform.js`, `soap_transform.js` |
+| Node `vm` timeout (CI-05, REST-09, SOAP-08, GQL-08) | 1 s | `services/worker-node/src/labs/automation_script.js`, `webhook_transform.js`, `soap_transform.js`, `gql_transform.js` |
 | Input caps | templates 20,000 characters, formulas, rules and conditions 500, scripts 8,000 | worker sources |
 | Output cap | 64 KB | worker sources |
 | Python executor rlimits | CPU = budget, address space 384 MB, file size 1 MB, 64 files, no core | `services/worker-python/nexaflow_worker/executor.py` |
@@ -67,7 +69,7 @@ here is estimated.
 | Lab network | internal, isolated gateway: no internet, no host, no cloud metadata, no external DNS, no database | `docker-compose.yml`, `tests/e2e/test_isolation.py` |
 | Published ports | 2, both on the gateway: NexaFlow 8580, Academy 8590, on 127.0.0.1 (or the one address given to `./nexaflow up <address>` for that run) | `docker-compose.yml`, `nexaflow` |
 | Docker Engine | 28 or newer | `nexaflow` |
-| Memory in use when idle | 2,254 MiB across 36 containers (limits total 8,640 MiB) | `docker stats` on the build host, `docker-compose.yml` |
+| Memory in use when idle | 2,370 MiB across 44 containers (limits total 10,496 MiB) | `docker stats` on the build host, `docker-compose.yml` |
 
 ## NexaFlow and its data
 
@@ -75,13 +77,15 @@ here is estimated.
 |---|---|---|
 | Session lifetime | 8 hours, HttpOnly, SameSite=Lax, CSRF token on every form | `services/web/nexaflow/config.py` |
 | API key | `nfk_` + 32 hex (HMAC-SHA256 of the username with `WEB_SECRET_KEY`), one per account, nothing stored | `services/web/nexaflow/api/keys.py` |
-| API rate limits | notification checks 10 a minute per key; batches 10 a minute per key | `services/web/nexaflow/api/core.py` |
+| API rate limits | notification checks 10 a minute per key; batches 10 a minute per key; GraphQL requests that select `notificationDeliverable` 10 a minute per key (counted per request, not per field) | `services/web/nexaflow/api/core.py` |
 | API batch size | up to 50 GET or POST requests, counted as one | `services/web/nexaflow/api/v2.py` |
 | Ledger cursor | base64url JSON: position plus at most 5 columns, formulas up to 500 characters | `services/web/nexaflow/api/v2.py` |
 | API request body | 256 KB (`MAX_CONTENT_LENGTH`), XML without DTDs or entities (defusedxml 0.7.1) | `services/web/nexaflow/config.py`, `api/core.py` |
 | SOAP services | 6 (`/soap/<Service>`, WSDL 1.1 at `?wsdl`); SOAP 1.1, and 1.2 for DocumentService; envelopes parsed with defusedxml (no DTDs or entities), 256 KB | `services/web/nexaflow/soap/` |
 | SOAP request policy (RatingService) | raw body refused when it contains `__`, `import` or `open(` (case-insensitive) | `services/web/nexaflow/soap/services.py` |
 | SOAP limits | WS-Security Username 500 characters; 20 transform steps per request; template elements 20,000 characters | `services/web/nexaflow/soap/` |
+| GraphQL endpoints | 2: `/graphql` (introspection on, queries and one mutation) and `/graphql/partner` (introspection off, suggestions on); graphql-core 3.3.2 | `services/web/nexaflow/gql/` |
+| GraphQL limits | one operation per request; 20,000 characters, 4,000 tokens, 8 levels of nesting, 250 fields (fragments expanded); mutations only with POST | `services/web/nexaflow/gql/__init__.py` |
 | Published accounts | 7, password `NexaFlow!2026` (`LAB_ACCOUNT_PASSWORD`) | `services/db/init/02-seed.sql`, `.env.example` |
 | Seed data | 1 organisation, 16 users, 40 customers, 98 contacts, 24 products, 180 invoices (619 lines, 147 payments), 12 e-mail templates, 4 campaigns, 6 document layouts, 30 documents, 37 exports, 3 report layouts, 8 report definitions, 6 workflows (22 steps), 8 notification templates, 140 deliveries, 10 approval rules, 60 purchase requests, 3 intake forms (24 fields), 8 pricing rules, 5 automations (40 runs), 70 tickets (259 messages), 12 macros, 600 audit entries | `tools/generate_seed.py`, `services/db/init/02-seed.sql` |
 
@@ -90,14 +94,14 @@ here is estimated.
 | Suite | Count | Source |
 |---|---|---|
 | Launcher (address switch, missing secrets, test summary counting) | 33 | `tests/launcher` |
-| Python worker (SSTI-01, 03, 04, 08, CI-01, REST-01, 04, 05, 07, SOAP-01, 04, 05, 06) | 72 | `services/worker-python/tests` |
-| PHP worker (SSTI-02, 07, CI-03, REST-02, 06, SOAP-02) | 65 | `services/worker-php/tests` |
-| Java worker (SSTI-05, 06, CI-04, REST-03, 08, SOAP-03, 07) | 64 | `services/worker-java/src/test` |
-| Node worker (CI-02, CI-05, REST-09, SOAP-08) | 41 | `services/worker-node/test` |
+| Python worker (SSTI-01, 03, 04, 08, CI-01, REST-01, 04, 05, 07, SOAP-01, 04, 05, 06, GQL-01, 03, 04) | 86 | `services/worker-python/tests` |
+| PHP worker (SSTI-02, 07, CI-03, REST-02, 06, SOAP-02, GQL-02, 05) | 77 | `services/worker-php/tests` |
+| Java worker (SSTI-05, 06, CI-04, REST-03, 08, SOAP-03, 07, GQL-06, 07) | 80 | `services/worker-java/src/test` |
+| Node worker (CI-02, CI-05, REST-09, SOAP-08, GQL-08) | 46 | `services/worker-node/test` |
 | Validator | 30 | `services/validator/tests` |
-| Academy (incl. solve notification) | 46 | `services/academy/tests` |
-| NexaFlow application (incl. REST API and SOAP services) | 99 | `services/web/tests` |
-| End-to-end (30 labs on both builds, REST API and SOAP surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 179 | `tests/e2e` |
-| Host-side isolation inspection | 549 checks across 36 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **1178 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| Academy (incl. solve notification) | 47 | `services/academy/tests` |
+| NexaFlow application (incl. REST API, SOAP services and GraphQL API) | 124 | `services/web/tests` |
+| End-to-end (38 labs on both builds, REST API, SOAP and GraphQL surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 220 | `tests/e2e` |
+| Host-side isolation inspection | 685 checks across 44 containers | `tools/verify_isolation.py` |
+| **Total in `./nexaflow test`** | **1428 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |

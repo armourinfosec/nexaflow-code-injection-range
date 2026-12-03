@@ -182,7 +182,8 @@ def read_body(route: Route) -> tuple[object, str]:
 
 
 # ---------------------------------------------------------------------------- rate limits
-LIMITS = {"checks": (10, 60), "batch": (10, 60)}       # name -> (requests, seconds), per API key
+LIMITS = {"checks": (10, 60), "batch": (10, 60),          # name -> (requests, seconds), per API key
+          "deliverability": (10, 60)}                          # GraphQL notificationDeliverable
 
 
 def rate_limit(name: str, req: ApiRequest) -> None:

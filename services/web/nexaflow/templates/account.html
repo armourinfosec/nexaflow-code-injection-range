@@ -10,7 +10,7 @@
     <form class="form" method="post">{{ csrf() }}<label>Current password<input type="password" name="current_password" required autocomplete="current-password"></label><label>New password<input type="password" name="new_password" required autocomplete="new-password"></label><div class="form-actions"><button class="btn btn-primary">Update password</button></div></form></section>
 </div>
 <section class="card" id="api-access"><div class="card-head"><h2>API access</h2><a class="btn btn-sm" href="{{ url_for('developers.index') }}">Developers</a></div>
-  <p class="small">Use this key to call the NexaFlow REST API (<code class="code-inline">/api/v2</code>) and the SOAP integration services (<code class="code-inline">/soap</code>) from your own systems. Send it in the <code class="code-inline">X-API-Key</code> header. It carries the permissions of your role.</p>
+  <p class="small">Use this key to call the NexaFlow REST API (<code class="code-inline">/api/v2</code>), the GraphQL API (<code class="code-inline">/graphql</code>) and the SOAP integration services (<code class="code-inline">/soap</code>) from your own systems. Send it in the <code class="code-inline">X-API-Key</code> header. It carries the permissions of your role.</p>
   <p><span class="api-key">{{ api_key }}</span></p></section>
 <section class="card flush"><div class="card-head pad"><h2>Your recent activity</h2></div><table class="table"><tbody>{% for r in recent %}<tr><td class="nowrap">{{ r.occurred_at|datetime }}</td><td>{{ r.action }}</td><td class="muted">{{ r.entity_type }} {{ r.entity_id }}</td></tr>{% else %}<tr><td class="muted">No activity yet.</td></tr>{% endfor %}</tbody></table></section>
 {% endblock %}

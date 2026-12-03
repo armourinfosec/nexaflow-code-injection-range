@@ -19,4 +19,7 @@ LAB_MODULES = (
     "api_soap_validate",
     "api_soap_report",
     "api_soap_rating",
+    "api_gql_title",
+    "api_gql_deliverable",
+    "api_gql_layout",
 )

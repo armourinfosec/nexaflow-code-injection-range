@@ -24,6 +24,8 @@ WORKERS = {
     "api-batch-notify", "api-ledger-cursor", "api-receipt-template", "api-internal-rules", "api-webhook-transform",
     "api-soap-letter", "api-soap-email", "api-soap-statement", "api-soap-validate", "api-soap-report",
     "api-soap-rating", "api-soap-clause", "api-soap-transform",
+    "api-gql-title", "api-gql-snippet", "api-gql-deliverable", "api-gql-layout", "api-gql-columns",
+    "api-gql-document", "api-gql-routing", "api-gql-transform",
 }
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 

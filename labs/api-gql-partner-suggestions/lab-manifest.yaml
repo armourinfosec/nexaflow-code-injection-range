@@ -1,0 +1,93 @@
+id: api-gql-partner-suggestions
+number: 34
+code: GQL-04
+title: "Partner GraphQL: introspection is off, suggestions are not"
+category: graphql-api
+api: graphql
+technique: context
+difficulty: intermediate
+summary: >-
+  Reseller portals show NexaFlow reports in their own branding through a second GraphQL endpoint,
+  /graphql/partner. Its schema ships with the partner onboarding pack, so the endpoint refuses introspection, but
+  its validation errors still suggest the names it knows ("Did you mean ...?"). One of them is reportHeader, whose
+  headerTemplate argument takes a header layout written in the reporting template language (Django templates).
+  The reporting service renders the header with the live organisation object, whose settings hold the workspace's
+  integration connectors and their credentials.
+objective: >-
+  Make a report header from the partner API disclose the API key of the ERP integration, which the reporting
+  service holds in the template context.
+application:
+  feature: "Partner GraphQL API: report headers for partner portals"
+  route: /graphql/partner
+  endpoint: "POST /graphql/partner (query reportHeader)"
+  method: POST
+  vulnerable_parameter: "reportHeader(headerTemplate:)"
+  other_parameters: [reportId, period]
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: /graphql/partner
+execution:
+  worker: api-gql-layout
+  image: worker-python
+  engine: Django Templates
+  engine_version: "Django 5.2.19"
+  runtime: "Python 3.12"
+  sandbox: "Django template language (no arbitrary code), rich context objects"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Map a GraphQL schema with introspection disabled, from the suggestions in its validation errors."
+  - "Use required-argument errors and argument suggestions to complete a field's signature."
+  - "Walk a Django template context: print objects, dictionaries and their members."
+  - "Explain why a view model of display strings is the fix, and why turning introspection off is not."
+prerequisites:
+  - "curl, or a GraphQL client (Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "GQL-01 is helpful (the report builder schema), and SSTI-03 or SOAP-05 (Django template context)."
+completion:
+  type: context-disclosure
+  operation: api.gql.layout
+  condition: >-
+    A report header rendered by the vulnerable build contains this reset's ERP integration key, and the key is not
+    part of the header or the period you sent.
+  evidence: >-
+    NexaFlow relays every rendered header to the validator, which looks for the ERP key generated at the last reset.
+    The key exists only in the reporting service's template context.
+  submit: none
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the api-gql-layout worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Headers are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_gql_layout.py::secure_render
+  summary: >-
+    The header is rendered with a flat view model: the report's display fields and the organisation's name, legal
+    name, website and a settings dictionary of locale, timezone and currency. No service object and no credential
+    is in the context, so there is nothing to disclose.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_gql_layout.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_gql_layout.py#secure
+source_to_sink:
+  - "/graphql/partner refuses __schema and __type, but an unknown field or argument is answered with \"Did you mean ...?\": reportPreview suggests reportHeader, titleTemplate suggests headerTemplate, and a missing reportId is named in the error."
+  - "A client posts { reportHeader(reportId: ..., headerTemplate: ...) { html } } to /graphql/partner with X-API-Key."
+  - "resolve_report_header() loads the saved report and sends the header with the report's display fields to api-gql-layout as api.gql.layout."
+  - "vulnerable_render() renders the header with Engine(autoescape=True) and a context holding the Organisation object, whose settings.connectors hold Connector objects with their credentials."
+  - "Sink: engine.from_string(header).render(Context(context)) prints any attribute or key path the header names, such as org.settings.connectors.erp.credentials."
+  - "The rendered header is returned as ReportHeader.html."
+root_cause: >-
+  Service objects are handed to user-written templates. Django's template language cannot run code, but it can
+  read every attribute and dictionary key of what it is given, including credentials kept on the same objects.
+  Turning introspection off hid the schema's documentation, not the schema.
+remediation:
+  - "Render user-written templates with a view model of display values built for the template."
+  - "Keep credentials in the integration layer, never on objects shared with presentation code."
+  - "Treat every field of a GraphQL schema as public: disabling introspection and suggestions is not access control."
+hints:
+  - "Introspection is off, but validation is not. Send a field you know from /graphql, such as reportPreview, and read the error."
+  - "A missing required argument is named in the error. Arguments get suggestions too: try the title argument you know from reportPreview (titleTemplate)."
+  - "headerTemplate takes a Django template. {{ org.settings }} and {{ org.settings.connectors }} show what the organisation object holds."
+  - "A connector carries its credentials: {{ org.settings.connectors.erp.credentials.api_key }}."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

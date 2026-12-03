@@ -52,12 +52,22 @@ SERVICES = {
     "api.soap.rating": "api-soap-rating",
     "api.soap.clause": "api-soap-clause",
     "api.soap.transform": "api-soap-transform",
+    # GraphQL APIs (/graphql, /graphql/partner)
+    "api.gql.title": "api-gql-title",
+    "api.gql.snippet": "api-gql-snippet",
+    "api.gql.deliverable": "api-gql-deliverable",
+    "api.gql.layout": "api-gql-layout",
+    "api.gql.columns": "api-gql-columns",
+    "api.gql.document": "api-gql-document",
+    "api.gql.routing": "api-gql-routing",
+    "api.gql.transform": "api-gql-transform",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
 TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0, "routing.test": 8.0,
             "report.compute": 12.0, "automation.run": 10.0, "automation.lint": 8.0, "ledger.compute": 8.0,
-            "rule.evaluate": 8.0, "webhook.test": 8.0, "api.soap.rating": 8.0, "api.soap.transform": 8.0}
+            "rule.evaluate": 8.0, "webhook.test": 8.0, "api.soap.rating": 8.0, "api.soap.transform": 8.0,
+            "api.gql.columns": 8.0, "api.gql.routing": 8.0, "api.gql.transform": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

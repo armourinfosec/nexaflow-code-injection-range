@@ -37,7 +37,9 @@ Common ways it happens in real products:
 * the same mistakes behind an API, where the way in is an API feature: a nested JSON array, another content
   type, a retired version, an optional field, a batch endpoint or a method override (REST-01 to REST-05,
   REST-07), or a SOAP feature: an operation only the WSDL lists, a SOAPAction, another SOAP version, a fault, an
-  imported schema's namespace or a WS-Security header (SOAP-01 to SOAP-05, SOAP-07).
+  imported schema's namespace or a WS-Security header (SOAP-01 to SOAP-05, SOAP-07), or a GraphQL feature: a
+  deprecated argument, a field behind an interface, aliases, an endpoint without introspection or an argument on
+  a nested field (GQL-01 to GQL-04, GQL-06).
 
 Output autoescaping does **not** help. It encodes the *results* of expressions, but injected template code
 is evaluated before any output is produced.

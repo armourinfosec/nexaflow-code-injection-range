@@ -1,0 +1,90 @@
+id: api-gql-nested-layout
+number: 36
+code: GQL-06
+title: "Customer documents: an argument three levels down"
+category: graphql-api
+api: graphql
+technique: advanced
+difficulty: advanced
+summary: >-
+  In the report builder's GraphQL API a customer's documents hang off the customer: customer(account) { documents
+  { preview(layout) } }. Portals that show documents in their own branding send their own page layout to the
+  preview field, three levels down the query, written in the document layout language (FreeMarker). The document
+  service renders it with the whole engine available: ?new can instantiate any TemplateModel class, ?api is on and
+  the default object wrapper exposes Java objects.
+objective: >-
+  Make a document preview return this reset's node token, which only exists in a file on the document service.
+application:
+  feature: "GraphQL report builder API: customer document previews in a portal's own layout"
+  route: /graphql
+  endpoint: "POST /graphql (query customer(account) { documents { preview(layout) } })"
+  method: POST
+  vulnerable_parameter: "CustomerDocument.preview(layout:)"
+  other_parameters: ["customer(account:)", "documents(status:)"]
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: "/graphql (Query.customer → Customer.documents → CustomerDocument.preview)"
+execution:
+  worker: api-gql-document
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: new_builtin_class_resolver = UNRESTRICTED_RESOLVER, api_builtin_enabled = true, DefaultObjectWrapper"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Pass arguments to fields deep inside a query: every field can take arguments, not only the root ones."
+  - "Read a field's description for the language and variables it accepts."
+  - "Use FreeMarker's ?new built-in with ObjectConstructor to construct Java objects from a template."
+  - "Explain why ALLOWS_NOTHING_RESOLVER, ?api off and a data-only object wrapper are the fix."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-06 or SOAP-07 is helpful (FreeMarker ?new)."
+completion:
+  type: node-token
+  operation: api.gql.document
+  submit: none
+  condition: >-
+    A document preview rendered by the vulnerable build returns this reset's node token for api-gql-document, and
+    the token is not part of the layout you sent.
+  evidence: >-
+    NexaFlow relays every preview (your layout and the rendered page) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the document service.
+reset:
+  procedure:
+    - "The api-gql-document workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Previews are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlDocument.java::renderSecure
+  summary: >-
+    The portal's layout is still rendered (writing layouts is the feature), on a locked-down configuration:
+    TemplateClassResolver.ALLOWS_NOTHING_RESOLVER, so ?new instantiates nothing; ?api is off; and the
+    SimpleObjectWrapper gives the layout plain maps, lists and strings, never Java objects.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlDocument.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlDocument.java#secure
+source_to_sink:
+  - "The schema gives Customer a documents(status) field and CustomerDocument a preview(layout: String) field; the layout's description lists ${document.title}, ${customer.name} and the other variables."
+  - "A client posts { customer(account: \"KRD-10053\") { documents { title preview(layout: ...) { html } } } } to /graphql with X-API-Key."
+  - "resolve_document_preview() runs once per document: it loads the customer, the contact, the sender and the organisation and sends them with the layout to api-gql-document as api.gql.document."
+  - "renderVulnerable() builds a FreeMarker Configuration with UNRESTRICTED_RESOLVER, ?api enabled and DefaultObjectWrapper."
+  - "Sink: new Template(\"document-preview\", layout, cfg).process(model, out) runs the layout; ?new on freemarker.template.utility.ObjectConstructor constructs any Java class, such as java.util.Scanner over java.io.File."
+  - "The rendered page is returned as DocumentPreview.html for every document of the customer."
+root_cause: >-
+  Users write templates for an engine configured for trusted authors: the class resolver lets ?new create any
+  TemplateModel class, and ObjectConstructor turns that into constructing any Java class.
+remediation:
+  - "Set new_builtin_class_resolver to ALLOWS_NOTHING_RESOLVER and keep api_builtin_enabled off."
+  - "Give user-written templates a data-only object wrapper and plain data, never Java objects."
+  - "Review arguments on nested fields like root arguments: every field of a schema is an entry point."
+hints:
+  - "customer(account: \"KRD-10053\") { documents { id title } } lists the customer's documents. Every field can take arguments: what does preview take?"
+  - "The layout argument is written in FreeMarker: ${document.title} and ${7*7} show it is evaluated."
+  - "The ?new built-in creates objects of TemplateModel classes. freemarker.template.utility.ObjectConstructor is one, and it constructs any Java class."
+  - "<#assign oc=\"freemarker.template.utility.ObjectConstructor\"?new()>${oc(\"java.util.Scanner\", oc(\"java.io.File\", \"/srv/worker/secrets/node-token\")).next()}"
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

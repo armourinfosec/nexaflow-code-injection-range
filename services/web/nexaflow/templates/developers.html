@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import page_head, icon %}
 {% block title %}Developers{% endblock %}
-{% block header %}{{ page_head("Developers", sub="Connect your own systems and apps to NexaFlow with the REST API and the SOAP integration services.") }}{% endblock %}
+{% block header %}{{ page_head("Developers", sub="Connect your own systems and apps to NexaFlow with the REST API, the GraphQL API and the SOAP integration services.") }}{% endblock %}
 {% block content %}
 <div class="grid-2">
   <section class="card" id="api-key-card"><div class="card-head"><h2>Your API key</h2></div>
@@ -52,6 +52,19 @@ const page = await client.ledger({ limit: 20 });</pre>
     <tr><td class="mono small">GET /api/v2/webhooks</td><td>Webhooks and their transforms</td></tr>
     <tr><td class="mono small">POST /api/v2/webhooks/{name}/test</td><td>Build a webhook delivery without sending it</td></tr>
   </tbody></table>
+</section>
+<section class="card" id="graphql-api"><div class="card-head"><h2>GraphQL API</h2></div>
+  <p class="small">The report builder and the newer web client use the GraphQL API at <code class="code-inline">{{ base_url }}/graphql</code>: reports and datasets, customers, invoices and their documents, message templates, workflow notifications, approval routing and automations in one schema. Send <code class="code-inline">POST</code> with a JSON body <code class="code-inline">{"query": "…", "variables": {…}, "operationName": "…"}</code>. Queries can also be sent with <code class="code-inline">GET</code>, with the same names as query-string parameters; mutations need <code class="code-inline">POST</code>.</p>
+  <p class="small">Authenticate with your API key, in the <code class="code-inline">X-API-Key</code> header or as a bearer token. The schema documents itself: point GraphiQL, Insomnia or Postman at the endpoint, or send an introspection query. Every object with an <code class="code-inline">id</code> can be fetched again with <code class="code-inline">node(id:)</code>.</p>
+  <pre class="code-sample">curl -H 'Content-Type: application/json' -H "X-API-Key: {{ api_key }}" \
+     --data '{"query": "{ viewer { username role } products { sku name unitPrice } }"}' \
+     {{ base_url }}/graphql</pre>
+  <ul class="small">
+    <li>Errors are listed in the response's <code class="code-inline">errors</code> array, each with <code class="code-inline">extensions.code</code>: <code class="code-inline">UNAUTHENTICATED</code>, <code class="code-inline">FORBIDDEN</code>, <code class="code-inline">BAD_USER_INPUT</code>, <code class="code-inline">NOT_FOUND</code>, <code class="code-inline">GRAPHQL_VALIDATION_FAILED</code>, <code class="code-inline">RATE_LIMITED</code> and so on.</li>
+    <li>A request carries one operation (no batches) of at most 20,000 characters, 8 levels of nesting and 250 fields.</li>
+    <li>Requests that check whether a notification would be delivered are limited to 10 a minute per key (<code class="code-inline">429</code> with <code class="code-inline">Retry-After</code>).</li>
+    <li>Partner portals that show NexaFlow reports in their own branding use <code class="code-inline">{{ base_url }}/graphql/partner</code>. Its schema is part of the partner onboarding pack, so that endpoint does not answer introspection queries.</li>
+  </ul>
 </section>
 <section class="card" id="soap-services"><div class="card-head"><h2>SOAP integration services</h2><a class="btn btn-sm" href="/soap">Service list</a></div>
   <p class="small">For ERP, CRM and contract-assembly systems that integrate over SOAP. Every service is document/literal and publishes a WSDL; point your client generator at it. SOAP 1.1 requests are sent as <code class="code-inline">text/xml</code> with a <code class="code-inline">SOAPAction</code> header, SOAP 1.2 requests as <code class="code-inline">application/soap+xml</code>. Errors are SOAP faults.</p>

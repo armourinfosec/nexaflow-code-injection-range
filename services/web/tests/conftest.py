@@ -127,6 +127,26 @@ class ServiceStub:
                     "html": f"<p>Prepared by {html.escape(params['signatory'])}</p>"}
         if op == "api.soap.transform":
             return {"event": params["event"], "record": dict(params["record"]), "steps_applied": len(params["steps"])}
+        # GraphQL APIs
+        if op == "api.gql.title":
+            return {"html": f"<h1>{html.escape(params['title'] or params['report']['name'])}</h1>"}
+        if op == "api.gql.snippet":
+            return {"subject": params["subject"], "html": f"<div>{html.escape(params['body'])}</div>"}
+        if op == "api.gql.deliverable":
+            return {"deliverable": bool(params["body"].strip())}
+        if op == "api.gql.layout":
+            return {"header_html": f"<h1>{html.escape(params['report']['title'])}</h1>"}
+        if op == "api.gql.columns":
+            return {"values": [[len(c["formula"]) for c in params["columns"]] for _ in params["rows"]]}
+        if op == "api.gql.document":
+            return {"title": params["document"]["title"],
+                    "html": f"<h1>{html.escape(params['document']['title'])}</h1>"}
+        if op == "api.gql.routing":
+            return {"value": True, "matched": True}
+        if op == "api.gql.transform":
+            transform = params["transform"]
+            return {"transform": transform if isinstance(transform, str) else next(iter(transform)),
+                    "body": {"event": params["event"], "data": params["record"]}}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):

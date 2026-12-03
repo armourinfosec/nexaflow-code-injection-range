@@ -9,7 +9,7 @@
 # Isolation model (docs/execution-isolation.md, docs/security-model.md):
 #   * Only `gateway` publishes ports: on 127.0.0.1 by default, or on the one address given to
 #     `./nexaflow up <address>` for that run (BIND_ADDRESS).
-#   * User-supplied templates and expressions are evaluated only inside the 30 lab workers
+#   * User-supplied templates and expressions are evaluated only inside the 38 lab workers
 #     (render-*, rules-*, calc-reports, automation-runner, api-*): one container per lab, uid 10001,
 #     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
 #     tmpfs only, no volumes, no bind mounts, no Docker socket.
@@ -68,6 +68,14 @@ x-worker-keys: &worker-keys
   WORKER_KEY_API_SOAP_RATING: ${WORKER_KEY_API_SOAP_RATING:-nexaflow-local-wk-api-soap-rating}
   WORKER_KEY_API_SOAP_CLAUSE: ${WORKER_KEY_API_SOAP_CLAUSE:-nexaflow-local-wk-api-soap-clause}
   WORKER_KEY_API_SOAP_TRANSFORM: ${WORKER_KEY_API_SOAP_TRANSFORM:-nexaflow-local-wk-api-soap-transform}
+  WORKER_KEY_API_GQL_TITLE: ${WORKER_KEY_API_GQL_TITLE:-nexaflow-local-wk-api-gql-title}
+  WORKER_KEY_API_GQL_SNIPPET: ${WORKER_KEY_API_GQL_SNIPPET:-nexaflow-local-wk-api-gql-snippet}
+  WORKER_KEY_API_GQL_DELIVERABLE: ${WORKER_KEY_API_GQL_DELIVERABLE:-nexaflow-local-wk-api-gql-deliverable}
+  WORKER_KEY_API_GQL_LAYOUT: ${WORKER_KEY_API_GQL_LAYOUT:-nexaflow-local-wk-api-gql-layout}
+  WORKER_KEY_API_GQL_COLUMNS: ${WORKER_KEY_API_GQL_COLUMNS:-nexaflow-local-wk-api-gql-columns}
+  WORKER_KEY_API_GQL_DOCUMENT: ${WORKER_KEY_API_GQL_DOCUMENT:-nexaflow-local-wk-api-gql-document}
+  WORKER_KEY_API_GQL_ROUTING: ${WORKER_KEY_API_GQL_ROUTING:-nexaflow-local-wk-api-gql-routing}
+  WORKER_KEY_API_GQL_TRANSFORM: ${WORKER_KEY_API_GQL_TRANSFORM:-nexaflow-local-wk-api-gql-transform}
 
 # One isolated execution environment per lab.
 x-worker: &worker
@@ -452,6 +460,55 @@ services:
     pull_policy: never
     hostname: api-soap-transform
     environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_SOAP_TRANSFORM:-nexaflow-local-wk-api-soap-transform}", WORKER_NAME: api-soap-transform, LAB_MODULE: soap_transform, WORKER_STATE_DIR: /srv/worker }
+
+  # ------------------------------------------------------------------ GraphQL API lab workers (one per lab)
+  api-gql-title: # GQL-01 api-gql-report-title   Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-gql-title
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_TITLE:-nexaflow-local-wk-api-gql-title}", WORKER_NAME: api-gql-title, LAB_MODULE: api_gql_title, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-snippet: # GQL-02 api-gql-template-fragment   Twig
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-gql-snippet
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_SNIPPET:-nexaflow-local-wk-api-gql-snippet}", WORKER_NAME: api-gql-snippet, LAB_MODULE: GqlSnippet, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-deliverable: # GQL-03 api-gql-alias-oracle   Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-gql-deliverable
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_DELIVERABLE:-nexaflow-local-wk-api-gql-deliverable}", WORKER_NAME: api-gql-deliverable, LAB_MODULE: api_gql_deliverable, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-layout: # GQL-04 api-gql-partner-suggestions   Django Templates
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-gql-layout
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_LAYOUT:-nexaflow-local-wk-api-gql-layout}", WORKER_NAME: api-gql-layout, LAB_MODULE: api_gql_layout, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-columns: # GQL-05 api-gql-column-input   PHP eval
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-gql-columns
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_COLUMNS:-nexaflow-local-wk-api-gql-columns}", WORKER_NAME: api-gql-columns, LAB_MODULE: GqlColumns, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-document: # GQL-06 api-gql-nested-layout   FreeMarker
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-gql-document
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_DOCUMENT:-nexaflow-local-wk-api-gql-document}", WORKER_NAME: api-gql-document, LAB_MODULE: GqlDocument, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-routing: # GQL-07 api-gql-approval-mutation   SpEL
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-gql-routing
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_ROUTING:-nexaflow-local-wk-api-gql-routing}", WORKER_NAME: api-gql-routing, LAB_MODULE: GqlRouting, WORKER_STATE_DIR: /srv/worker }
+
+  api-gql-transform: # GQL-08 api-gql-transform-scalar   Node vm
+    <<: *node-worker
+    pull_policy: never
+    hostname: api-gql-transform
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_GQL_TRANSFORM:-nexaflow-local-wk-api-gql-transform}", WORKER_NAME: api-gql-transform, LAB_MODULE: gql_transform, WORKER_STATE_DIR: /srv/worker }
 
   # ------------------------------------------------------------------ tests (profile "test")
   web-tests:

@@ -32,7 +32,9 @@ WORKERS = ["render-invoice", "render-mail", "render-reports", "render-notify", "
            "automation-runner", "api-quote-notes", "api-partner-message", "api-legacy-statement", "api-report-fields",
            "api-batch-notify", "api-ledger-cursor", "api-receipt-template", "api-internal-rules",
            "api-webhook-transform", "api-soap-letter", "api-soap-email", "api-soap-statement", "api-soap-validate",
-           "api-soap-report", "api-soap-rating", "api-soap-clause", "api-soap-transform"]
+           "api-soap-report", "api-soap-rating", "api-soap-clause", "api-soap-transform", "api-gql-title",
+           "api-gql-snippet", "api-gql-deliverable", "api-gql-layout", "api-gql-columns", "api-gql-document",
+           "api-gql-routing", "api-gql-transform"]
 
 TOKEN_RE = re.compile(r"\b[0-9a-f]{32}\b")
 ERP_KEY_RE = re.compile(r"\berp-[0-9a-f]{24}\b")

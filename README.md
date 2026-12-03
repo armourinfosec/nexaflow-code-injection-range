@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 30 hands-on server-side template injection and code injection labs, 9 of them through its REST API and 8 through its SOAP services, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 38 hands-on server-side template injection and code injection labs, 9 of them through its REST API, 8 through its SOAP services and 8 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -19,13 +19,13 @@
 This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
 through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
-inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 9 in its REST API and
-8 in its SOAP integration services.
+inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 9 in its REST API, 8 in
+its SOAP integration services and 8 in its GraphQL API.
 
 | Interface | URL | Purpose |
 |---|---|---|
 | **Code Injection Range** (NexaFlow Security Academy) | http://127.0.0.1:8590 | Training dashboard: lab catalogue, objectives, hints, walkthroughs, vulnerable vs secure source, launch, patched-build switch, reset, progress |
-| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration), its partner and mobile REST API under `/api` and its SOAP integration services under `/soap` |
+| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration), its partner and mobile REST API under `/api`, its SOAP integration services under `/soap` and its report builder GraphQL API under `/graphql` |
 
 NexaFlow looks and behaves like a real product and contains no training wording or hints. Everything about
 the labs lives in the Academy.
@@ -120,8 +120,23 @@ Like the REST labs, each SOAP lab names the technique it teaches.
 | 29 | SOAP-07 | SOAP contract clauses: the WS-Security username on the signature line | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
 | 30 | SOAP-08 | SOAP transform pipelines: the step kind kept for old pipelines | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 
-Levels: 8 Beginner · 11 Intermediate · 11 Advanced (30 labs: 13 in NexaFlow's pages, 9 in its REST API, 8 in its
-SOAP services). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+### GraphQL API
+
+Each GraphQL lab names its technique too.
+
+| # | Code | Lab | Technique | Level | Engine / runtime | CWE |
+|---|---|---|---|---|---|---|
+| 31 | GQL-01 | Report builder: an argument only introspection shows | Basic SSTI | Beginner | Jinja2 | CWE-1336 |
+| 32 | GQL-02 | Report builder: a field behind an interface | Basic SSTI | Beginner | Twig | CWE-1336 |
+| 33 | GQL-03 | Notifications: many guesses in one query with aliases | Blind SSTI | Intermediate | Jinja2 | CWE-1336 |
+| 34 | GQL-04 | Partner GraphQL: introspection is off, suggestions are not | Template context | Intermediate | Django Templates | CWE-1336 |
+| 35 | GQL-05 | Report builder: formulas inside an input object | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
+| 36 | GQL-06 | Customer documents: an argument three levels down | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
+| 37 | GQL-07 | Approval routing: a SpEL condition through a mutation | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 38 | GQL-08 | Automation preview: a custom scalar that takes more than a name | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+
+Levels: 10 Beginner · 14 Intermediate · 14 Advanced (38 labs: 13 in NexaFlow's pages, 9 in its REST API, 8 in its
+SOAP services, 8 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 Each lab has:
 - a manifest (`labs/<id>/lab-manifest.yaml`) with its objective, prerequisites, completion condition, reset
@@ -191,6 +206,29 @@ EOF
 Envelopes are parsed with defusedxml: a document type declaration or an entity is answered with a fault. The
 SOAP handlers only read the request elements and hand the values to the lab's worker, like the REST API.
 
+### GraphQL
+
+The GraphQL labs use the report builder's GraphQL API, also served by NexaFlow on the same port:
+
+| Endpoint | What | Introspection |
+|---|---|---|
+| `http://127.0.0.1:8580/graphql` | Customers, invoices, products, reports and datasets, search, notification checks, automation previews, and one mutation (approval route simulation) | On |
+| `http://127.0.0.1:8580/graphql/partner` | Report headers for partner portals; its schema ships with the partner onboarding pack | Off |
+
+Queries are sent as JSON with `POST` (`{"query": …, "variables": …, "operationName": …}`) or as `GET` query
+parameters; mutations need `POST`. The same API key goes in the `X-API-Key` header (or `Authorization: Bearer`):
+
+```bash
+curl -s http://127.0.0.1:8580/graphql -H 'X-API-Key: <your key from /account>' -H 'Content-Type: application/json' \
+  -d '{"query":"{ viewer { username role } products { sku name unitPrice } }"}'
+```
+
+Errors follow the GraphQL format with a code in `extensions.code` (`UNAUTHENTICATED`, `FORBIDDEN`,
+`BAD_USER_INPUT`, `NOT_FOUND`, `GRAPHQL_VALIDATION_FAILED`, `RATE_LIMITED`, …). A request carries one operation of
+at most 20,000 characters, 8 levels of nesting and 250 fields, and the notification check is limited to 10
+requests a minute per key. Objects have global IDs (`node(id:)`). The resolvers only read NexaFlow's records and
+hand the arguments to the lab's worker, like the REST and SOAP handlers.
+
 **Completion is validated from observed behaviour, never by matching payload strings.** NexaFlow reports
 every worker call to a validator, which checks for:
 - a value only the server could have computed (per-reset random operands);
@@ -213,11 +251,12 @@ Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue r
                           (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
                            published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
                            service)                                          ├─► rules-forms  automation-runner      (Node.js)
-                                                                             └─► api-* (the 9 REST and 8 SOAP API labs, same four images)
+                                                                             └─► api-* (the 9 REST, 8 SOAP and 8 GraphQL API labs, same four images)
 ```
 
 - **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export, automation
-  run and API request (REST or SOAP) that renders or evaluates is a call to the worker that owns the lab.
+  run and API request (REST, SOAP or GraphQL) that renders or evaluates is a call to the worker that owns the
+  lab.
 - **Each lab is its own worker container**, with a vulnerable and a secure implementation. The Academy's
   *Run against the patched build* switch selects which one runs.
 - **Workers are locked down:**
@@ -242,21 +281,22 @@ This runs every suite against a separate, throwaway copy of the range and remove
 - the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
   starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
   counts every runner's results correctly;
-- the regression suites of the four worker images: 72 Python, 65 PHP, 64 Java and 41 Node.js tests. They
+- the regression suites of the four worker images: 86 Python, 77 PHP, 80 Java and 46 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (46, including the solve notification) and NexaFlow (99, including the REST API
-  and the SOAP services) suites;
-- a host-side isolation inspection (549 checks across 36 containers);
-- 179 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
-  every lab through the real NexaFlow routes, REST API and SOAP services and confirm the validator marks it solved. They replay
-  the same payload against the patched build (blocked, lab unsolved, feature still working), probe isolation from
-  inside the Python, Node.js, PHP and Java runtimes, check the API's keys, documents, XML parsing, method
-  override, rate limit and batches, the SOAP services' WSDLs, versions, actions, faults and WS-Security, and
-  check that NexaFlow shows no training wording.
+- the validator (30), Academy (47, including the solve notification) and NexaFlow (124, including the REST API,
+  the SOAP services and the GraphQL API) suites;
+- a host-side isolation inspection (685 checks across 44 containers);
+- 220 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+  every lab through the real NexaFlow routes, REST API, SOAP services and GraphQL API and confirm the validator
+  marks it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
+  working), probe isolation from inside the Python, Node.js, PHP and Java runtimes, check the API's keys,
+  documents, XML parsing, method override, rate limit and batches, the SOAP services' WSDLs, versions, actions,
+  faults and WS-Security, the GraphQL API's keys, introspection, suggestions, limits and rate limit, and check
+  that NexaFlow shows no training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 1178 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 1428 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

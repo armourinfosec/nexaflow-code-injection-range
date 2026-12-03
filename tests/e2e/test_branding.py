@@ -45,13 +45,13 @@ def test_academy_shared_layout_and_brand():
     assert "Code Injection Range" in page and "NexaFlow Security Academy" in page
     assert "armour-infosec-shield-32.png" in page and "data-theme-toggle" in page
     assert page.index("theme.js") < page.index("academy.css")
-    assert page.count('class="card lab-card') == 30
-    assert "REST API (9)" in page and "SOAP API (8)" in page
+    assert page.count('class="card lab-card') == 38
+    assert "REST API (9)" in page and "SOAP API (8)" in page and "GraphQL API (8)" in page
 
 
 def test_academy_lab_pages_and_difficulties():
     labs = manifests()
-    expected = {"beginner": 8, "intermediate": 11, "advanced": 11}
+    expected = {"beginner": 10, "intermediate": 14, "advanced": 14}
     counts = {}
     for lab_id, data in labs.items():
         counts[data["difficulty"]] = counts.get(data["difficulty"], 0) + 1

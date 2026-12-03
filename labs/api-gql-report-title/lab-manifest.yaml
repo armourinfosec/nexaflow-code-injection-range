@@ -1,0 +1,91 @@
+id: api-gql-report-title
+number: 31
+code: GQL-01
+title: "Report builder: an argument only introspection shows"
+category: graphql-api
+api: graphql
+technique: basic
+difficulty: beginner
+summary: >-
+  The report builder's GraphQL API answers reportPreview with a saved report printed as a page. The field has a
+  deprecated argument, titleTemplate, left in for clients from before version 4.0. Deprecated arguments are left
+  out of the schema documentation and of a default introspection query, but an introspection query that asks for
+  them lists it. The report service splices the title into the Jinja2 source of the report layout before it
+  compiles the layout, so template syntax in the title is evaluated on the server.
+objective: >-
+  Make a report preview contain the product of the two numbers shown on this page, computed by the server.
+application:
+  feature: "GraphQL report builder API: report previews"
+  route: /graphql
+  endpoint: "POST /graphql (query reportPreview)"
+  method: POST
+  vulnerable_parameter: "reportPreview(titleTemplate:)"
+  other_parameters: [id, period]
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: "/graphql (Query.reportPreview)"
+execution:
+  worker: api-gql-title
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment(autoescape=True); the title is spliced into the report layout"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Read a GraphQL schema by introspection, including deprecated fields and arguments (includeDeprecated: true)."
+  - "Send a GraphQL query with arguments and global IDs from curl."
+  - "Recognise template evaluation when a short argument becomes part of a layout's source."
+  - "Explain why passing the title to a fixed template as data is the fix, and why deprecating an argument is not."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-01 is helpful (Jinja2 expressions)."
+completion:
+  type: designated-value
+  operation: api.gql.title
+  condition: >-
+    A report preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in none of the arguments you sent (id, period and titleTemplate).
+  evidence: >-
+    NexaFlow relays every page it receives from the report service to the validator, which looks for the product
+    in the page and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-gql-title worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. Previews are not stored, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_gql_title.py::secure_render
+  summary: >-
+    The layout is a fixed file loaded by the engine, and the title is a value it prints with {{ title }} as
+    autoescaped text. Template syntax in a title stays literal text. Deprecating the argument changed nothing:
+    a deprecated argument is still accepted, so it has to be safe.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_gql_title.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_gql_title.py#secure
+source_to_sink:
+  - "An introspection query with args(includeDeprecated: true) lists reportPreview's deprecated titleTemplate argument; a default introspection query and the documentation do not."
+  - "A client posts { reportPreview(id: ..., titleTemplate: ...) { html } } to /graphql with X-API-Key."
+  - "resolve_report_preview() loads the saved report and its first rows and sends the title with the report's display fields to api-gql-title as api.gql.title."
+  - "vulnerable_render() replaces the {{ title }} slot of the layout source with the title."
+  - "Sink: Environment(autoescape=True).from_string(source).render(...) compiles the layout and the title together, so {{ ... }} in the title is evaluated."
+  - "The rendered page is returned as ReportPreview.html."
+root_cause: >-
+  User input is concatenated into template source. Autoescaping only encodes values a template prints; it cannot
+  protect a template whose source the user wrote.
+remediation:
+  - "Pass the title to a fixed template as data ({{ title }}) and let the engine escape it."
+  - "Remove deprecated arguments from the server, not only from the documentation: hidden is not removed."
+  - "Never build template source by string concatenation."
+hints:
+  - "The documentation and a default introspection query show reportPreview(id, period). Deprecated arguments are left out of both unless you ask for them."
+  - "{ __type(name: \"Query\") { fields { name args(includeDeprecated: true) { name isDeprecated description } } } }"
+  - "The deprecated argument's description says report fields can be used in it, written as {{ report.name }}. Try {{ 7*7 }}."
+  - "Send the two numbers shown on this page as {{ a*b }} in titleTemplate and look at the page title."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

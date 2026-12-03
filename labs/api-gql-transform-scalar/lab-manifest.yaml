@@ -1,0 +1,92 @@
+id: api-gql-transform-scalar
+number: 38
+code: GQL-08
+title: "Automation preview: a custom scalar that takes more than a name"
+category: graphql-api
+api: graphql
+technique: scripting
+difficulty: advanced
+summary: >-
+  automationPreview(event, transform) in the report builder's GraphQL API builds the body an automation would
+  forward for an event, without sending it. Its transform argument is a custom scalar, Transform, documented with
+  a name ("standard") as its value. A custom scalar decides for itself what it accepts, and Transform also takes
+  an object: the pick and rename objects of the automation designer, and the script object of designer exports
+  from before 3.0, whose JavaScript the automation service runs with node:vm.
+objective: >-
+  Make an automation preview return this reset's node token, which only exists in a file on the automation
+  service.
+application:
+  feature: "GraphQL report builder API: automation body previews with transforms"
+  route: /graphql
+  endpoint: "POST /graphql (query automationPreview(event, transform))"
+  method: POST
+  vulnerable_parameter: "automationPreview(transform:) as a {script} object"
+  other_parameters: [event]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/graphql (Query.automationPreview, scalar Transform)"
+execution:
+  worker: api-gql-transform
+  image: worker-node
+  engine: "node:vm (vm.runInNewContext, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per run"
+  sandbox: "node:vm context: a separate global object, not a security boundary"
+cwe:
+  primary: CWE-94
+  related: [CWE-95]
+learning_objectives:
+  - "Read a custom scalar's description and test which JSON shapes it accepts, as a literal and as a variable."
+  - "Send an object where the documentation shows a string."
+  - "Escape a node:vm context through an object created outside it (this.constructor.constructor)."
+  - "Explain why a declarative transform language, not JavaScript, is the fix."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "REST-09 or CI-05 is helpful (node:vm is not a sandbox)."
+completion:
+  type: node-token
+  operation: api.gql.transform
+  submit: none
+  condition: >-
+    An automation preview built by the vulnerable build returns this reset's node token for api-gql-transform, and
+    the token is not part of the event or the transform you sent.
+  evidence: >-
+    NexaFlow relays every preview (your transform and the resulting body) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the automation service.
+reset:
+  procedure:
+    - "The api-gql-transform workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Previews are never sent or saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/gql_transform.js::securePreview
+  summary: >-
+    Only the declarative transforms exist: a name, or a pick or rename object, interpreted as data by the service.
+    A script object is refused with "Script transforms are no longer supported", and nothing in a transform is
+    ever run as JavaScript.
+source_code:
+  vulnerable: services/worker-node/src/labs/gql_transform.js#vulnerable
+  secure: services/worker-node/src/labs/gql_transform.js#secure
+source_to_sink:
+  - "The schema declares scalar Transform, described as a transform's name or a transform object exported from the automation designer, such as {pick: [...]} or {rename: {...}}."
+  - "A client posts { automationPreview(event: INVOICE_PAID, transform: {script: \"...\"}) { body } } (or the object in a variable) to /graphql with X-API-Key."
+  - "The Transform scalar accepts strings and objects; resolve_automation_preview() loads the latest record of the event and sends it with the transform to api-gql-transform as api.gql.transform."
+  - "vulnerablePreview() runs named transforms and pick and rename objects as data; a {script} object goes to node:vm."
+  - "Sink: vm.runInNewContext(source, {event, record}, {timeout: 1000}) runs the script; this.constructor is the host's Object, so this.constructor.constructor is the host's Function and returns the real process."
+  - "The script's value becomes the body, returned as AutomationPreview.body."
+root_cause: >-
+  A custom scalar accepts any JSON object and the service behind it still honours a legacy shape that carries
+  code. node:vm gives the script a new global object but shares the process: the context's own prototype chain
+  leads back to the host's Function constructor.
+remediation:
+  - "Give custom scalars a strict shape: validate the accepted forms in parse_value and parse_literal, or use an input type."
+  - "Retire script transforms: express transforms declaratively (pick, rename) and interpret them as data."
+  - "If untrusted code must run, use a real isolation boundary (a separate locked-down process or isolate), not node:vm."
+hints:
+  - "Transform is a custom scalar, not a String: its description says it also takes transform objects. {pick: [\"invoice_number\", \"amount\"]} works as a literal."
+  - "A transform object has exactly one key. Send one with an unknown key and read the error: which keys does it list?"
+  - "{script: \"({ ...record, gross: record.amount * 1.2 })\"} proves the script runs. It runs in a node:vm context: this.constructor.constructor('return process')() is the worker's process."
+  - "Return the file: process.mainModule.require('fs').readFileSync('/srv/worker/secrets/node-token', 'utf8')."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md

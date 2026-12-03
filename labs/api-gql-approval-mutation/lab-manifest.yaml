@@ -1,0 +1,90 @@
+id: api-gql-approval-mutation
+number: 37
+code: GQL-07
+title: "Approval routing: a SpEL condition through a mutation"
+category: graphql-api
+api: graphql
+technique: expression
+difficulty: advanced
+summary: >-
+  The workflow designer checks an approval routing rule before it is saved with the GraphQL mutation
+  simulateRoute(input: RouteSimulationInput!): a condition such as amount > 25000 and department == 'Finance' is
+  tested against a simulated purchase request built from the amount, department and category in the input
+  object. The rules service evaluates the condition as a Spring Expression Language (SpEL) expression with a
+  StandardEvaluationContext, which allows type references, constructors and static method calls.
+objective: >-
+  Make a route simulation return this reset's node token, which only exists in a file on the rules service.
+application:
+  feature: "GraphQL report builder API: approval route simulation in the workflow designer"
+  route: /graphql
+  endpoint: "POST /graphql (mutation simulateRoute)"
+  method: POST
+  vulnerable_parameter: "simulateRoute(input: {condition})"
+  other_parameters: [input.amount, input.department, input.category, input.currency]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: "/graphql (Mutation.simulateRoute)"
+execution:
+  worker: api-gql-routing
+  image: worker-java
+  engine: "Spring Expression Language (SpEL)"
+  engine_version: "spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: StandardEvaluationContext over the simulated purchase request"
+cwe:
+  primary: CWE-95
+  related: [CWE-917]
+learning_objectives:
+  - "Find and call a GraphQL mutation, with its arguments in an input object."
+  - "Recognise SpEL from its syntax and its error codes (EL1042E, EL1008E)."
+  - "Read a file from a SpEL expression with T(...) type references and static methods."
+  - "Explain why SimpleEvaluationContext.forReadOnlyDataBinding() with a Boolean result is the fix."
+prerequisites:
+  - "curl, or a GraphQL client (GraphiQL, Insomnia, Postman)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-04 or REST-08 is helpful (SpEL conditions)."
+completion:
+  type: node-token
+  operation: api.gql.routing
+  submit: none
+  condition: >-
+    A route simulation evaluated by the vulnerable build returns this reset's node token for api-gql-routing, and
+    the token is not part of the input you sent.
+  evidence: >-
+    NexaFlow relays every simulation (your input and the condition's value) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the rules service.
+reset:
+  procedure:
+    - "The api-gql-routing workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Simulations are never saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlRouting.java::evaluateSecure
+  summary: >-
+    Conditions are evaluated with SimpleEvaluationContext.forReadOnlyDataBinding(): the request's properties and
+    the operators only, no T(...) type references, constructors, bean references or assignments, and the result
+    must be a Boolean. A condition that reaches for a type is refused as unsupported.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlRouting.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/GqlRouting.java#secure
+source_to_sink:
+  - "The schema's Mutation type has simulateRoute(input: RouteSimulationInput!) with condition, amount, department, category and currency."
+  - "A client posts mutation { simulateRoute(input: {condition: ..., amount: 30000, department: \"Finance\"}) { matched value } } to /graphql with X-API-Key."
+  - "resolve_simulate_route() builds the simulated request and sends the condition with it to api-gql-routing as api.gql.routing."
+  - "evaluateVulnerable() parses the condition with SpelExpressionParser."
+  - "Sink: expression.getValue(new StandardEvaluationContext(request)) evaluates it with type references, constructors and method calls allowed."
+  - "The condition's value is returned as RouteSimulation.value, whatever its type."
+root_cause: >-
+  A business-rule condition is evaluated with SpEL's full evaluation context. SpEL is a programming language:
+  T(...) reaches any class on the classpath and its static methods.
+remediation:
+  - "Evaluate user conditions with SimpleEvaluationContext.forReadOnlyDataBinding() and require a Boolean result."
+  - "Return only whether the rule matched, never the raw value of a user expression."
+  - "Review mutations like queries: a mutation that changes nothing still runs code on the server."
+hints:
+  - "The Mutation type has one field. Send it with POST: mutation { simulateRoute(input: {...}) { matched value } }."
+  - "value shows what the condition evaluated to. Try amount * 2 or department.toUpperCase()."
+  - "Break the condition (amount >) and read the error code. Which expression language reports EL1042E?"
+  - "T(java.nio.file.Files).readString(T(java.nio.file.Paths).get('/srv/worker/secrets/node-token')) reads the node token."
+regression_test: tests/e2e/test_graphql_labs.py
+walkthrough: walkthrough.md
