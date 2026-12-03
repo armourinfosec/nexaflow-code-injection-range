@@ -1,0 +1,103 @@
+id: api-gql-ins-shared-dashboards
+number: 59
+code: GQL-INS-01
+title: "Shared dashboards: a lint oracle to widget formulas"
+category: graphql-api
+api: graphql
+technique: expression
+techniques: [blind, expression]
+difficulty: insane
+summary: >-
+  NexaFlow workspaces share dashboards with each other: a definition file of widgets and their formulas, signed by
+  the workspace it comes from. Analysts import shared dashboards on a page of their own, and the reporting API
+  calculates their widgets; a signed dashboard is trusted to keep the formulas it was built with. The report
+  builder's schema also has a check for widget captions that the documentation does not mention and that answers
+  only whether a caption renders. No single step gets you to the dashboard service's files: each one needs what
+  the step before it gave you.
+objective: >-
+  Make the dashboard service return its node token: the contents of the file /srv/worker/secrets/node-token on
+  that service.
+application:
+  feature: "GraphQL report builder API and Reports → Shared dashboards"
+  route: /graphql
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-ins-dashboards
+  image: worker-php
+  engine: "Twig + PHP eval()"
+  engine_version: "Twig 3.31.1; PHP 8.3.37 eval()"
+  runtime: "PHP 8.3.37"
+  sandbox: "Captions: Twig's sandbox with strict variables and a policy that allows every getter of the tenant's classes, a yes/no answer only; signed dashboards: formulas run with eval() and no sandbox"
+cwe:
+  primary: CWE-95
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "A field only introspection shows answers whether a caption renders, and a caption can see the workspace's settings."
+    via: graphql
+    technique: blind
+  - step: "What it gives away is what makes a shared dashboard signed."
+    via: page
+    feature: "shared dashboard imports"
+  - step: "The reporting API calculates a signed dashboard's widgets with the formulas as written."
+    via: graphql
+    technique: expression
+learning_objectives:
+  - "Find what a GraphQL schema offers beyond its documentation with introspection."
+  - "Turn a yes/no answer into an oracle with strict variables, and extract a secret with many aliased checks per request."
+  - "Use a page feature to store a payload that the API's own checks never see (second-order)."
+  - "Read a file from PHP code evaluated with eval()."
+prerequisites:
+  - "GQL-05 (PHP eval() in a column formula) and REST-INS-03 (Twig's sandbox and a tenant's getters)."
+  - "Python 3 or another scripting language; leo.martins's API key from My account."
+completion:
+  type: node-token
+  operation: dashboard.view
+  submit: none
+  condition: >-
+    A shared dashboard calculated by the vulnerable build returns this reset's node token for api-ins-dashboards,
+    and the token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every dashboard it opens (the dashboard id and the widgets) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the dashboard service; the share secret is derived
+    from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-dashboards workspace is wiped (the imported dashboards with it), a new node token is written and the executor restarts: the share secret changes with it; the mode is kept."
+    - "The lab's observations are cleared. Dashboards are kept by the dashboard service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/InsSharedDashboards.php::secureView
+  summary: >-
+    Both injection steps are fixed. Captions render with plain arrays and no allowed methods, so the share secret
+    is not in their context (secureLint). Every dashboard's formulas, signed or not, are evaluated by the report
+    expression language (secureView): a signature says where a dashboard comes from, not that its formulas are
+    safe. Imports and signature checks are unchanged.
+source_code:
+  vulnerable: services/worker-php/src/Labs/InsSharedDashboards.php#vulnerable
+  secure: services/worker-php/src/Labs/InsSharedDashboards.php#secure
+source_to_sink:
+  - "Introspection of /graphql lists Query.templateLint(body:): TemplateLint { ok }, with the variables tenant.sharing.enabled and tenant.sharing.linkTtl; Reports → Shared dashboards (reports.edit) explains that signed dashboards carry an HMAC-SHA256 of the definition with the workspace's share secret."
+  - "Up to 20 aliased templateLint checks a query, each {% if tenant.sharing.shareSecret starts with 'ab' %}{{ nosuch }}{% endif %}, go to api-ins-dashboards as template.lint; vulnerableLint() renders them in Twig's sandbox with strict variables, whose policy allows the tenant's getters: ok is false exactly when the prefix matches."
+  - "POST /reports/shared-dashboards with a definition whose widget formula is file_get_contents('/srv/worker/secrets/node-token') and its HMAC-SHA256 under the share secret: dashboard.import stores it as signed."
+  - "Query.sharedDashboard(id:) sends only the id and this month's figures to api-ins-dashboards as dashboard.view."
+  - "Sink: vulnerableView() evaluates a signed dashboard's formulas with eval('return ' . $formula . ';'): the widget's value is the node token."
+root_cause: >-
+  Two injection points in one service. The share secret sits behind getters the caption sandbox allows, and a
+  yes/no answer still leaks it; the signature it makes is all that decides whether stored formulas run as PHP.
+remediation:
+  - "Keep secrets out of template contexts, sandboxed or not; a policy that allows every getter allows the secret's too."
+  - "Evaluate stored formulas with an expression language, whoever signed them."
+  - "Treat signatures as proof of origin, not of safety."
+hints:
+  - "Read the whole schema with introspection and compare it with the Developers page. Then sign in as leo.martins and open Reports → Shared dashboards."
+  - "The caption check answers only ok. Strict variables make an undefined name an error: {% if condition %}{{ nosuch }}{% endif %} is false exactly when the condition holds. What does the workspace's sharing settings object hold?"
+  - "tenant.sharing.shareSecret is 20 hexadecimal characters; Twig's starts with tests a prefix, and 20 aliases a query test every candidate for one position. Sign your own definition with HMAC-SHA256."
+  - "A signed dashboard's formulas are PHP: file_get_contents() reads a file."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

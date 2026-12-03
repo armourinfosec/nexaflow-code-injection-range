@@ -21,6 +21,8 @@ public final class Labs {
         MODULES.put("VhRoutingRules", VhRoutingRules::new);
         MODULES.put("InsCountersigned", InsCountersigned::new);
         MODULES.put("InsApprovalBridge", InsApprovalBridge::new);
+        MODULES.put("VhLayoutSyntax", VhLayoutSyntax::new);
+        MODULES.put("InsDelegatedRouting", InsDelegatedRouting::new);
     }
 
     private Labs() {}

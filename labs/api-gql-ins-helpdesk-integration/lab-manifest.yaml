@@ -1,0 +1,102 @@
+id: api-gql-ins-helpdesk-integration
+number: 60
+code: GQL-INS-02
+title: "Helpdesk integration: a signature preview to a trusted template"
+category: graphql-api
+api: graphql
+technique: advanced
+techniques: [context, advanced]
+difficulty: insane
+summary: >-
+  NexaFlow is connected to the Brightdesk helpdesk. Support agents preview the signature the helpdesk adds under
+  their replies on a page of their own, and Brightdesk keeps the workspace's reply templates in sync through the
+  report builder's GraphQL API. The integration authenticates with a token of its own, and with it the API shows
+  Brightdesk a schema nobody else sees: templates written by the integration are trusted. No single step gets you
+  to the helpdesk service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the helpdesk service return its node token: the contents of the file /srv/worker/secrets/node-token on that
+  service.
+application:
+  feature: "Support → Agent signature and the GraphQL report builder API"
+  route: /graphql
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-ins-helpdesk
+  image: worker-python
+  engine: "Django Templates + Jinja2"
+  engine_version: "Django 5.2.19; Jinja2 3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "Signatures: Django templates with the helpdesk connection in the context; reply templates from the integration: a plain Jinja2 Environment, no sandbox"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200, CWE-94]
+chain:
+  - step: "A page only support agents see previews signatures with more than the agent's details."
+    via: page
+    technique: context
+  - step: "What it gives away opens a schema only the integration sees, where templates can be stored."
+    via: graphql
+    feature: "an integration-only schema"
+  - step: "Templates the integration stored are rendered as trusted."
+    via: graphql
+    technique: advanced
+learning_objectives:
+  - "Read an object's attributes from a Django template context."
+  - "Use a request header to unlock a GraphQL schema that introspection only shows with it."
+  - "Store a payload through one GraphQL operation and trigger it through another (second-order)."
+  - "Escape an unsandboxed Jinja2 environment through a global function to read a file."
+prerequisites:
+  - "REST-INS-01 (a Django preview that leaks a client secret) and GQL-01 (Jinja2 found by introspection)."
+  - "curl or Python; aisha.khan's API key from My account."
+completion:
+  type: node-token
+  operation: reply_template.preview
+  submit: none
+  condition: >-
+    A reply template preview rendered by the vulnerable build returns this reset's node token for
+    api-ins-helpdesk, and the token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every reply template preview (the template id, the ticket and the result) to the validator,
+    which looks for this reset's node token. The token exists only in a file on the helpdesk service; the
+    integration token is derived from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-helpdesk workspace is wiped (the stored reply templates with it), a new node token is written and the executor restarts: the integration token changes with it; the mode is kept."
+    - "The lab's observations are cleared. Reply templates are kept by the helpdesk service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_ins_helpdesk.py::secure_template_preview
+  summary: >-
+    Both injection steps are fixed. Signatures render with plain display data (the helpdesk's name, portal and
+    status, and the connection's client id), so the integration's token is not in the context
+    (secure_signature_preview). Reply templates render
+    in an ImmutableSandboxedEnvironment whoever stored them (secure_template_preview): a valid token proves which
+    system wrote a template, not that it is safe. The token check and the integration schema are unchanged.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_ins_helpdesk.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_ins_helpdesk.py#secure
+source_to_sink:
+  - "Support → Agent signature (support.edit) previews the signature through api-ins-helpdesk as helpdesk.signature_preview; vulnerable_signature_preview() renders it with Django's Engine and a Helpdesk object whose integration holds client_token: {{ helpdesk.integration.client_token }} prints it."
+  - "The page says the helpdesk calls POST /graphql with an API key and the X-Integration-Token header. gql/workspace.py schema_for() checks the token with helpdesk.token_check and answers with the integration schema: introspection now lists replyTemplates, replyTemplatePreview(id:, ticket:) and Mutation.upsertReplyTemplate(input:)."
+  - "upsertReplyTemplate stores {{ lipsum.__globals__['__builtins__']['open']('/srv/worker/secrets/node-token').read() }} through reply_template.upsert; NexaFlow does not read templates."
+  - "Sink: replyTemplatePreview(id:) sends only the id and a sample ticket as reply_template.preview; vulnerable_template_preview() renders the stored body in a plain jinja2.Environment and returns the node token."
+root_cause: >-
+  Two injection points in one service. The signature preview's context carries the integration's token, and the
+  token is all that decides whether a stored reply template is rendered without a sandbox.
+remediation:
+  - "Give templates a view model with only display values; keep credentials out of every context."
+  - "Render every stored template in a sandbox, whoever stored it."
+  - "Treat an integration's credentials as proof of origin, not of safety."
+hints:
+  - "Sign in as aisha.khan and open Support → Agent signature. The help lists helpdesk.integration.client_id: what else would the connection hold?"
+  - "{{ helpdesk.integration.client_token }} is the token the page says Brightdesk sends in X-Integration-Token. Introspect /graphql again with that header."
+  - "The integration can store reply templates and preview them for a ticket. Preview one with {{ 7*7 }} first."
+  - "Integration templates render with Jinja2 and no sandbox: lipsum.__globals__ leads to the builtins and open()."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

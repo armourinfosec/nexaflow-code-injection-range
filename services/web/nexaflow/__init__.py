@@ -36,14 +36,15 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.config.setdefault("_LAB_PASSWORDS_SET", False)
 
     from . import api, gql, soap
-    from .views import (admin, approval_integrations, approvals, auth as auth_views, automation_imports,
-                        contract_layouts, customers, developers, documents, dunning, export_templates, internal,
-                        invoices, main, mail, partner_portal, partner_triggers, pricing, rate_cards, reports, support,
-                        workflows)
+    from .views import (admin, agent_signature, approval_delegation, approval_integrations, approvals,
+                        auth as auth_views, automation_imports, contract_layouts, customers, developers, documents,
+                        dunning, export_templates, internal, invoices, main, mail, partner_portal, partner_triggers,
+                        pricing, rate_cards, reports, shared_dashboards, support, workflows)
 
     for module in (auth_views, main, customers, invoices, documents, mail, reports, workflows, approvals, pricing,
                    support, admin, developers, internal, partner_portal, export_templates, dunning, automation_imports,
-                   contract_layouts, approval_integrations, rate_cards, partner_triggers):
+                   contract_layouts, approval_integrations, rate_cards, partner_triggers, shared_dashboards,
+                   agent_signature, approval_delegation):
         app.register_blueprint(module.bp)
     api.register(app)
     soap.register(app)

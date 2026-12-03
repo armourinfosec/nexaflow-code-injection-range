@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Approval delegation{% endblock %}
+{% block header %}{{ page_head("Approval delegation", crumbs=[("Approvals", url_for('approvals.index'))], sub="Act for an approver who is away. The approvals desk issues a delegate code for each delegation.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card" id="delegation-status"><div class="card-head"><h2>Your delegation</h2></div>
+      {% if delegated is none %}{{ alert('error', 'The delegation service is temporarily unavailable.') }}
+      {% elif delegated %}<p><span class="pill pill-ok">Active</span> You act for the approver until the delegation expires. The legacy routing simulator is available to your account.</p>
+      {% else %}<p class="muted">Your account holds no delegation.</p>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Accept a delegation</h2></div>
+      <form class="form" method="post" action="{{ url_for('approval_delegation.accept') }}" id="delegation-form">{{ csrf() }}
+        <label>Delegate code<input name="code" class="mono" maxlength="16" required value="{{ form.get('code', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('check') }} Accept</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Delegations</h3>
+    <p class="small">The approvals desk prints the delegate code (16 characters) on the delegation notice it sends. A delegation lasts 8 hours.</p>
+    <p class="small">While a delegation is active, approval documents show who acts for the approver: <code>${approval.delegation.delegate}</code> until <code>${approval.delegation.expires}</code>.</p>
+    <p class="small">Delegated approvers can also check workflows created before 2024 with the legacy routing simulator in the report builder API.</p></aside>
+</div>
+{% endblock %}

@@ -451,7 +451,7 @@ def test_get_queries_and_post_only_mutations():
     assert r.status_code == 405 and error(r)[0] == "METHOD_NOT_ALLOWED" and r.headers["Allow"] == "POST"
 
 
-# ----------------------------------------------------------------------------- all 25 API labs
+# ----------------------------------------------------------------------------- every API lab
 ENGINES = {"Jinja2": "Jinja2", "Django Templates": "Django Templates", "Twig": "Twig", "FreeMarker": "FreeMarker",
            "Python eval()": "Python", "node:vm": "JavaScript", "PHP eval()": "PHP", "SpEL": "Java SpEL"}
 
@@ -463,7 +463,7 @@ def _engine(name: str) -> str:
 def test_api_labs_cover_every_technique_and_engine():
     api_labs = {lab_id: m for lab_id, m in manifests().items() if m["category"] in ("rest-api", "soap-api",
                                                                                      "graphql-api")}
-    assert len(api_labs) == 41
+    assert len(api_labs) == 49
     assert {m["technique"] for m in api_labs.values()} == {"advanced", "basic", "blind", "context", "expression",
                                                             "scripting"}
     assert {_engine(m["execution"]["engine"]) for m in api_labs.values()} == set(ENGINES.values())
@@ -473,15 +473,17 @@ def test_api_labs_cover_every_technique_and_engine():
                                      + [f"REST-INS-{n:02d}" for n in range(1, 5)]),
                       "soap": sorted([f"SOAP-{n:02d}" for n in range(1, 9)] + [f"SOAP-VH-{n:02d}" for n in range(1, 5)]
                                      + [f"SOAP-INS-{n:02d}" for n in range(1, 5)]),
-                      "graphql": [f"GQL-{n:02d}" for n in range(1, 9)]}
+                      "graphql": sorted([f"GQL-{n:02d}" for n in range(1, 9)] + [f"GQL-VH-{n:02d}" for n in range(1, 5)]
+                                        + [f"GQL-INS-{n:02d}" for n in range(1, 5)])}
     levels = {(m["api"], m["difficulty"]) for m in api_labs.values()}
     counts = {key: sum(1 for m in api_labs.values() if (m["api"], m["difficulty"]) == key) for key in levels}
     assert counts == {("rest", "beginner"): 3, ("rest", "intermediate"): 3, ("rest", "advanced"): 3,
                       ("rest", "very-hard"): 4, ("rest", "insane"): 4,
                       ("soap", "beginner"): 3, ("soap", "intermediate"): 3, ("soap", "advanced"): 2,
                       ("soap", "very-hard"): 4, ("soap", "insane"): 4,
-                      ("graphql", "beginner"): 2, ("graphql", "intermediate"): 3, ("graphql", "advanced"): 3}
+                      ("graphql", "beginner"): 2, ("graphql", "intermediate"): 3, ("graphql", "advanced"): 3,
+                      ("graphql", "very-hard"): 4, ("graphql", "insane"): 4}
     gql = [m for m in api_labs.values() if m["api"] == "graphql"]
     assert all(m["application"]["entry_point"].startswith("/graphql") for m in gql)
     assert all(m["execution"]["worker"].startswith("api-gql-") and m["completion"]["operation"].startswith("api.gql.")
-               for m in gql)
+               for m in gql if m["difficulty"] not in ("very-hard", "insane"))

@@ -37,7 +37,9 @@ WORKERS = ["render-invoice", "render-mail", "render-reports", "render-notify", "
            "api-gql-routing", "api-gql-transform", "api-vh-dialect", "api-vh-dry-run", "api-vh-routing",
            "api-vh-automation", "api-ins-pricing", "api-ins-exports", "api-ins-ledger", "api-ins-automation",
            "api-vh-cover-note", "api-vh-footer", "api-vh-digest", "api-vh-rating", "api-ins-contracts",
-           "api-ins-bridge", "api-ins-rate-cards", "api-ins-triggers"]
+           "api-ins-bridge", "api-ins-rate-cards", "api-ins-triggers", "api-vh-layout", "api-vh-deliverability",
+           "api-vh-email-blocks", "api-vh-themes", "api-ins-dashboards", "api-ins-helpdesk", "api-ins-inbound",
+           "api-ins-delegation"]
 
 TOKEN_RE = re.compile(r"\b[0-9a-f]{32}\b")
 ERP_KEY_RE = re.compile(r"\berp-[0-9a-f]{24}\b")

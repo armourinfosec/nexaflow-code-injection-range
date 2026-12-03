@@ -133,9 +133,9 @@ def test_real_manifests_load_when_present():
     for candidate in (Path("/srv/labs"), HERE.parent.parent.parent / "labs"):
         if candidate.is_dir() and list(candidate.glob("*/lab-manifest.yaml")):
             labs = load_labs(candidate)
-            assert len(labs) == 54
-            assert [lab.number for lab in labs] == list(range(1, 55))
-            assert len({lab.worker for lab in labs}) == 54
+            assert len(labs) == 62
+            assert [lab.number for lab in labs] == list(range(1, 63))
+            assert len({lab.worker for lab in labs}) == 62
             rest = [lab for lab in labs if re.fullmatch(r"REST-\d{2}", lab.code)]
             assert [lab.code for lab in rest] == [f"REST-{n:02d}" for n in range(1, 10)]
             assert {lab.completion_type for lab in rest} == {"designated-value", "context-disclosure",
@@ -174,12 +174,27 @@ def test_real_manifests_load_when_present():
                 "api-ins-bridge", "api-ins-rate-cards", "api-ins-triggers"]
             assert all(lab.web_datasets == () for lab in hard_soap)
             assert len(soap) + len(hard_soap) == len([lab for lab in labs if lab.code.startswith("SOAP-")])
-            gql = [lab for lab in labs if lab.code.startswith("GQL-")]
+            gql = [lab for lab in labs if re.fullmatch(r"GQL-\d{2}", lab.code)]
             assert [lab.code for lab in gql] == [f"GQL-{n:02d}" for n in range(1, 9)]
             assert {lab.completion_type for lab in gql} == {"designated-value", "context-disclosure",
                                                             "submitted-secret", "node-token"}
             assert all(lab.operation.startswith("api.gql.") and lab.worker.startswith("api-gql-") for lab in gql)
             assert all(lab.web_datasets == () for lab in gql)
+            # PLAN.md section 11: the Very Hard and Insane GraphQL labs, numbers 55-62, existing completion types only.
+            hard_gql = [lab for lab in labs if re.fullmatch(r"GQL-(VH|INS)-\d{2}", lab.code)]
+            assert [(lab.number, lab.code) for lab in hard_gql] == (
+                [(54 + n, f"GQL-VH-{n:02d}") for n in range(1, 5)] + [(58 + n, f"GQL-INS-{n:02d}") for n in range(1, 5)])
+            assert [(lab.completion_type, lab.submit) for lab in hard_gql] == (
+                [("designated-value", "none"), ("submitted-secret", "secret"), ("context-disclosure", "none"),
+                 ("node-token", "none")] + [("node-token", "none")] * 4)
+            assert [lab.operation for lab in hard_gql] == [
+                "layout_preview.render", "deliverability.check", "email_block.preview", "theme.preview",
+                "dashboard.view", "reply_template.preview", "inbound_event.replay", "legacy_route.simulate"]
+            assert [lab.worker for lab in hard_gql] == [
+                "api-vh-layout", "api-vh-deliverability", "api-vh-email-blocks", "api-vh-themes", "api-ins-dashboards",
+                "api-ins-helpdesk", "api-ins-inbound", "api-ins-delegation"]
+            assert all(lab.web_datasets == () for lab in hard_gql)
+            assert len(gql) + len(hard_gql) == len([lab for lab in labs if lab.code.startswith("GQL-")])
             return
     pytest.skip("real lab manifests not present in this build")
 

@@ -9,7 +9,7 @@
 # Isolation model (docs/execution-isolation.md, docs/security-model.md):
 #   * Only `gateway` publishes ports: on 127.0.0.1 by default, or on the one address given to
 #     `./nexaflow up <address>` for that run (BIND_ADDRESS).
-#   * User-supplied templates and expressions are evaluated only inside the 54 lab workers
+#   * User-supplied templates and expressions are evaluated only inside the 62 lab workers
 #     (render-*, rules-*, calc-reports, automation-runner, api-*): one container per lab, uid 10001,
 #     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
 #     tmpfs only, no volumes, no bind mounts, no Docker socket.
@@ -92,6 +92,14 @@ x-worker-keys: &worker-keys
   WORKER_KEY_API_INS_BRIDGE: ${WORKER_KEY_API_INS_BRIDGE:-nexaflow-local-wk-api-ins-bridge}
   WORKER_KEY_API_INS_RATE_CARDS: ${WORKER_KEY_API_INS_RATE_CARDS:-nexaflow-local-wk-api-ins-rate-cards}
   WORKER_KEY_API_INS_TRIGGERS: ${WORKER_KEY_API_INS_TRIGGERS:-nexaflow-local-wk-api-ins-triggers}
+  WORKER_KEY_API_VH_LAYOUT: ${WORKER_KEY_API_VH_LAYOUT:-nexaflow-local-wk-api-vh-layout}
+  WORKER_KEY_API_VH_DELIVERABILITY: ${WORKER_KEY_API_VH_DELIVERABILITY:-nexaflow-local-wk-api-vh-deliverability}
+  WORKER_KEY_API_VH_EMAIL_BLOCKS: ${WORKER_KEY_API_VH_EMAIL_BLOCKS:-nexaflow-local-wk-api-vh-email-blocks}
+  WORKER_KEY_API_VH_THEMES: ${WORKER_KEY_API_VH_THEMES:-nexaflow-local-wk-api-vh-themes}
+  WORKER_KEY_API_INS_DASHBOARDS: ${WORKER_KEY_API_INS_DASHBOARDS:-nexaflow-local-wk-api-ins-dashboards}
+  WORKER_KEY_API_INS_HELPDESK: ${WORKER_KEY_API_INS_HELPDESK:-nexaflow-local-wk-api-ins-helpdesk}
+  WORKER_KEY_API_INS_INBOUND: ${WORKER_KEY_API_INS_INBOUND:-nexaflow-local-wk-api-ins-inbound}
+  WORKER_KEY_API_INS_DELEGATION: ${WORKER_KEY_API_INS_DELEGATION:-nexaflow-local-wk-api-ins-delegation}
 
 # One isolated execution environment per lab.
 x-worker: &worker
@@ -621,6 +629,54 @@ services:
     pull_policy: never
     hostname: api-ins-triggers
     environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_TRIGGERS:-nexaflow-local-wk-api-ins-triggers}", WORKER_NAME: api-ins-triggers, LAB_MODULE: ins_partner_triggers, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-layout: # GQL-VH-01 api-gql-vh-square-syntax   FreeMarker, square-bracket syntax
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-vh-layout
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_LAYOUT:-nexaflow-local-wk-api-vh-layout}", WORKER_NAME: api-vh-layout, LAB_MODULE: VhLayoutSyntax, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-deliverability: # GQL-VH-02 api-gql-vh-batched-oracle   Django, blind
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-vh-deliverability
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_DELIVERABILITY:-nexaflow-local-wk-api-vh-deliverability}", WORKER_NAME: api-vh-deliverability, LAB_MODULE: api_vh_deliverability, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-email-blocks: # GQL-VH-03 api-gql-vh-literal-escapes   Twig
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-vh-email-blocks
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_EMAIL_BLOCKS:-nexaflow-local-wk-api-vh-email-blocks}", WORKER_NAME: api-vh-email-blocks, LAB_MODULE: VhEmailBlocks, WORKER_STATE_DIR: /srv/worker }
+
+  api-vh-themes: # GQL-VH-04 api-gql-vh-theme-snippets   Jinja2 sandbox + Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-vh-themes
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_VH_THEMES:-nexaflow-local-wk-api-vh-themes}", WORKER_NAME: api-vh-themes, LAB_MODULE: api_vh_themes, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-dashboards: # GQL-INS-01 api-gql-ins-shared-dashboards   Twig + PHP eval
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-ins-dashboards
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_DASHBOARDS:-nexaflow-local-wk-api-ins-dashboards}", WORKER_NAME: api-ins-dashboards, LAB_MODULE: InsSharedDashboards, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-helpdesk: # GQL-INS-02 api-gql-ins-helpdesk-integration   Django + Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-ins-helpdesk
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_HELPDESK:-nexaflow-local-wk-api-ins-helpdesk}", WORKER_NAME: api-ins-helpdesk, LAB_MODULE: api_ins_helpdesk, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-inbound: # GQL-INS-03 api-gql-ins-inbound-events   Node vm
+    <<: *node-worker
+    pull_policy: never
+    hostname: api-ins-inbound
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_INBOUND:-nexaflow-local-wk-api-ins-inbound}", WORKER_NAME: api-ins-inbound, LAB_MODULE: ins_inbound_events, WORKER_STATE_DIR: /srv/worker }
+
+  api-ins-delegation: # GQL-INS-04 api-gql-ins-delegated-routing   FreeMarker + SpEL
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-ins-delegation
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INS_DELEGATION:-nexaflow-local-wk-api-ins-delegation}", WORKER_NAME: api-ins-delegation, LAB_MODULE: InsDelegatedRouting, WORKER_STATE_DIR: /srv/worker }
 
   # ------------------------------------------------------------------ tests (profile "test")
   web-tests:

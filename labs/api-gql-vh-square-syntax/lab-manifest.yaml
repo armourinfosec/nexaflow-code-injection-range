@@ -1,0 +1,90 @@
+id: api-gql-vh-square-syntax
+number: 55
+code: GQL-VH-01
+title: "Layout preview: an enum that changes the syntax"
+category: graphql-api
+api: graphql
+technique: basic
+techniques: [basic]
+difficulty: very-hard
+summary: >-
+  The document designer previews customer layouts through the report builder's GraphQL API: merge fields in
+  braces are filled in with a customer's details. The document service turns the layout into a template and
+  renders all of it, so the layout language itself would work in a preview, if it ever got there. The designer's
+  request rules read every string a request carries, after GraphQL has decoded it and after Unicode
+  normalisation, refuse the layout language's markers and anything over 300 characters. Layouts from older
+  versions of the designer are still supported, and the schema says more about them than the documentation.
+objective: >-
+  Make a layout preview contain the product of the two numbers shown on this page, computed by the server: the
+  number itself must not be in anything you send.
+application:
+  feature: "GraphQL report builder API: document layout previews behind the designer's request rules"
+  route: /graphql
+  endpoint: POST /graphql
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-vh-layout
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "Request rules in front of the field (every decoded string and variable, NFKC, four layout-language markers, 300 characters); FreeMarker with the safer class resolver and ?api off, in the syntax the request names"
+cwe:
+  primary: CWE-1336
+  related: [CWE-184, CWE-697]
+learning_objectives:
+  - "Read a GraphQL schema completely with introspection: input types, enum values and their descriptions."
+  - "Fingerprint a template engine from the errors of a preview."
+  - "Switch a template engine to an alternative syntax that its request rules do not know, and compute a value with it."
+prerequisites:
+  - "GQL-06 (FreeMarker layouts three levels down) and SSTI-05 or REST-03 (FreeMarker basics)."
+  - "curl or Python; tom.becker's API key from My account."
+completion:
+  type: designated-value
+  operation: layout_preview.render
+  submit: none
+  condition: >-
+    A layout preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in none of the values you sent.
+  evidence: >-
+    NexaFlow relays every layout preview (the layout, its syntax and the result) to the validator, which looks for
+    the product in the preview and makes sure you did not send it.
+reset:
+  procedure:
+    - "New numbers are drawn and the api-vh-layout worker gets a new node token; the mode is kept."
+    - "The lab's observations are cleared. A preview saves nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhLayoutSyntax.java::renderSecure
+  summary: >-
+    No template engine runs on the layout. A strict merge-field renderer fills in {path} (and [=path] for older
+    layouts) with HTML-escaped values from the customer data and copies everything else as written; an unknown
+    field is an error. The syntax setting only chooses which merge-field spelling is filled in, so no request can
+    switch on a template language.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhLayoutSyntax.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/VhLayoutSyntax.java#secure
+source_to_sink:
+  - "Introspection of /graphql lists Query.layoutPreview(input: LayoutPreviewInput!) and the enum LayoutSyntax { STANDARD SQUARE_BRACKET }, whose description names the [=customer.name] spelling of 2019 layouts."
+  - "gql/workspace.py check_document() screens every decoded string literal and variable of a request that selects layoutPreview with the GQL-LP rules: NFKC, then ${, #{, <# and <@ refused (whitespace removed), 300 characters a value. [= passes."
+  - "resolve_layout_preview() sends the body, the syntax (square_bracket) and the customer, document, sender and org data to api-vh-layout as layout_preview.render."
+  - "Sink: VhLayoutSyntax.renderVulnerable() turns {path} into [=path], switches FreeMarker to square-bracket interpolation and tags, and renders the whole body: [= 4817 * 2903 ] is evaluated."
+root_cause: >-
+  The layout is compiled as a FreeMarker template instead of being treated as data with merge fields, and the
+  request chooses the template syntax. The request rules only know the default syntax's markers, so the other
+  syntax walks past them.
+remediation:
+  - "Fill merge fields with a dedicated renderer; never compile user layouts as templates."
+  - "Do not let a request choose parser settings, and filter (or better, parse) for every syntax the engine accepts."
+  - "Treat a denylist in front of a template engine as defence in depth, not as the fix."
+hints:
+  - "Read the schema with introspection, including input types and enum values with their descriptions: how did older versions of the designer write merge fields?"
+  - "Errors from a preview with an unknown merge field name the engine. Which of its settings change the delimiters?"
+  - "FreeMarker's square-bracket interpolation syntax evaluates [= expression ]: set the layout's syntax to SQUARE_BRACKET and put the arithmetic in the body."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

@@ -1,0 +1,86 @@
+id: api-gql-vh-literal-escapes
+number: 57
+code: GQL-VH-03
+title: "Email blocks: escapes the firewall does not decode"
+category: graphql-api
+api: graphql
+technique: context
+techniques: [context]
+difficulty: very-hard
+summary: >-
+  Campaign editors build emails from reusable blocks and preview each block with a contact's details through the
+  report builder's GraphQL API. Blocks are HTML with single-brace merge tags; the campaign service turns every
+  merge tag into a template expression and renders the block in a restricted template mode with the workspace's
+  settings in the context. The campaign editor's request rules read the query as it was sent and the variables as
+  JSON gives them, and refuse template delimiters and the words that lead to the workspace's connections.
+objective: >-
+  Make a block preview show the ERP integration key that the workspace's ERP connection uses.
+application:
+  feature: "GraphQL report builder API: campaign email block previews behind the campaign editor's request rules"
+  route: /graphql
+  endpoint: POST /graphql
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [elena.rossi]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-vh-email-blocks
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "Request rules on the raw query and the decoded variables; Twig's sandbox with a policy that allows if, for, set and common filters only"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200, CWE-180]
+learning_objectives:
+  - "Find out where in a request a filter looks, and where the value it checks is decoded later."
+  - "Use the GraphQL grammar's own string encoding to carry characters past a filter."
+  - "Read data from a template context that a restrictive sandbox still leaves visible."
+prerequisites:
+  - "GQL-02 (Twig behind a fragment) and SSTI-03 or GQL-04 (context disclosure)."
+  - "curl or Python; elena.rossi's API key from My account."
+completion:
+  type: context-disclosure
+  operation: email_block.preview
+  submit: none
+  condition: >-
+    A block preview rendered by the vulnerable build contains this reset's ERP integration key, and the key is not
+    part of any value you sent.
+  evidence: >-
+    NexaFlow relays every block preview (the decoded block and the result) to the validator, which looks for the
+    ERP key generated at the last reset. The key exists only in the campaign service's template context.
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the api-vh-email-blocks worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. A preview saves nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/VhEmailBlocks.php::securePreview
+  summary: >-
+    The block renders with a flattened view model: the tenant is its name, website and support address, and the
+    connections and their credentials are not in the context at all. Merge tags and the sandbox are unchanged;
+    what a template can reach no longer includes a secret.
+source_code:
+  vulnerable: services/worker-php/src/Labs/VhEmailBlocks.php#vulnerable
+  secure: services/worker-php/src/Labs/VhEmailBlocks.php#secure
+source_to_sink:
+  - "Introspection lists Query.emailBlockPreview(body:, contact:) for campaign editors (campaigns.edit)."
+  - "gql/workspace.py check_document() screens the query text as sent and the JSON-decoded variables with the GQL-EB rules: {{, {%, tenant, credentials and api_key, case-insensitive."
+  - "An inline string literal \"\\u007b\\u007b \\u0074enant.connectors.erp.\\u0063redentials.api\\u005fkey }}\" contains none of them; graphql-core's parser decodes the escapes afterwards, so resolve_email_block_preview() receives the decoded block and sends it to api-vh-email-blocks as email_block.preview."
+  - "Sink: VhEmailBlocks::vulnerablePreview() renders the block with Twig and the sandbox; the tenant in the context is an array that holds connectors.erp.credentials.api_key, and array access is not restricted by the policy."
+root_cause: >-
+  The template context carries a secret, and the only thing between a request and it is a filter that reads the
+  request before GraphQL decodes it. A sandbox limits what a template can call, not what data it can read.
+remediation:
+  - "Give templates a view model with only the values they need; keep credentials out of every context."
+  - "Filter values where they are used (after decoding), or better, do not rely on filters in front of templates."
+  - "Treat GraphQL string literals as encoded data, like JSON."
+hints:
+  - "Which parts of the request do the request rules read? Try the same block once as a variable and once inline in the query."
+  - "A GraphQL string literal can spell any character as \\uXXXX, and the parser decodes it, not the request rules."
+  - "Twig's sandbox restricts calls, not array keys. The block's context holds the workspace: try tenant.name, then its connectors."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

@@ -29,4 +29,7 @@ LAB_MODULES = (
     "api_vh_footer",
     "api_vh_rating",
     "api_ins_rate_cards",
+    "api_vh_deliverability",
+    "api_vh_themes",
+    "api_ins_helpdesk",
 )

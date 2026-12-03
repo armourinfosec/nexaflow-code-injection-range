@@ -49,8 +49,8 @@ This is the isolation working. In SSTI-05 a delay must finish **within** the bud
 * SSTI-02 also needs the engine named in **Check your solution**. SSTI-04 needs the extracted password
   submitted there.
 * CI-05 counts only runs triggered by a payment (an event), not by anything else.
-* REST-05, SOAP-04, GQL-03 and REST-VH-02 need the extracted password submitted in **Check your solution**, like
-  SSTI-04.
+* REST-05, SOAP-04, GQL-03, REST-VH-02, SOAP-VH-03 and GQL-VH-02 need the extracted password submitted in **Check
+  your solution**, like SSTI-04.
 * After `./nexaflow reset <lab-id>` the operands, secrets and node token change, and so do the credentials and
   keys the Insane labs' services derive from the node token: start the chain again from its first step.
 
@@ -90,10 +90,16 @@ GraphQL errors are in `errors`, with a code in `extensions.code`:
   errors name the type and often suggest the field or argument you meant. `/graphql/partner` does not answer
   introspection queries.
 * `OPERATION_RESOLUTION_FAILURE`: a document with several operations needs `operationName`.
-* `QUERY_TOO_COMPLEX`: a request may be 20,000 characters, 8 levels of nesting and 250 fields at most.
+* `QUERY_TOO_COMPLEX`: a request may be 20,000 characters, 8 levels of nesting and 250 fields at most. On
+  `/graphql/notifications` an operation may also use at most 5 aliases and cost at most 50, and a batch carries at
+  most 20 operations.
+* `403 REQUEST_BLOCKED`: a request rule refused a value; `extensions.rule` and the `X-Firewall-Rule` header name
+  the rule.
+* A field that introspection showed earlier is missing: some fields exist only for a request with the right
+  header, or while the account holds what they need. Introspect again with the same headers and account.
 * `FORBIDDEN` *Your role does not include access to this field.*: use the lab's account and that account's key.
-* `429 RATE_LIMITED`: requests that select `notificationDeliverable` are limited to 10 a minute per key; wait
-  for `Retry-After` seconds.
+* `429 RATE_LIMITED`: requests that select `notificationDeliverable`, and requests to `/graphql/notifications`
+  that select `deliverabilityCheck`, are limited to 10 a minute per key; wait for `Retry-After` seconds.
 
 ## The Academy shows a worker as offline
 

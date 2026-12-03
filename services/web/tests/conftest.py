@@ -245,6 +245,58 @@ class ServiceStub:
         if op == "trigger.fire":
             return {"id": params["id"], "name": "Brightline paid", "event": "invoice.paid", "verified": True,
                     "log": ["Payment received"], "actions": ["tag erp-paid"], "result": None}
+        # GraphQL workspace fields, the notifications API and the dashboard, helpdesk, inbound and delegation services
+        if op == "layout_preview.render":
+            return {"syntax": params["syntax"],
+                    "html": f'<div class="nf-layout-preview">{html.escape(params["body"])}</div>'}
+        if op == "deliverability.check":
+            return {"deliverable": "{% if false %}" not in params["body"]}
+        if op == "email_block.preview":
+            return {"html": f'<div class="nf-email-block">{html.escape(params["body"])}</div>'}
+        if op == "theme.preview":
+            return {"html": f"<main>{len(params['snippets'])} snippets</main>"}
+        if op == "template.lint":
+            return {"ok": "nosuch" not in params["body"]}
+        if op == "dashboard.list":
+            return {"dashboards": [{"id": "dsh_0b1d5e7a", "name": "Receivables overview", "signed": True,
+                                    "widgets": 5, "imported_by": "NexaFlow reporting",
+                                    "imported_at": "2026-11-02T08:00:00Z"}]}
+        if op == "dashboard.import":
+            return {"id": "dsh_5e6f7a8b", "name": params["name"], "signed": bool(params["signature"]), "widgets": 2}
+        if op == "dashboard.view":
+            return {"id": params["id"], "name": "Receivables overview", "signed": True,
+                    "widgets": [{"title": "Overdue share", "format": "percent", "value": 26.63}]}
+        if op == "helpdesk.signature_preview":
+            return {"html": f"<p>{html.escape(params['template'])}</p>"}
+        if op == "helpdesk.token_check":
+            return {"active": params["token"] == "hdi_" + "a" * 24, "client_id": "nexaflow-helpdesk",
+                    "scopes": ["reply_templates"]}
+        if op == "reply_template.list":
+            return {"templates": [{"id": "rt_1a2b3c4d", "key": "welcome", "name": "Welcome", "source": "integration",
+                                   "updated_by": "Brightdesk", "updated_at": "2026-11-20T09:00:00Z"}]}
+        if op == "reply_template.upsert":
+            return {"id": "rt_5e6f7a8b", "key": params["key"], "name": params["name"], "source": "integration",
+                    "updated_at": "2026-12-03T09:00:00Z"}
+        if op == "reply_template.preview":
+            return {"id": params["id"], "key": "welcome", "name": "Welcome",
+                    "text": f"Hi {params['ticket']['contact_first_name']}"}
+        if op == "automation.guard":
+            return {"value": True}
+        if op == "inbound_event.receive":
+            return {"id": "evt_1a2b3c4d", "event": "invoice.paid", "verified": True, "status": "accepted"}
+        if op == "inbound_event.list":
+            return {"events": []}
+        if op == "inbound_event.replay":
+            return {"id": params["id"], "source": "erp-sync", "event": "invoice.paid", "verified": True,
+                    "log": ["Payment received"], "actions": [{"type": "tag", "tag": "erp-synced"}], "result": None}
+        if op == "document_template.check":
+            return {"renders": True}
+        if op == "delegation.grant":
+            return {"granted": True, "account": params["account"], "scope": "legacy-routing", "expires_in": 28800}
+        if op == "delegation.status":
+            return {"delegated": False}
+        if op == "legacy_route.simulate":
+            return {"matched": True, "value": "true"}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):

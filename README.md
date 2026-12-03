@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 54 hands-on server-side template injection and code injection labs, 17 of them through its REST API, 16 through its SOAP services and 8 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 62 hands-on server-side template injection and code injection labs, 17 of them through its REST API, 16 through its SOAP services and 16 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -20,7 +20,7 @@ This range teaches you to find, exploit, understand and fix **server-side templa
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
 through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
 inside the normal workflows of a realistic enterprise product: 13 labs in its web pages, 17 in its REST API, 16 in
-its SOAP integration services and 8 in its GraphQL API, on five levels from Beginner to Insane.
+its SOAP integration services and 16 in its GraphQL API, on five levels from Beginner to Insane.
 
 | Interface | URL | Purpose |
 |---|---|---|
@@ -140,7 +140,7 @@ uses).
 
 ### GraphQL API
 
-Each GraphQL lab names its technique too.
+Each GraphQL lab names its technique too (an Insane lab names every technique its chain uses).
 
 | # | Code | Lab | Technique | Level | Engine / runtime | CWE |
 |---|---|---|---|---|---|---|
@@ -152,19 +152,31 @@ Each GraphQL lab names its technique too.
 | 36 | GQL-06 | Customer documents: an argument three levels down | Advanced SSTI | Advanced | FreeMarker | CWE-1336 |
 | 37 | GQL-07 | Approval routing: a SpEL condition through a mutation | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
 | 38 | GQL-08 | Automation preview: a custom scalar that takes more than a name | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+| 55 | GQL-VH-01 | Layout preview: an enum that changes the syntax | Basic SSTI | Very Hard | FreeMarker | CWE-1336 |
+| 56 | GQL-VH-02 | Deliverability: aliases capped, batches not | Blind SSTI | Very Hard | Django Templates | CWE-1336 |
+| 57 | GQL-VH-03 | Email blocks: escapes the firewall does not decode | Template context | Very Hard | Twig sandbox | CWE-1336 |
+| 58 | GQL-VH-04 | Theme preview: snippets that skip the sandbox | Advanced SSTI | Very Hard | Jinja2 sandbox, Jinja2 | CWE-1336 |
+| 59 | GQL-INS-01 | Shared dashboards: a lint oracle to widget formulas | Blind SSTI, Expression evaluation | Insane | Twig sandbox, PHP `eval` | CWE-95 |
+| 60 | GQL-INS-02 | Helpdesk integration: a signature preview to a trusted template | Template context, Advanced SSTI | Insane | Django Templates, Jinja2 | CWE-1336 |
+| 61 | GQL-INS-03 | Inbound events: a guard oracle to a replayed transform | Blind SSTI, Scripting interfaces | Insane | Node.js `vm` | CWE-94 |
+| 62 | GQL-INS-04 | Delegated routing: a layout check to a legacy route | Blind SSTI, Expression evaluation | Insane | FreeMarker, SpEL (Java) | CWE-917 |
 
-Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 8 Very Hard · 8 Insane (54 labs: 13 in NexaFlow's pages, 17
-in its REST API, 16 in its SOAP services, 8 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 12 Very Hard · 12 Insane (62 labs: 13 in NexaFlow's pages, 17
+in its REST API, 16 in its SOAP services, 16 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 ### Very Hard and Insane
 
 - **Very Hard**: one technique behind layered defences, as a hardened product has them: an API firewall or an
   XML gateway that normalises and screens every value, a second template dialect, an answer that is only a status
-  code or only a delay, a type allowlist or a hardened `vm` context. The way past them is the API itself: a header,
-  a retired version, another content type, a merge patch, the way a SOAP message is packaged or encoded.
+  code, a delay or a Boolean, a type allowlist, a partial sandbox or a hardened `vm` context. The way past them is
+  the API itself: a header, a retired version, another content type, a merge patch, the way a SOAP message is
+  packaged or encoded, an enum value, a batch of GraphQL operations, a string escape.
 - **Insane**: a chain of three or four steps, each needing what the one before it gave, across at least two
-  techniques, through the REST API or the SOAP services and NexaFlow's pages. Finding the way in is part of it, and
-  only the last step reveals the objective.
+  techniques, through the REST API, the SOAP services or the GraphQL API and NexaFlow's pages. Finding the way in
+  is part of it (a page only one role sees, a field only introspection shows, a schema that changes with a token
+  or a delegation), and only the last step reveals the objective.
+
+There are 24 of them: 4 Very Hard and 4 Insane labs in each API (REST 39–46, SOAP 47–54, GraphQL 55–62).
 
 Both are solvable the same way every time, without guessing or brute force. Each one's walkthrough ends with a
 reference solution script (`labs/<id>/solution.py`, Python 3 standard library) that solves it in seconds and stops
@@ -253,8 +265,9 @@ The GraphQL labs use the report builder's GraphQL API, also served by NexaFlow o
 
 | Endpoint | What | Introspection |
 |---|---|---|
-| `http://127.0.0.1:8580/graphql` | Customers, invoices, products, reports and datasets, search, notification checks, automation previews, and one mutation (approval route simulation) | On |
+| `http://127.0.0.1:8580/graphql` | Customers, invoices, products, reports and datasets, search, notification checks, automation previews, document layouts, themes, e-mail blocks, dashboards, approvals and automations, and a few mutations (approval route simulation, inbound event replay). The schema a request sees can depend on the account and on headers | On |
 | `http://127.0.0.1:8580/graphql/partner` | Report headers for partner portals; its schema ships with the partner onboarding pack | Off |
+| `http://127.0.0.1:8580/graphql/notifications` | Notification templates and delivery checks for bulk tools; also takes a JSON array of operations in one request | On |
 
 Queries are sent as JSON with `POST` (`{"query": …, "variables": …, "operationName": …}`) or as `GET` query
 parameters; mutations need `POST`. The same API key goes in the `X-API-Key` header (or `Authorization: Bearer`):
@@ -267,7 +280,9 @@ curl -s http://127.0.0.1:8580/graphql -H 'X-API-Key: <your key from /account>' -
 Errors follow the GraphQL format with a code in `extensions.code` (`UNAUTHENTICATED`, `FORBIDDEN`,
 `BAD_USER_INPUT`, `NOT_FOUND`, `GRAPHQL_VALIDATION_FAILED`, `RATE_LIMITED`, …). A request carries one operation of
 at most 20,000 characters, 8 levels of nesting and 250 fields, and the notification check is limited to 10
-requests a minute per key. Objects have global IDs (`node(id:)`). The resolvers only read NexaFlow's records and
+requests a minute per key. On `/graphql/notifications` an operation can use at most 5 aliases and cost at most 50,
+and requests with delivery checks are limited to 10 a minute per key. Some fields of `/graphql` are screened by
+request rules first, which answer `403` with the rule in `extensions.rule` and the `X-Firewall-Rule` header. Objects have global IDs (`node(id:)`). The resolvers only read NexaFlow's records and
 hand the arguments to the lab's worker, like the REST and SOAP handlers.
 
 **Completion is validated from observed behaviour, never by matching payload strings.** NexaFlow reports
@@ -292,7 +307,7 @@ Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue r
                           (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
                            published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
                            service)                                          ├─► rules-forms  automation-runner      (Node.js)
-                                                                             └─► api-* (the 17 REST, 16 SOAP and 8 GraphQL API labs, same four images)
+                                                                             └─► api-* (the 17 REST, 16 SOAP and 16 GraphQL API labs, same four images)
 ```
 
 - **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export, automation
@@ -322,13 +337,13 @@ This runs every suite against a separate, throwaway copy of the range and remove
 - the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
   starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
   counts every runner's results correctly;
-- the regression suites of the four worker images: 110 Python, 91 PHP, 120 Java and 59 Node.js tests. They
+- the regression suites of the four worker images: 129 Python, 98 PHP, 137 Java and 62 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (54, including the solve notification) and NexaFlow (227, including the REST API,
+- the validator (30), Academy (55, including the solve notification) and NexaFlow (285, including the REST API,
   the SOAP services and the GraphQL API) suites;
-- a host-side isolation inspection (957 checks across 60 containers);
-- 364 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+- a host-side isolation inspection (1093 checks across 68 containers);
+- 422 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
   every lab through the real NexaFlow routes, REST API, SOAP services and GraphQL API and confirm the validator
   marks it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
   working), run each Very Hard and Insane lab's solution script against both builds (and check that the patched
@@ -336,10 +351,11 @@ This runs every suite against a separate, throwaway copy of the range and remove
   isolation from inside the Python, Node.js, PHP and Java runtimes, check the API's keys, documents, XML parsing,
   method override, rate limits, batches and firewall, the SOAP services' WSDLs, versions, actions, faults,
   WS-Security, XML firewall, MTOM attachments and encodings, the GraphQL API's keys, introspection,
-  suggestions, limits and rate limit, and check that NexaFlow shows no training wording.
+  suggestions, limits, rate limits, batches, request rules and schema variants, and check that NexaFlow shows no
+  training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 2045 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 2344 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

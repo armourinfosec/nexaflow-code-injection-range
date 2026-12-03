@@ -95,11 +95,11 @@ def render(labs: list[dict]) -> str:
                "teaches: one of the six injection categories.\n")
     if counts["very-hard"] or counts["insane"]:
         out.append("A **Very Hard** lab is one technique behind layered defences: a filter or firewall to get "
-                   "around, an answer that is only a status code, a way in only a deprecated version or an "
-                   "alternative content type reaches. An **Insane** lab is a chain of at least three steps, each "
-                   "needing the result of the one before, across at least two techniques and through the API and "
-                   "the application's pages; finding the way in is part of it, and only the last step reveals the "
-                   "objective.\n")
+                   "around, an answer that is only a status code, a delay or a Boolean, a way in only a deprecated "
+                   "version, an alternative content type or encoding, an enum value or a batch of operations "
+                   "reaches. An **Insane** lab is a chain of at least three steps, each needing the result of the one "
+                   "before, across at least two techniques and through the API and the application's pages; finding "
+                   "the way in is part of it, and only the last step reveals the objective.\n")
     out.append("Completion is verified from what the server did (a value only it could compute, a secret it "
                "disclosed, a measured delay, or a value you extracted and submitted), never by matching the payload "
                "you typed.\n")

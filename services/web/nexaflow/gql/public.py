@@ -818,8 +818,9 @@ def _transform_literal(node, variables=None):
 
 
 # ============================================================================ the schema
-def build() -> object:
-    schema = build_schema(SDL)
+def build(extra_sdl: str = "", extra_resolvers: dict | None = None) -> object:
+    """The schema, optionally with type extensions (workspace.py) and their resolvers."""
+    schema = build_schema(SDL + extra_sdl)
     resolvers = {
         ("Query", "viewer"): resolve_viewer, ("Query", "node"): resolve_node, ("Query", "nodes"): resolve_nodes,
         ("Query", "customers"): resolve_customers, ("Query", "customer"): resolve_customer,
@@ -834,6 +835,7 @@ def build() -> object:
         ("Customer", "invoices"): resolve_customer_invoices, ("Customer", "documents"): resolve_customer_documents,
         ("Invoice", "customer"): resolve_invoice_customer, ("EmailTemplate", "preview"): resolve_template_preview,
         ("CustomerDocument", "preview"): resolve_document_preview,
+        **(extra_resolvers or {}),
     }
     for (type_name, field_name), fn in resolvers.items():
         schema.type_map[type_name].fields[field_name].resolve = fn

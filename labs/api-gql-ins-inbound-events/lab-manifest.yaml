@@ -1,0 +1,103 @@
+id: api-gql-ins-inbound-events
+number: 61
+code: GQL-INS-03
+title: "Inbound events: a guard oracle to a replayed transform"
+category: graphql-api
+api: graphql
+technique: scripting
+techniques: [blind, scripting]
+difficulty: insane
+summary: >-
+  The ERP sync pushes its events into NexaFlow: a signed request per event, with a transform script that shapes
+  the record before NexaFlow's automations see it. A verified event's transform is trusted, and operations staff
+  can replay an event from the report builder's GraphQL API. The schema still carries an older automation check
+  that has been retired from the documentation and from the default schema listing. No single step gets you to
+  the inbound event service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the inbound event service return its node token: the contents of the file /srv/worker/secrets/node-token on
+  that service.
+application:
+  feature: "GraphQL report builder API (automations) and the REST API's inbound events"
+  route: /graphql
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-ins-inbound
+  image: worker-node
+  engine: "node:vm (data-only context, then vm.runInNewContext)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per operation"
+  sandbox: "Guards: a null-prototype vm context with code generation off and the data created inside it, true or false only; verified events: vm.runInNewContext with the host's helper functions bound into the context"
+cwe:
+  primary: CWE-94
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "A retired field, listed only when you ask for retired fields, answers yes or no about an event, and it can see more than the event."
+    via: graphql
+    technique: blind
+  - step: "What it gives away is what makes an inbound event verified."
+    via: rest
+    feature: "signed inbound events"
+  - step: "Replaying a verified event runs its transform with the host's helpers."
+    via: graphql
+    technique: scripting
+learning_objectives:
+  - "List deprecated fields and arguments with introspection."
+  - "Turn a true/false answer into an oracle and extract a secret with many aliased checks per request."
+  - "Sign a webhook body with HMAC-SHA256 and have it accepted."
+  - "Escape node:vm through a function created in the host realm."
+prerequisites:
+  - "GQL-08 (node:vm behind a custom scalar) and REST-INS-04 (a data-only vm oracle and host-realm helpers)."
+  - "Python 3 or another scripting language; priya.raman's API key from My account."
+completion:
+  type: node-token
+  operation: inbound_event.replay
+  submit: none
+  condition: >-
+    An inbound event replayed by the vulnerable build returns this reset's node token for api-ins-inbound, and the
+    token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every replay (the event id and the result) to the validator, which looks for this reset's node
+    token. The token exists only in a file on the inbound event service; the signing secret is derived from it per
+    reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-inbound workspace is wiped (the received events with it), a new node token is written and the executor restarts: the signing secret changes with it; the mode is kept."
+    - "The lab's observations are cleared. Inbound events are kept by the inbound event service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/ins_inbound_events.js::secureReplay
+  summary: >-
+    Both injection steps are fixed. Guards are parsed by the automation rule language and can name only the event
+    and its record, so the connection's signing secret is out of reach (secureGuard). Transforms of every event,
+    verified or not, run as automation language statements without JavaScript (secureReplay): a signature proves
+    where an event comes from, not that its transform is safe. Signature checks and replays are unchanged.
+source_code:
+  vulnerable: services/worker-node/src/labs/ins_inbound_events.js#vulnerable
+  secure: services/worker-node/src/labs/ins_inbound_events.js#secure
+source_to_sink:
+  - "{ __type(name: \"Query\") { fields(includeDeprecated: true) { name isDeprecated args { name } } } } lists automationGuard(expression:, sample:): Boolean!, deprecated; its description names the variables event, record and inbound."
+  - "Aliased automationGuard checks such as inbound.signingSecret >= 'a3' go to api-ins-inbound as automation.guard; vulnerableGuard() evaluates them in a null-prototype vm context with code generation off whose data includes inbound (source, endpoint /api/v2/webhooks/inbound/erp-sync, signatureHeader X-NexaFlow-Signature, signingSecret)."
+  - "POST /api/v2/webhooks/inbound/erp-sync (no API key) with X-NexaFlow-Signature: sha256=<HMAC-SHA256 of the body> and a body whose transform reads the token: inbound_event.receive verifies it and stores the event."
+  - "Mutation.replayInboundEvent(id:) sends only the id as inbound_event.replay."
+  - "Sink: vulnerableReplay() runs the verified event's transform with vm.runInNewContext and the host's log and actions helpers: log.constructor.constructor('return process')() is the host's process, and the transform returns the node token."
+root_cause: >-
+  Two injection points in one service. The connection's signing secret is in the data a guard can read, and a
+  true/false answer still leaks it; the signature it makes is all that decides whether a transform runs as
+  JavaScript next to host functions.
+remediation:
+  - "Keep secrets out of what user expressions can read, even in a data-only context."
+  - "Run transforms of every event in the declarative automation language, verified or not."
+  - "Never bind host-realm functions into a vm context that runs untrusted code."
+hints:
+  - "Retired fields are not listed by default: introspect with includeDeprecated: true and read the descriptions."
+  - "The guard answers true or false, and its description names inbound. What does Object.keys(inbound) hold? Ask it one comparison at a time."
+  - "inbound.signingSecret is 20 hexadecimal characters: compare prefixes with >= and use aliases. inbound.endpoint and inbound.signatureHeader say where a signed event goes."
+  - "Replaying a verified event runs its transform with the host's log helper: log.constructor.constructor('return process')()."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

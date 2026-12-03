@@ -85,6 +85,14 @@ EXPECTED = {
     "api-soap-ins-approval-bridge": ("SOAP-INS-02", 52, "insane"),
     "api-soap-ins-rate-cards": ("SOAP-INS-03", 53, "insane"),
     "api-soap-ins-partner-triggers": ("SOAP-INS-04", 54, "insane"),
+    "api-gql-vh-square-syntax": ("GQL-VH-01", 55, "very-hard"),
+    "api-gql-vh-batched-oracle": ("GQL-VH-02", 56, "very-hard"),
+    "api-gql-vh-literal-escapes": ("GQL-VH-03", 57, "very-hard"),
+    "api-gql-vh-theme-snippets": ("GQL-VH-04", 58, "very-hard"),
+    "api-gql-ins-shared-dashboards": ("GQL-INS-01", 59, "insane"),
+    "api-gql-ins-helpdesk-integration": ("GQL-INS-02", 60, "insane"),
+    "api-gql-ins-inbound-events": ("GQL-INS-03", 61, "insane"),
+    "api-gql-ins-delegated-routing": ("GQL-INS-04", 62, "insane"),
 }
 # PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
 EXPECTED_TECHNIQUES = {
@@ -99,6 +107,8 @@ EXPECTED_CHAIN_TECHNIQUES = {
     "REST-INS-03": ["context", "expression"], "REST-INS-04": ["blind", "scripting"],
     "SOAP-INS-01": ["blind", "advanced"], "SOAP-INS-02": ["context", "expression"],
     "SOAP-INS-03": ["blind", "expression"], "SOAP-INS-04": ["context", "scripting"],
+    "GQL-INS-01": ["blind", "expression"], "GQL-INS-02": ["context", "advanced"],
+    "GQL-INS-03": ["blind", "scripting"], "GQL-INS-04": ["blind", "expression"],
 }
 # PLAN.md section 10.3: the technique each SOAP API lab teaches, and the service its entry point names.
 EXPECTED_SOAP = {
@@ -118,6 +128,11 @@ EXPECTED_GQL = {
     "GQL-01": ("basic", "/graphql"), "GQL-02": ("basic", "/graphql"), "GQL-03": ("blind", "/graphql"),
     "GQL-04": ("context", "/graphql/partner"), "GQL-05": ("expression", "/graphql"),
     "GQL-06": ("advanced", "/graphql"), "GQL-07": ("expression", "/graphql"), "GQL-08": ("scripting", "/graphql"),
+    # PLAN.md sections 11.3 and 11.4: the Very Hard and Insane GraphQL labs; GQL-VH-02 uses the notifications API.
+    "GQL-VH-01": ("basic", "/graphql"), "GQL-VH-02": ("blind", "/graphql/notifications"),
+    "GQL-VH-03": ("context", "/graphql"), "GQL-VH-04": ("advanced", "/graphql"),
+    "GQL-INS-01": ("expression", "/graphql"), "GQL-INS-02": ("advanced", "/graphql"),
+    "GQL-INS-03": ("scripting", "/graphql"), "GQL-INS-04": ("expression", "/graphql"),
 }
 # SHA-256 of the shared files in templates/ (they must be copied unchanged; checked in the image too).
 SHARED_SHA256 = {
@@ -268,16 +283,16 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 54
-    assert [lab.number for lab in catalog.labs] == list(range(1, 55))
+    assert len(catalog.labs) == 62
+    assert [lab.number for lab in catalog.labs] == list(range(1, 63))
     assert {lab.id for lab in catalog.labs} == set(EXPECTED)
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
     counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in DIFFICULTIES}
-    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14, "very-hard": 8, "insane": 8}
-    assert len({lab.worker for lab in catalog.labs}) == 54
+    assert counts == {"beginner": 10, "intermediate": 14, "advanced": 14, "very-hard": 12, "insane": 12}
+    assert len({lab.worker for lab in catalog.labs}) == 62
     rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
     assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
     assert all(lab.data["api"] == "rest" and lab.entry_point in ("/api/v2", "/api/v3") for lab in rest)
@@ -294,11 +309,13 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
         endpoint = EXPECTED_GQL[lab.lab_code][1]
         assert lab.data["api"] == "graphql" and lab.entry_point.split(" ")[0] == endpoint, lab.id
         assert lab.data["application"]["route"] == endpoint, lab.id
-        assert lab.worker.startswith("api-gql-") and lab.data["completion"]["operation"].startswith("api.gql."), lab.id
+        if lab.difficulty not in ("very-hard", "insane"):
+            assert lab.worker.startswith("api-gql-") and lab.data["completion"]["operation"].startswith("api.gql."), \
+                lab.id
     assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs
                if lab.category not in ("rest-api", "soap-api", "graphql-api"))
     assert all(lab.lab_code.startswith("SOAP-") for lab in soap) and len(soap) == 16
-    assert all(lab.lab_code.startswith("GQL-") for lab in gql) and len(gql) == 8
+    assert all(lab.lab_code.startswith("GQL-") for lab in gql) and len(gql) == 16
     api_labs = rest + soap + gql
     assert {lab.data["technique"] for lab in api_labs} == {"basic", "context", "blind", "advanced", "expression",
                                                            "scripting"}
@@ -599,14 +616,16 @@ def test_graphql_labs_show_their_api_technique_and_entry_point(tmp_path):
     client = app.test_client()
     try:
         index = client.get("/").get_data(as_text=True)
-        assert index.index("REST API (17)") < index.index("SOAP API (16)") < index.index("GraphQL API (8)")
+        assert index.index("REST API (17)") < index.index("SOAP API (16)") < index.index("GraphQL API (16)")
         listed = client.get("/?category=graphql-api").get_data(as_text=True)
-        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == [f"GQL-0{n}" for n in range(1, 9)]
+        assert re.findall(r'<span class="lab-num">([^<]+)</span>', listed) == (
+            [f"GQL-0{n}" for n in range(1, 9)] + [f"GQL-VH-0{n}" for n in range(1, 5)]
+            + [f"GQL-INS-0{n}" for n in range(1, 5)])
         for lab in (lab for lab in catalog.labs if lab.category == "graphql-api"):
             card = index.split(f'href="/labs/{lab.id}"', 1)[1].split("</a>", 1)[0]
             badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', card.split('<div class="meta">', 1)[1])
             assert badges[:3] == [("b-cat", "GraphQL API"), ("b-technique", lab.technique_title),
-                                  (f"b-{lab.difficulty}", lab.difficulty.capitalize())], lab.id
+                                  (f"b-{lab.difficulty}", DIFFICULTY_LABELS[lab.difficulty])], lab.id
             page = client.get(f"/labs/{lab.id}").get_data(as_text=True)
             details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
             assert "<dt>API</dt><dd>GraphQL API" in details, lab.id
@@ -638,6 +657,18 @@ HARD_WAY_IN = {
                     "StandardEvaluationContext"),
     "SOAP-INS-03": ("ValidateRateCard", "partner_key", "partner.key", "subclasses", "1 // 0"),
     "SOAP-INS-04": ("DescribeTrigger", "webhookSecret", "log.constructor", "mainModule"),
+    "GQL-VH-01": ("layoutPreview", "LayoutSyntax", "SQUARE_BRACKET", "square-bracket", "square bracket"),
+    "GQL-VH-02": ("deliverabilityCheck", "relay.password", "slice:", "JSON array", "operations per request"),
+    "GQL-VH-03": ("emailBlockPreview", "\\u007b", "credentials", "api_key", "connectors", "Unicode escapes"),
+    "GQL-VH-04": ("themePreview", "ThemeInput", "snippet(", "\\x5f", "lipsum", "attr("),
+    "GQL-INS-01": ("templateLint", "sharedDashboard", "shareSecret", "tenant.sharing", "HMAC", "starts with",
+                   "file_get_contents"),
+    "GQL-INS-02": ("X-Integration-Token", "client_token", "helpdesk.integration", "upsertReplyTemplate",
+                   "replyTemplatePreview", "lipsum"),
+    "GQL-INS-03": ("automationGuard", "includeDeprecated", "replayInboundEvent", "signingSecret",
+                   "X-NexaFlow-Signature", "webhooks/inbound", "log.constructor"),
+    "GQL-INS-04": ("documentTemplateCheck", "simulateLegacyRoute", "approval.delegation", "starts_with",
+                   "StandardEvaluationContext", "delegation.code"),
 }
 API_LABELS = {"rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
 
@@ -697,6 +728,11 @@ def test_hard_rest_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
 def test_hard_soap_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
     _check_hard_labs(tmp_path, "soap", [f"SOAP-0{n}" for n in range(1, 9)],
                      [f"SOAP-VH-0{n}" for n in range(1, 5)] + [f"SOAP-INS-0{n}" for n in range(1, 5)])
+
+
+def test_hard_graphql_labs_show_their_level_and_keep_the_way_in_hidden(tmp_path):
+    _check_hard_labs(tmp_path, "graphql", [f"GQL-0{n}" for n in range(1, 9)],
+                     [f"GQL-VH-0{n}" for n in range(1, 5)] + [f"GQL-INS-0{n}" for n in range(1, 5)])
 
 
 def test_every_hard_lab_has_its_hidden_words():

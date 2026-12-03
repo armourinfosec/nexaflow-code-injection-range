@@ -3,7 +3,7 @@
 NexaFlow Code Injection Range is an **intentionally vulnerable** training environment. It runs a realistic
 business process automation product, **NexaFlow**, whose template and rule features hand user input to
 deliberately unsafe template engines and expression evaluators, in its web pages, through its REST API, through
-its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 54 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
+its SOAP integration services and through its GraphQL API. Every unsafe evaluation happens inside one of 62 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
 validator track the labs.
 
 This document is the contract between the services. Every service, test and lab manifest follows it.
@@ -13,12 +13,12 @@ This document is the contract between the services. Every service, test and lab 
 | Service | Image | Stack | Role | Networks | Published |
 |---|---|---|---|---|---|
 | `gateway` | `gateway` (nginx 1.27, config baked in) | nginx | The only entry point: `:8080` → `web:8000` (NexaFlow), `:8090` → `academy:8100`. Returns 404 for `/internal/`. | `edge`, `front` | `127.0.0.1:8580→8080`, `127.0.0.1:8590→8090` |
-| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site, REST API (`/api`), SOAP services (`/soap`) and GraphQL API (`/graphql`, `/graphql/partner`) on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
+| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site, REST API (`/api`), SOAP services (`/soap`) and GraphQL API (`/graphql`, `/graphql/partner`, `/graphql/notifications`) on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
 | `jobs` | `web` (`python -m nexaflow.jobs`) | Python | Queue runner: document exports (SSTI-05) and triggered automation runs (CI-05). | `core`, `labnet` | – |
 | `db` | `db` (PostgreSQL 16 + init scripts) | SQL | NexaFlow data, plus the read-only `pristine` schema used for resets. | `core` | – |
 | `academy` | `academy` | Python, Flask | Training dashboard. Talks only to the validator. | `front`, `core` | – |
 | `validator` | `validator` | Python, Flask, SQLite | Lab state, challenge values, seeding and mode of workers, completion rules, resets. | `core`, `labnet` | – |
-| 54 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
+| 62 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
 
 ### Lab table
 
@@ -78,11 +78,20 @@ This document is the contract between the services. Every service, test and lab 
 | 52 | SOAP-INS-02 | `api-soap-ins-approval-bridge` | `api-ins-bridge` | worker-java | `InsApprovalBridge` | `approval.notice_preview`, `approval.bridge_route` |
 | 53 | SOAP-INS-03 | `api-soap-ins-rate-cards` | `api-ins-rate-cards` | worker-python | `api_ins_rate_cards` | `rate_card.validate`, `rate_card.import`, `rate_card.list`, `rate_card.quote` |
 | 54 | SOAP-INS-04 | `api-soap-ins-partner-triggers` | `api-ins-triggers` | worker-node | `ins_partner_triggers` | `trigger.describe`, `trigger.register`, `trigger.list`, `trigger.fire` |
+| 55 | GQL-VH-01 | `api-gql-vh-square-syntax` | `api-vh-layout` | worker-java | `VhLayoutSyntax` | `layout_preview.render` |
+| 56 | GQL-VH-02 | `api-gql-vh-batched-oracle` | `api-vh-deliverability` | worker-python | `api_vh_deliverability` | `deliverability.check` |
+| 57 | GQL-VH-03 | `api-gql-vh-literal-escapes` | `api-vh-email-blocks` | worker-php | `VhEmailBlocks` | `email_block.preview` |
+| 58 | GQL-VH-04 | `api-gql-vh-theme-snippets` | `api-vh-themes` | worker-python | `api_vh_themes` | `theme.preview` |
+| 59 | GQL-INS-01 | `api-gql-ins-shared-dashboards` | `api-ins-dashboards` | worker-php | `InsSharedDashboards` | `template.lint`, `dashboard.import`, `dashboard.list`, `dashboard.view` |
+| 60 | GQL-INS-02 | `api-gql-ins-helpdesk-integration` | `api-ins-helpdesk` | worker-python | `api_ins_helpdesk` | `helpdesk.signature_preview`, `helpdesk.token_check`, `reply_template.upsert`, `reply_template.list`, `reply_template.preview` |
+| 61 | GQL-INS-03 | `api-gql-ins-inbound-events` | `api-ins-inbound` | worker-node | `ins_inbound_events` | `automation.guard`, `inbound_event.receive`, `inbound_event.list`, `inbound_event.replay` |
+| 62 | GQL-INS-04 | `api-gql-ins-delegated-routing` | `api-ins-delegation` | worker-java | `InsDelegatedRouting` | `document_template.check`, `delegation.grant`, `delegation.status`, `legacy_route.simulate` |
 
 Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02 Beginner ·
 SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03, REST-04, REST-05, REST-06, SOAP-04, SOAP-05, SOAP-06, GQL-03, GQL-04, GQL-05
 Intermediate · SSTI-06, SSTI-07, SSTI-08, CI-01, CI-04, CI-05, REST-07, REST-08, REST-09, SOAP-07, SOAP-08, GQL-06,
-GQL-07, GQL-08 Advanced · REST-VH-01–04, SOAP-VH-01–04 Very Hard · REST-INS-01–04, SOAP-INS-01–04 Insane.
+GQL-07, GQL-08 Advanced · REST-VH-01–04, SOAP-VH-01–04, GQL-VH-01–04 Very Hard · REST-INS-01–04, SOAP-INS-01–04,
+GQL-INS-01–04 Insane.
 
 The REST labs (category `rest-api`) reach the same kinds of flaw through NexaFlow's REST API; each one names the
 injection category it teaches as its `technique` (REST-01–03 basic, REST-04 context, REST-05 blind, REST-06 and
@@ -105,6 +114,16 @@ calibrated timing oracle; SOAP-VH-04 expression behind rules that do not normali
 labs are chains of three or four steps through the SOAP services, operations only their WSDLs list, and NexaFlow's
 pages (SOAP-INS-01 blind then advanced, SOAP-INS-02 context then expression, SOAP-INS-03 blind then expression,
 SOAP-INS-04 context then scripting).
+
+The Very Hard GraphQL labs put one technique behind the API's own defences (GQL-VH-01 basic behind request rules on
+the decoded strings, past which an enum value only introspection shows switches the template syntax; GQL-VH-02 blind
+behind alias, cost and rate limits on `/graphql/notifications`, which still takes a batch of operations in one
+request; GQL-VH-03 context behind request rules that read the query as it was sent, while the parser decodes
+`\uXXXX` escapes in string literals; GQL-VH-04 advanced behind a theme scanner, with the snippets rendered outside the
+layout's sandbox). The Insane GraphQL labs are chains of three steps through the GraphQL API, fields only
+introspection shows or a schema that changes with a header or the account's state, NexaFlow's pages and, for
+GQL-INS-03, a REST route (GQL-INS-01 blind then expression, GQL-INS-02 context then advanced, GQL-INS-03 blind then
+scripting, GQL-INS-04 blind then expression).
 
 ## Networks
 
@@ -134,7 +153,7 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
 | `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
-| `WORKER_KEY_<NAME>` (54, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
+| `WORKER_KEY_<NAME>` (62, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
 | `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
@@ -294,15 +313,37 @@ template context, the database or the environment.
 | `trigger.register` | `name`, `event`, `script`, `secret` (optional, the integration's webhook secret), `registered_by` | `{"id" (trg_…), "name", "event", "verified"}` (422 when the secret does not match) |
 | `trigger.list` | – | `{"triggers": [{id, name, event, verified, registered_by, registered_at}]}` |
 | `trigger.fire` | `id`, `records` {event: record} | `{"id", "name", "event", "verified", "log", "actions", "result"}` |
+| `layout_preview.render` | `body`, `syntax` (`standard` \| `square_bracket`), `customer` {name, account_number, contact_name, city, country}, `document` {title, reference, date}, `sender` {full_name, title, company}, `org` {name, legal_name} | `{"html"}` |
+| `deliverability.check` | `subject`, `body`, `sample` {request {number, amount, currency, department, cost_center, vendor, description, requester}, approver {full_name, email}, workflow {name, step}} | `{"deliverable": bool}` (false when the template does not render) |
+| `email_block.preview` | `body` (merge tags `{contact.first_name}`), `sample` {contact {first_name, last_name, company, email}, campaign {name, offer_code, expires}, sender {name, company, email}} | `{"html"}` |
+| `theme.preview` | `name`, `layout`, `snippets` [{name, body}], `page` {...}, `org` {name, support_email} | `{"html"}` |
+| `template.lint` | `body` (a widget caption) | `{"ok": bool}` |
+| `dashboard.import` | `name`, `definition` (JSON: title, widgets [{title, formula, format}]), `signature` (optional, 64 hex), `imported_by` | `{"id" (dsh_…), "name", "signed", "widgets"}` (422 when the signature does not match) |
+| `dashboard.list` | – | `{"dashboards": [{id, name, signed, widgets, imported_by, imported_at}]}` |
+| `dashboard.view` | `id`, `metrics` {invoice_total, paid_total, overdue_total, open_invoices, overdue_invoices, customers} | `{"id", "name", "signed", "widgets": [{title, format, value}]}` |
+| `helpdesk.signature_preview` | `template`, `agent` {...} | `{"html"}` |
+| `helpdesk.token_check` | `token` | `{"active": false}` or `{"active": true, "client_id", "scopes"}` |
+| `reply_template.upsert` | `token`, `key`, `name`, `body`, `updated_by` | `{"id" (rt_…), "key", "name", "source", "updated_at"}` |
+| `reply_template.list` | `token` | `{"templates": [{id, key, name, source, updated_by, updated_at}]}` |
+| `reply_template.preview` | `token`, `id`, `ticket` {...}, `agent` {...} | `{"id", "key", "name", "text"}` |
+| `automation.guard` | `expression`, `event`, `record` {...} | `{"value": bool}` |
+| `inbound_event.receive` | `source`, `body` (the raw request body), `signature` (`sha256=<hex>`) | `{"id" (evt_…), "event", "verified": true, "status": "accepted"}` (422 when the signature does not match) |
+| `inbound_event.list` | – | `{"events": [{id, source, event, reference, received_at, verified}]}` |
+| `inbound_event.replay` | `id` | `{"id", "source", "event", "verified", "log", "actions", "result"}` |
+| `document_template.check` | `layout`, `approval` {request {number, amount, currency, department, cost_center, vendor, requester}, approver {full_name, email}} | `{"renders": bool}` |
+| `delegation.grant` | `account`, `code` | `{"granted": true, "account", "scope", "expires_in"}` (422 when the code is not valid) |
+| `delegation.status` | `account` | `{"delegated": bool}` |
+| `legacy_route.simulate` | `account`, `condition`, `request` {number, amount, currency, department, costCenter, category, requester} | `{"matched", "value"}` (422 without a delegation) |
 
 The Insane labs' services hold credentials of their own (the partner portal's OAuth client secret and access token,
 the export and automation signing keys, the ledger service password and session, the contracts office's countersign
-key, the approval bridge's password, the partners' rate card keys, the integration's webhook secret). The workers
-derive them as
+key, the approval bridge's password, the partners' rate card keys, the integration's webhook secret, the
+dashboard share secret, the helpdesk integration token, the inbound signing secret, the approval delegate code).
+The workers derive them as
 HMAC-SHA256(node token, label), so they change at every reset and none of them reveals the node token
 (`chain.py`, `Chain.php`, `chain.js`). Records a service keeps between requests (uploaded export templates,
-imported automations, saved ledger columns, contract layouts, rate cards, partner triggers) live in the worker's
-state directory and are wiped at every reset.
+imported automations, saved ledger columns, contract layouts, rate cards, partner triggers, shared dashboards,
+reply templates, inbound events, delegations) live in the worker's state directory and are wiped at every reset.
 
 ## Observations (web and jobs → validator)
 
@@ -351,10 +392,10 @@ challenge values, and a mode mismatch is corrected.
 
 | Labs | Values |
 |---|---|
-| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02, REST-VH-01, SOAP-VH-01 | `operands` [a, b], random integers 1000–9999 |
-| SSTI-03, REST-04, SOAP-05, GQL-04, SOAP-VH-02 | `values.erp_api_key` = `erp-` + 24 hex |
-| SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02, SOAP-VH-03 | `values.relay_password` = 8 characters from `[a-z0-9]` |
-| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08, GQL-05..08, REST-VH-03..04, REST-INS-01..04, SOAP-VH-04 and SOAP-INS-01..04) |
+| SSTI-01, SSTI-02, REST-01, REST-02, REST-03, SOAP-01, SOAP-02, SOAP-03, GQL-01, GQL-02, REST-VH-01, SOAP-VH-01, GQL-VH-01 | `operands` [a, b], random integers 1000–9999 |
+| SSTI-03, REST-04, SOAP-05, GQL-04, SOAP-VH-02, GQL-VH-03 | `values.erp_api_key` = `erp-` + 24 hex |
+| SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02, SOAP-VH-03, GQL-VH-02 | `values.relay_password` = 8 characters from `[a-z0-9]` |
+| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05, REST-06..09, SOAP-06..08, GQL-05..08, REST-VH-03..04, REST-INS-01..04, SOAP-VH-04, SOAP-INS-01..04, GQL-VH-04 and GQL-INS-01..04) |
 
 ### Completion rules
 
@@ -368,7 +409,7 @@ joined together.
 | `context-disclosure` | `values.erp_api_key` in `output_text` and not in any input. |
 | `node-token` | node token in `output_text` and not in any input. |
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
-| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03, `notification.dry_run` for REST-VH-02 or `digest.queue` for SOAP-VH-03) exists since the last reset. |
+| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03, `notification.dry_run` for REST-VH-02, `digest.queue` for SOAP-VH-03 or `deliverability.check` for GQL-VH-02) exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
 
 ## REST API (`/api`, on NexaFlow's port through the gateway)
@@ -400,6 +441,12 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
   (`GET /api/v2/forms/{id}/rules` announces `rules:test`, REST-INS-04). `GET /api/v2/exports` sends its related
   action in a `Link` header with the response (`patterns:validate`, REST-INS-02). Neither operation is in the OpenAPI
   document.
+* **Inbound events** (`api/inbound.py`). `POST /api/v2/webhooks/inbound/{source}` (`erp-sync`) takes no API key
+  (`security: []` in the OpenAPI document): connected systems sign the raw body with the source's signing secret,
+  `X-NexaFlow-Signature: sha256=<HMAC-SHA256, hex>`. NexaFlow passes the body and the signature to the inbound event
+  service, which checks the signature and keeps the event; `202 {"id", "event", "status": "accepted"}`, `401
+  signature_required` or `invalid_signature`, `413 body_too_large` (16 KB), `400 invalid_body` (not UTF-8). The
+  events are replayed from the GraphQL API (`replayInboundEvent`, GQL-INS-03).
 * **API firewall** (`api/firewall.py`) in front of the v3 routes and the v1 partner message route: every decoded
   string of the request (JSON at any depth, form fields, XML text after character references and CDATA) is
   NFKC-normalised and checked against the route's rule set; a hit is `403 request_blocked` with `X-Firewall-Rule`.
@@ -522,7 +569,7 @@ ReportService `ListReports`; RatingService `GetCustomerRating`; ContractService 
 AutomationService `ListEvents`; ApprovalService `ListApprovals`; DocumentService 4.0 `ListDocuments`; TemplateService
 3.0 `GetDigestSchedule`; ReportService 3.0 `ListReports`; RatingService 2.0 `GetCustomerRating`.
 
-## GraphQL API (`/graphql` and `/graphql/partner`, on NexaFlow's port through the gateway)
+## GraphQL API (`/graphql`, `/graphql/partner` and `/graphql/notifications`, on NexaFlow's port through the gateway)
 
 The report builder's GraphQL API (`services/web/nexaflow/gql/`, graphql-core 3.3.2, schemas written in SDL). Like the
 REST API and the SOAP services it uses the same data, accounts and permissions as the web pages. Resolvers only read
@@ -531,9 +578,21 @@ NexaFlow records and call the lab's worker operation through `workers.call()`, w
 
 * **Endpoints.** `/graphql`: queries (`viewer`, `node`, `nodes`, `customers`, `customer`, `invoices`, `invoice`,
   `products`, `reports`, `datasets`, `reportPreview`, `previewReport`, `search`, `notificationDeliverable`,
-  `automationEvents`, `automationPreview`) and one mutation (`simulateRoute`); introspection is on.
+  `automationEvents`, `automationPreview`, `layoutPreview`, `emailBlockPreview`, `themePreview`, `templateLint`,
+  `sharedDashboard`, `automationGuard` (deprecated, listed only with `includeDeprecated: true`),
+  `documentTemplateCheck`) and the mutations `simulateRoute` and `replayInboundEvent`; introspection is on. The
+  Developers page does not list the fields the Very Hard and Insane labs use; introspection does.
   `/graphql/partner`: `partner`, `reports`, `reportHeader` for partner portals; introspection is refused
   (`NoSchemaIntrospectionCustomRule`), validation errors still suggest names (*Did you mean …?*; GQL-04).
+  `/graphql/notifications` (`gql/notifications.py`): `notificationTemplates` and
+  `deliverabilityCheck(template, subject, request): Boolean!` for bulk tools (GQL-VH-02).
+* **Schema variants** (`gql/workspace.py` `schema_for()`). A request with `X-Integration-Token` is checked with the
+  helpdesk service (`helpdesk.token_check`; `403 FORBIDDEN` *The integration token is not valid.*, `503` when the
+  service is down) and sees the integration schema: `replyTemplates`, `replyTemplatePreview(id)` and
+  `upsertReplyTemplate(input)` (GQL-INS-02). A request from an account with `workflows.edit` that names
+  `simulateLegacyRoute` or introspects is checked with the delegation service (`delegation.status`); an account that
+  holds a delegation sees `simulateLegacyRoute(condition, request)` (GQL-INS-04). Without them the fields do not
+  exist (`GRAPHQL_VALIDATION_FAILED`, with no suggestion of them).
 * **Requests.** `POST` with `application/json` (`query`, `variables`, `operationName`) or `GET` with query parameters;
   mutations only with `POST` (`405` *Mutations are sent with POST.*). Other methods `405`, other content types `415`,
   a body that is not JSON `400`. Keys as in the REST API (`401 UNAUTHENTICATED` with `WWW-Authenticate: Bearer`);
@@ -542,7 +601,20 @@ NexaFlow records and call the lab's worker operation through `workers.call()`, w
   tokens, 8 levels of nesting and 250 fields with fragments expanded (`400 QUERY_TOO_COMPLEX`), introspection depth
   (`MaxIntrospectionDepthRule`). Requests that select `notificationDeliverable` share the `deliverability` limit,
   10 a minute per key (`429 RATE_LIMITED`, `Retry-After`, `X-RateLimit-*`); the limit counts requests, so aliases of
-  the field count once (GQL-03).
+  the field count once (GQL-03). `templateLint` is limited to 20 a query (`400 QUERY_TOO_COMPLEX`).
+  `/graphql/notifications` also takes a JSON array of up to 20 operations in one `POST` and answers an array (each
+  item is checked and answered on its own); an operation there can use at most 5 aliases and cost at most 50 (a
+  `deliverabilityCheck` costs 10, any other field 1; `400 QUERY_TOO_COMPLEX`), and requests that select
+  `deliverabilityCheck` are limited to 10 a minute per key, a batch counting once. `/graphql` and `/graphql/partner`
+  still refuse batches.
+* **Request rules** (`check_document()`, before validation; a hit is `403 REQUEST_BLOCKED` with the rule in
+  `extensions.rule` and the `X-Firewall-Rule` header, and nothing reaches the worker). The values are NFKC-normalised
+  and compared case-insensitively. `GQL-LP` (requests that select `layoutPreview`; every string literal as the
+  parser decoded it and every variable value, whitespace squeezed, 300 characters a value): `${`, `#{`, `<#`, `<@`.
+  `GQL-EB` (requests that select `emailBlockPreview`; the query text as it was sent and every variable value,
+  20,000 characters): `{{`, `{%`, `tenant`, `credentials`, `api_key`. `themePreview` runs the theme scanner on the
+  layout and every snippet (NFKC, lower case; `__`, `import`, `subclasses`, `globals`, `builtins`; 4,096 characters
+  a part), answering `THEME_REJECTED`.
 * **Responses** keep the order of the selections (`errors` before `data`). Errors carry `extensions.code`:
   `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED`, `BAD_USER_INPUT`, `NOT_FOUND`, `FORBIDDEN`, and the worker's
   business error as `RENDER_FAILED`, `INVALID_TEMPLATE`, `INVALID_FORMULA`, `INVALID_CONDITION` or
@@ -562,6 +634,14 @@ NexaFlow records and call the lab's worker operation through `workers.call()`, w
 | GQL-06 | `Query.customer(account) { documents(status) { preview(layout) } }` | `api.gql.document` |
 | GQL-07 | `Mutation.simulateRoute(input: RouteSimulationInput!)` (`condition`) | `api.gql.routing` |
 | GQL-08 | `Query.automationPreview(event: AutomationEventName!, transform: Transform)` (`{script}` object) | `api.gql.transform` |
+| GQL-VH-01 | `Query.layoutPreview(input: LayoutPreviewInput!)` (`body`, `syntax: LayoutSyntax` = `STANDARD` \| `SQUARE_BRACKET`) | `layout_preview.render` |
+| GQL-VH-02 | `/graphql/notifications` `Query.deliverabilityCheck(template, subject, request): Boolean!`, aliased, in a batch | `deliverability.check` |
+| GQL-VH-03 | `Query.emailBlockPreview(body, contact)` (`body` as an inline string literal with `\uXXXX` escapes) | `email_block.preview` |
+| GQL-VH-04 | `Query.themePreview(theme: ThemeInput!)` (`layout`, `snippets: [ThemeSnippetInput!]` with `body`) | `theme.preview` |
+| GQL-INS-01 | `Query.templateLint(body) { ok }`, page `/reports/shared-dashboards` (signed import), `Query.sharedDashboard(id) { widgets { value } }` | `template.lint`, `dashboard.import`, `dashboard.view` |
+| GQL-INS-02 | page `/support/signature` (signature preview), `X-Integration-Token`: `Mutation.upsertReplyTemplate(input)`, `Query.replyTemplatePreview(id)` | `helpdesk.signature_preview`, `helpdesk.token_check`, `reply_template.upsert`, `reply_template.preview` |
+| GQL-INS-03 | `Query.automationGuard(expression, sample): Boolean!` (deprecated), `POST /api/v2/webhooks/inbound/erp-sync` (signed), `Mutation.replayInboundEvent(id)` | `automation.guard`, `inbound_event.receive`, `inbound_event.replay` |
+| GQL-INS-04 | `Query.documentTemplateCheck(layout): Boolean!`, page `/approvals/delegation` (delegate code), `Mutation.simulateLegacyRoute(condition, request)` (delegated accounts) | `document_template.check`, `delegation.grant`, `legacy_route.simulate` |
 
 ## Web internal API (port 9000, never proxied)
 
@@ -701,11 +781,11 @@ untouched.
 | Username | Role | Labs |
 |---|---|---|
 | `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07, SOAP-03, SOAP-06, GQL-05, REST-INS-03, SOAP-VH-04, SOAP-INS-03 |
-| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02, REST-VH-01, SOAP-INS-01 |
-| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04, REST-INS-02, SOAP-VH-02 |
-| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08, REST-VH-02, REST-VH-03, REST-VH-04, REST-INS-04, SOAP-VH-03, SOAP-INS-02, SOAP-INS-04 |
-| `aisha.khan` | support | SSTI-05, SSTI-08, REST-03, SOAP-01, GQL-06, SOAP-VH-01 |
-| `elena.rossi` | marketing | SSTI-07, SOAP-02, REST-INS-01 |
+| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02, SOAP-07, GQL-02, REST-VH-01, SOAP-INS-01, GQL-VH-01 |
+| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06, SOAP-05, GQL-01, GQL-04, REST-INS-02, SOAP-VH-02, GQL-INS-01 |
+| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09, SOAP-04, SOAP-08, GQL-03, GQL-07, GQL-08, REST-VH-02, REST-VH-03, REST-VH-04, REST-INS-04, SOAP-VH-03, SOAP-INS-02, SOAP-INS-04, GQL-VH-02, GQL-INS-03, GQL-INS-04 |
+| `aisha.khan` | support | SSTI-05, SSTI-08, REST-03, SOAP-01, GQL-06, SOAP-VH-01, GQL-VH-04, GQL-INS-02 |
+| `elena.rossi` | marketing | SSTI-07, SOAP-02, REST-INS-01, GQL-VH-03 |
 | `dana.okafor` | admin | CI-05 (approves the automation) |
 
 The tenant is **Kestrel Ridge Distribution Ltd** (`kestrelridge.example`). NexaFlow's brand colour is teal

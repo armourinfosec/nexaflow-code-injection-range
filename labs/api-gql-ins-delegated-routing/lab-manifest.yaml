@@ -1,0 +1,103 @@
+id: api-gql-ins-delegated-routing
+number: 62
+code: GQL-INS-04
+title: "Delegated routing: a layout check to a legacy route"
+category: graphql-api
+api: graphql
+technique: expression
+techniques: [blind, expression]
+difficulty: insane
+summary: >-
+  When an approver is away, the approvals desk issues a delegation, and operations staff accept it on a page of
+  their own. A delegated account sees more of the report builder's GraphQL API: the routing engine that still
+  routes workflows from before 2024. Approval document templates can show who acts for an approver, and the API
+  checks such a template before it is saved, answering only whether it renders. No single step gets you to the
+  delegation service's files: each one needs what the step before it gave you.
+objective: >-
+  Make the delegation service return its node token: the contents of the file /srv/worker/secrets/node-token on
+  that service.
+application:
+  feature: "GraphQL report builder API and Operations → Approval delegation"
+  route: /graphql
+  endpoint: "Not named: finding it is part of this level"
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-ins-delegation
+  image: worker-java
+  engine: "FreeMarker + SpEL"
+  engine_version: "FreeMarker 2.3.34; spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "Document checks: FreeMarker with the safer class resolver and ?api off, errors suppressed, true or false only; legacy routes: SpEL with a full evaluation context"
+cwe:
+  primary: CWE-917
+  related: [CWE-1336, CWE-200]
+chain:
+  - step: "A document template check answers only whether a template renders, and the template can see the delegation."
+    via: graphql
+    technique: blind
+  - step: "What it gives away is what a page only operations staff see accepts."
+    via: page
+    feature: "approval delegations"
+  - step: "A delegated account's schema has a routing simulator that evaluates conditions with the full expression language."
+    via: graphql
+    technique: expression
+learning_objectives:
+  - "Enumerate a template's data model through a true/false answer."
+  - "Extract a code with FreeMarker built-ins, one prefix at a time, with aliases."
+  - "Notice that a GraphQL schema changes with the account's state, and introspect it again."
+  - "Read a file through SpEL type references when the evaluation context allows them."
+prerequisites:
+  - "GQL-06 (FreeMarker layouts) and GQL-07 (SpEL in a routing mutation)."
+  - "Python 3 or another scripting language; priya.raman's API key from My account."
+completion:
+  type: node-token
+  operation: legacy_route.simulate
+  submit: none
+  condition: >-
+    A legacy route simulated by the vulnerable build returns this reset's node token for api-ins-delegation, and
+    the token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every legacy route simulation (the condition, the request and the result) to the validator,
+    which looks for this reset's node token. The token exists only in a file on the delegation service; the
+    delegate code is derived from it per reset and never reveals it.
+reset:
+  procedure:
+    - "The api-ins-delegation workspace is wiped (accepted delegations with it), a new node token is written and the executor restarts: the delegate code changes with it; the mode is kept."
+    - "The lab's observations are cleared. Delegations are kept by the delegation service, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsDelegatedRouting.java::secureRoute
+  summary: >-
+    Both injection steps are fixed. Document checks render with a delegation that holds only the delegate and the
+    expiry date, so the code is not in the data model (secureTemplateCheck). Legacy routes are evaluated with
+    SimpleEvaluationContext.forReadOnlyDataBinding() and a Boolean result (secureRoute): a delegation gives access
+    to the simulator, not to the JVM. Delegations and the delegated schema are unchanged.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsDelegatedRouting.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/InsDelegatedRouting.java#secure
+source_to_sink:
+  - "Introspection lists Query.documentTemplateCheck(layout:): Boolean!; Operations → Approval delegation (workflows.edit) says approval documents can show ${approval.delegation.delegate} and that delegate codes are 16 characters."
+  - "Aliased documentTemplateCheck calls such as <#if approval.delegation.code?starts_with(\"3f\")>x</#if> go to api-ins-delegation as document_template.check; vulnerableTemplateCheck() renders them in FreeMarker (safer resolver, ?api off) with a data model whose delegation holds the code: non-blank output is true, blank output and errors false."
+  - "POST /approvals/delegation with the code: delegation.grant records a delegation for the account."
+  - "gql/workspace.py schema_for() asks delegation.status for accounts that can edit workflows; a delegated account's schema has Mutation.simulateLegacyRoute(condition:, request:)."
+  - "Sink: vulnerableRoute() evaluates the condition with SpEL's StandardEvaluationContext: T(java.nio.file.Files).readString(T(java.nio.file.Paths).get('/srv/worker/secrets/node-token')) returns the node token."
+root_cause: >-
+  Two injection points in one service. The delegate code is in the data model a document check renders, and a
+  true/false answer still leaks it; the delegation it opens leads to conditions evaluated with SpEL's full
+  evaluation context.
+remediation:
+  - "Keep codes and other secrets out of template data models, even where errors are suppressed."
+  - "Evaluate routing conditions with SimpleEvaluationContext.forReadOnlyDataBinding(), whoever is allowed to call them."
+  - "Treat access to a feature as authorisation, not as a reason to evaluate its input with more power."
+hints:
+  - "Sign in as priya.raman and open Operations → Approval delegation. What does a delegation add to approval documents, and which API field checks such a document?"
+  - "The check answers only true or false: <#if condition>x</#if> is true exactly when the condition holds. approval.delegation?keys lists what the delegation holds."
+  - "The delegate code is 16 hexadecimal characters; ?starts_with tests a prefix, and aliases test every candidate for one position in one query. Accept the delegation with it."
+  - "Introspect again after the delegation: the new mutation evaluates SpEL with type references, so T(java.nio.file.Files) reads a file."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

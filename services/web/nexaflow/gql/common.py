@@ -16,6 +16,16 @@ class ApiProblem(Exception):
         self.code, self.message, self.extensions = code, message, extensions
 
 
+class RequestProblem(Exception):
+    """A request that is answered with an HTTP error status and a single error."""
+
+    def __init__(self, status: int, code: str, message: str, headers: dict | None = None, **extensions):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+        self.headers = headers or {}
+        self.extensions = extensions
+
+
 def bad_input(message: str, argument: str | None = None) -> ApiProblem:
     return ApiProblem("BAD_USER_INPUT", message, **({"argument": argument} if argument else {}))
 

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}Agent signature{% endblock %}
+{% block header %}{{ page_head("Agent signature", crumbs=[("Support", url_for('support.tickets'))], sub="The signature the helpdesk adds under your replies. Brightdesk picks it up from NexaFlow through its integration.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><div class="card-head"><h2>Your signature</h2><span class="muted small">{{ agent.full_name }} · {{ agent.team }}</span></div>
+      <form class="form" method="post" action="{{ url_for('agent_signature.preview') }}" id="signature-form">{{ csrf() }}
+        <label>Signature<textarea name="signature" rows="6" class="code short">{{ template }}</textarea></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('eye') }} Preview</button></div>
+      </form>
+    </section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">As it appears under a reply</span></div>
+      {% if preview.ok %}{{ doc_frame(preview.result.get('html', ''), "Signature preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+    <section class="card" id="helpdesk-integration"><div class="card-head"><h2>Helpdesk integration</h2><span class="muted small">{{ helpdesk.name }}</span></div>
+      <table class="table compact"><tbody>
+        <tr><th>Helpdesk</th><td>{{ helpdesk.name }} · <span class="mono small">{{ helpdesk.portal }}</span></td></tr>
+        <tr><th>Status</th><td><span class="pill pill-ok">Connected</span></td></tr>
+        <tr><th>Client ID</th><td class="mono">{{ helpdesk.client_id }}</td></tr>
+        <tr><th>Integration token</th><td><span class="mono">••••••••••••••••••••••••••••</span> <span class="muted small">Held by the integration service, never displayed.</span></td></tr>
+        <tr><th>API</th><td><span class="mono">POST {{ helpdesk.api_url }}</span> <span class="muted small">with an API key and the <span class="mono">{{ helpdesk.header }}</span> header</span></td></tr>
+        <tr><th>Scope</th><td><span class="mono small">{{ helpdesk.scope }}</span> <span class="muted small">the helpdesk keeps the workspace's reply templates in sync</span></td></tr>
+      </tbody></table>
+    </section>
+  </div>
+  <aside class="help"><h3>Available values</h3><ul>
+    <li><code>{% raw %}{{ agent.full_name }}{% endraw %}</code>, <code>{% raw %}{{ agent.first_name }}{% endraw %}</code>, <code>{% raw %}{{ agent.title }}{% endraw %}</code>, <code>{% raw %}{{ agent.email }}{% endraw %}</code>, <code>{% raw %}{{ agent.team }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ org.name }}{% endraw %}</code>, <code>{% raw %}{{ org.website }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ helpdesk.name }}{% endraw %}</code>, <code>{% raw %}{{ helpdesk.portal }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ helpdesk.integration.client_id }}{% endraw %}</code>, <code>{% raw %}{{ helpdesk.integration.status }}{% endraw %}</code>: the connection, for signatures that link to the helpdesk's status page</li></ul>
+    <p class="muted small">The signature accepts HTML and the signature language's filters, for example <code>{% raw %}{{ agent.full_name|upper }}{% endraw %}</code>.</p></aside>
+</div>
+{% endblock %}

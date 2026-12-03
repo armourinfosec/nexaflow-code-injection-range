@@ -10,7 +10,7 @@ import logging
 
 from flask import Blueprint, Response, g, jsonify, request
 
-from . import automations, exports, ledger, openapi, partner, v1, v2, v3  # noqa: F401 - registers the routes
+from . import automations, exports, inbound, ledger, openapi, partner, v1, v2, v3  # noqa: F401 - registers the routes
 from .core import ApiError, ApiRequest, authenticate, rate_limit, read_body, router
 
 log = logging.getLogger("nexaflow.api")

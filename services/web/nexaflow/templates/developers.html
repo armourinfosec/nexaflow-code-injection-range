@@ -75,6 +75,7 @@ const page = await client.ledger({ limit: 20 });</pre>
     <li>A request carries one operation (no batches) of at most 20,000 characters, 8 levels of nesting and 250 fields.</li>
     <li>Requests that check whether a notification would be delivered are limited to 10 a minute per key (<code class="code-inline">429</code> with <code class="code-inline">Retry-After</code>).</li>
     <li>Partner portals that show NexaFlow reports in their own branding use <code class="code-inline">{{ base_url }}/graphql/partner</code>. Its schema is part of the partner onboarding pack, so that endpoint does not answer introspection queries.</li>
+    <li>Workflow designers and integrations that manage notifications in bulk use <code class="code-inline">{{ base_url }}/graphql/notifications</code>: notification templates and delivery checks. An operation there can use at most 5 aliases and cost at most 50 (a delivery check costs 10, any other field 1); requests with delivery checks are limited to 10 a minute per key.</li>
   </ul>
 </section>
 <section class="card" id="soap-services"><div class="card-head"><h2>SOAP integration services</h2><a class="btn btn-sm" href="/soap">Service list</a></div>

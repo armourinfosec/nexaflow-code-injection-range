@@ -1,0 +1,88 @@
+id: api-gql-vh-theme-snippets
+number: 58
+code: GQL-VH-04
+title: "Theme preview: snippets that skip the sandbox"
+category: graphql-api
+api: graphql
+technique: advanced
+techniques: [advanced]
+difficulty: very-hard
+summary: >-
+  Support staff design the help centre's theme and preview it through the report builder's GraphQL API before it
+  is published: a page layout and a list of reusable parts, each written in the help centre theme language. The
+  help centre service renders layouts in a sandbox, because any theme editor can write one. A theme scanner in
+  front of the service refuses themes that reach for the language's internals by name, and anything over 4 KB.
+  Not every part of a theme is rendered the same way.
+objective: >-
+  Make the help centre service return its node token: the contents of the file /srv/worker/secrets/node-token on
+  that service.
+application:
+  feature: "GraphQL report builder API: help centre theme previews behind the theme scanner"
+  route: /graphql
+  endpoint: POST /graphql
+  method: POST
+  vulnerable_parameter: "Not named: finding it is part of this level"
+  other_parameters: []
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: /graphql
+execution:
+  worker: api-vh-themes
+  image: worker-python
+  engine: "Jinja2 sandbox + Jinja2"
+  engine_version: "Jinja2 3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "A theme scanner in front of the service (a denylist of internals' names, 4 KB a part); layouts render in Jinja2's SandboxedEnvironment"
+cwe:
+  primary: CWE-1336
+  related: [CWE-184, CWE-693]
+learning_objectives:
+  - "Find a list argument nested in a GraphQL input object and what each of its items is for."
+  - "Work out which part of a feature is sandboxed by comparing the same probe in each part."
+  - "Spell names a scanner refuses with the template language's own string escapes, and escape Jinja2 through a global function."
+prerequisites:
+  - "GQL-01 (Jinja2 found by introspection) and SSTI-06 or REST-INS-02 (Jinja2 sandbox and unsandboxed rendering)."
+  - "curl or Python; aisha.khan's API key from My account."
+completion:
+  type: node-token
+  operation: theme.preview
+  submit: none
+  condition: >-
+    A theme preview rendered by the vulnerable build returns this reset's node token for api-vh-themes, and the
+    token is not part of the values you sent.
+  evidence: >-
+    NexaFlow relays every theme preview (the layout, the parts and the result) to the validator, which looks for
+    this reset's node token. The token exists only in a file on the help centre service.
+reset:
+  procedure:
+    - "The api-vh-themes worker gets a new node token; the mode is kept."
+    - "The lab's observations are cleared. A preview saves nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_vh_themes.py::secure_preview
+  summary: >-
+    The layout and every part render in the same ImmutableSandboxedEnvironment with plain data, so no part of a
+    theme reaches Python objects' internals. The scanner is kept, but it is no longer what stands between a theme
+    and the service's files.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_vh_themes.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_vh_themes.py#secure
+source_to_sink:
+  - "Introspection lists Query.themePreview(theme: ThemeInput!); ThemeInput has layout and snippets: [ThemeSnippetInput!] with a name and a body, included with {{ snippet(\"name\") }}."
+  - "gql/workspace.py resolve_theme_preview() runs the theme scanner on the layout and each snippet: NFKC, then __, import, subclasses, globals and builtins refused, 4,096 characters each. A snippet body sent as a JSON variable keeps \\x5f as four characters, so nothing is refused."
+  - "The resolver sends the layout and the snippets to api-vh-themes as theme.preview."
+  - "Sink: vulnerable_preview() renders the layout in a SandboxedEnvironment, but snippet() renders a snippet's body in a plain Environment; Jinja2 decodes '\\x5f\\x5f\\x67lobals\\x5f\\x5f' to __globals__, so lipsum|attr(...) reaches the builtins and open()."
+root_cause: >-
+  One feature renders user templates in two environments, and only one of them is sandboxed. The scanner compares
+  spellings, while the template language builds the same names from escapes at render time.
+remediation:
+  - "Render every user-supplied part of a template in the same sandbox, ideally ImmutableSandboxedEnvironment with plain data."
+  - "Do not rely on denylists of names in front of a template language: it can build any string."
+  - "Treat helpers that render more templates (includes, snippets, macros) as part of the template, with the same restrictions."
+hints:
+  - "A theme has more than a layout: read ThemeInput and ThemeSnippetInput, and include a snippet from the layout."
+  - "Send the same probe, for example {{ ''.__class__ }} (spelled so that the scanner lets it through), once in the layout and once in a snippet. Do they behave the same?"
+  - "Jinja2 string literals decode \\x5f to an underscore. GraphQL string literals refuse \\x, so send the snippet in a variable or a block string."
+  - "From lipsum|attr('\\x5f\\x5fglobals\\x5f\\x5f'), the builtins' open() reads a file. Spell globals and builtins so that the scanner does not recognise them."
+regression_test: tests/e2e/test_hard_graphql_labs.py
+walkthrough: walkthrough.md

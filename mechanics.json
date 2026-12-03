@@ -4,7 +4,7 @@
   {
    "name": "labs total",
    "group": "labs",
-   "value": 54,
+   "value": 62,
    "source": "labs/*/lab-manifest.yaml",
    "unit": "labs"
   },
@@ -81,7 +81,7 @@
   {
    "name": "GraphQL API labs",
    "group": "labs",
-   "value": 8,
+   "value": 16,
    "source": "labs/*/lab-manifest.yaml (category graphql-api)",
    "unit": "labs"
   },
@@ -109,14 +109,14 @@
   {
    "name": "very hard labs",
    "group": "labs",
-   "value": 8,
+   "value": 12,
    "source": "labs/*/lab-manifest.yaml (difficulty very-hard)",
    "unit": "labs"
   },
   {
    "name": "insane labs",
    "group": "labs",
-   "value": 8,
+   "value": 12,
    "source": "labs/*/lab-manifest.yaml (difficulty insane)",
    "unit": "labs"
   },
@@ -124,7 +124,7 @@
    "name": "insane chain steps",
    "group": "labs",
    "value": "3–4",
-   "source": "labs/*/lab-manifest.yaml (chain; at least 2 techniques; REST 4, SOAP 3 or 4)",
+   "source": "labs/*/lab-manifest.yaml (chain; at least 2 techniques; REST 4, SOAP 3 or 4, GraphQL 3)",
    "unit": "steps"
   },
   {
@@ -213,7 +213,7 @@
    "name": "insane service credential derivation",
    "group": "validation",
    "value": "HMAC-SHA256(node token, label)",
-   "source": "services/worker-python/nexaflow_worker/labs/chain.py, services/worker-php/src/Labs/Chain.php, services/worker-node/src/labs/chain.js"
+   "source": "services/worker-python/nexaflow_worker/labs/chain.py, services/worker-php/src/Labs/Chain.php, services/worker-node/src/labs/chain.js, services/worker-java/src/main/java/com/nexaflow/worker/labs/Chain.java"
   },
   {
    "name": "timing threshold",
@@ -343,7 +343,7 @@
    "name": "node vm timeout",
    "group": "execution",
    "value": 1,
-   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js, vh_automation_import.js, ins_signed_automation.js, ins_partner_triggers.js (REST-INS-04 field rules and SOAP-INS-04 trigger descriptions 0.5 s)",
+   "source": "services/worker-node/src/labs/automation_script.js, webhook_transform.js, soap_transform.js, gql_transform.js, vh_automation_import.js, ins_signed_automation.js, ins_partner_triggers.js, ins_inbound_events.js (REST-INS-04 field rules, SOAP-INS-04 trigger descriptions and GQL-INS-03 guards 0.5 s)",
    "unit": "s"
   },
   {
@@ -488,8 +488,8 @@
   {
    "name": "idle memory",
    "group": "isolation",
-   "value": 3381,
-   "source": "docker stats on the build host (60 containers)",
+   "value": 3581,
+   "source": "docker stats on the build host (68 containers)",
    "unit": "MiB"
   },
   {
@@ -634,8 +634,8 @@
   {
    "name": "GraphQL endpoints",
    "group": "application",
-   "value": 2,
-   "source": "services/web/nexaflow/gql/__init__.py (ENDPOINTS: /graphql with introspection, /graphql/partner without)",
+   "value": 3,
+   "source": "services/web/nexaflow/gql/__init__.py (ENDPOINTS: /graphql with introspection, /graphql/partner without, /graphql/notifications with batches)",
    "unit": "endpoints"
   },
   {
@@ -665,6 +665,69 @@
    "value": 250,
    "source": "services/web/nexaflow/gql/__init__.py (MAX_FIELDS, fragments expanded)",
    "unit": "fields"
+  },
+  {
+   "name": "GraphQL notifications aliases per operation",
+   "group": "application",
+   "value": 5,
+   "unit": "aliases",
+   "source": "services/web/nexaflow/gql/notifications.py (ALIAS_LIMIT)"
+  },
+  {
+   "name": "GraphQL notifications cost per operation",
+   "group": "application",
+   "value": 50,
+   "unit": "points",
+   "source": "services/web/nexaflow/gql/notifications.py (COST_LIMIT; deliverabilityCheck 10, other fields 1)"
+  },
+  {
+   "name": "GraphQL notifications batch size",
+   "group": "application",
+   "value": 20,
+   "unit": "operations",
+   "source": "services/web/nexaflow/gql/notifications.py (BATCH_LIMIT; /graphql and /graphql/partner refuse batches)"
+  },
+  {
+   "name": "GraphQL notifications deliverability rate limit",
+   "group": "application",
+   "value": 10,
+   "unit": "requests per minute",
+   "source": "services/web/nexaflow/gql/notifications.py (RATE_LIMITED_FIELDS, requests that select deliverabilityCheck; a batch counts once)"
+  },
+  {
+   "name": "GraphQL caption checks per query",
+   "group": "application",
+   "value": 20,
+   "unit": "fields",
+   "source": "services/web/nexaflow/gql/workspace.py (CAPTION_CHECKS_PER_QUERY, templateLint)"
+  },
+  {
+   "name": "GraphQL request rule value length (GQL-LP / GQL-EB)",
+   "group": "application",
+   "value": "300 / 20000",
+   "unit": "characters",
+   "source": "services/web/nexaflow/gql/workspace.py (LAYOUT_RULES, BLOCK_RULES)"
+  },
+  {
+   "name": "GraphQL theme part length",
+   "group": "application",
+   "value": 4096,
+   "unit": "characters",
+   "source": "services/web/nexaflow/gql/workspace.py (THEME_PART_LIMIT, theme scanner)"
+  },
+  {
+   "name": "inbound event body size",
+   "group": "application",
+   "value": 16384,
+   "unit": "bytes",
+   "source": "services/web/nexaflow/api/inbound.py (MAX_BODY)"
+  },
+  {
+   "name": "approval delegation lifetime",
+   "group": "application",
+   "value": 8,
+   "unit": "hours",
+   "source": "services/worker-java/src/main/java/com/nexaflow/worker/labs/InsDelegatedRouting.java (DELEGATION_SECONDS)"
   },
   {
    "name": "published accounts",
@@ -725,28 +788,28 @@
   {
    "name": "python worker tests passing",
    "group": "tests",
-   "value": 110,
+   "value": 129,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "php worker tests passing",
    "group": "tests",
-   "value": 91,
+   "value": 98,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "java worker tests passing",
    "group": "tests",
-   "value": 120,
+   "value": 137,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "node worker tests passing",
    "group": "tests",
-   "value": 59,
+   "value": 62,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -760,35 +823,35 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 54,
+   "value": 55,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "NexaFlow application tests passing",
    "group": "tests",
-   "value": 227,
+   "value": 285,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 364,
+   "value": 422,
    "source": "./nexaflow test",
    "unit": "tests"
   },
   {
    "name": "host isolation checks passing",
    "group": "tests",
-   "value": 957,
+   "value": 1093,
    "source": "tools/verify_isolation.py",
    "unit": "checks"
   },
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 2045,
+   "value": 2344,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

@@ -102,6 +102,28 @@ SERVICES = {
     "trigger.register": "api-ins-triggers",
     "trigger.list": "api-ins-triggers",
     "trigger.fire": "api-ins-triggers",
+    # GraphQL workspace fields, the notifications endpoint and the dashboard, helpdesk, inbound and delegation services
+    "layout_preview.render": "api-vh-layout",
+    "deliverability.check": "api-vh-deliverability",
+    "email_block.preview": "api-vh-email-blocks",
+    "theme.preview": "api-vh-themes",
+    "template.lint": "api-ins-dashboards",
+    "dashboard.import": "api-ins-dashboards",
+    "dashboard.list": "api-ins-dashboards",
+    "dashboard.view": "api-ins-dashboards",
+    "helpdesk.signature_preview": "api-ins-helpdesk",
+    "helpdesk.token_check": "api-ins-helpdesk",
+    "reply_template.upsert": "api-ins-helpdesk",
+    "reply_template.list": "api-ins-helpdesk",
+    "reply_template.preview": "api-ins-helpdesk",
+    "automation.guard": "api-ins-inbound",
+    "inbound_event.receive": "api-ins-inbound",
+    "inbound_event.list": "api-ins-inbound",
+    "inbound_event.replay": "api-ins-inbound",
+    "document_template.check": "api-ins-delegation",
+    "delegation.grant": "api-ins-delegation",
+    "delegation.status": "api-ins-delegation",
+    "legacy_route.simulate": "api-ins-delegation",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
@@ -112,7 +134,10 @@ TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0
             "routing.rule_test": 8.0, "automation_bundle.dry_run": 8.0, "quote.simulate": 8.0,
             "ledger.custom_view": 8.0, "form.rule_test": 8.0, "signed_automation.dry_run": 8.0,
             "digest.queue": 12.0, "rating.quote_v2": 8.0, "contract.approval_check": 8.0,
-            "approval.bridge_route": 8.0, "rate_card.quote": 8.0, "trigger.describe": 8.0, "trigger.fire": 8.0}
+            "approval.bridge_route": 8.0, "rate_card.quote": 8.0, "trigger.describe": 8.0, "trigger.fire": 8.0,
+            "layout_preview.render": 8.0, "email_block.preview": 8.0, "theme.preview": 8.0, "dashboard.view": 8.0,
+            "reply_template.preview": 8.0, "inbound_event.replay": 8.0, "document_template.check": 8.0,
+            "legacy_route.simulate": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

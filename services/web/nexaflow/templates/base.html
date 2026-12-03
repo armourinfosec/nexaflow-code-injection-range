@@ -42,9 +42,12 @@
         {% if can('workflows.view') %}{{ nav('workflows.index', 'Workflows', 'flow', 'workflows.') }}{% endif %}
         {{ nav('approvals.index', 'Approvals', 'approve', 'approvals.', badge=nav_counts.get('approvals') or None) }}
         {% if can('workflows.edit') %}{{ nav('approval_integrations.index', 'Approval integrations', 'server', 'approval_integrations.') }}{% endif %}
+        {% if can('workflows.edit') %}{{ nav('approval_delegation.index', 'Approval delegation', 'users', 'approval_delegation.') }}{% endif %}
         {% if can('support.view') %}{{ nav('support.tickets', 'Support', 'chat', 'support.', badge=nav_counts.get('tickets') or None) }}{% endif %}
+        {% if can('support.edit') %}{{ nav('agent_signature.index', 'Agent signature', 'edit', 'agent_signature.') }}{% endif %}
         {% if can('reports.view') %}{{ nav('reports.index', 'Reports', 'list', 'reports.') }}{% endif %}
         {% if can('reports.edit') %}{{ nav('export_templates.index', 'Export templates', 'download', 'export_templates.') }}{% endif %}
+        {% if can('reports.edit') %}{{ nav('shared_dashboards.index', 'Shared dashboards', 'chart', 'shared_dashboards.') }}{% endif %}
       </div>
       {% if can('layouts.edit') or can('automation.view') or can('users.view') %}
       <div class="nav-group"><div class="nav-label">Administration</div>

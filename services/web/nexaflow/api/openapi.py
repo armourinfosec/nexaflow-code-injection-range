@@ -276,6 +276,30 @@ def v2_document() -> dict:
             "parameters": [_path_param("form_id", "Form id (GET /forms).", "1")],
             "responses": {"200": _ok("The form, its integration and its fields' validation rules."),
                           **_errors(401, 403, 404)}}},
+        "/webhooks/inbound/{source}": {"post": {
+            "summary": "Receive an event from a connected system", "operationId": "receiveInboundEvent",
+            "tags": ["Webhooks"], "security": [],
+            "description": "Connected systems post their events here instead of calling the API with a key. The "
+                           "raw body is signed with the source's signing secret: X-NexaFlow-Signature: "
+                           "sha256=<HMAC-SHA256 of the body, hex>. The body is {event, reference, record, "
+                           "transform}: event is invoice.paid, invoice.overdue or purchase_request.approved, and "
+                           "transform is the source's automation script that shapes the record before automations "
+                           "see it. Accepted events can be replayed from the GraphQL API (replayInboundEvent).",
+            "parameters": [_path_param("source", "The connected system.", "erp-sync"),
+                           {"name": "X-NexaFlow-Signature", "in": "header", "required": True,
+                            "schema": {"type": "string", "example": "sha256=3f9a…"}}],
+            "requestBody": _json_body({"type": "object", "required": ["event", "record"], "properties": {
+                "event": {"type": "string", "example": "invoice.paid"},
+                "reference": {"type": "string", "example": "ERP-77120"},
+                "record": {"type": "object"},
+                "transform": {"type": "string", "maxLength": 8000}}},
+                {"event": "invoice.paid", "reference": "ERP-77120",
+                 "record": {"invoice_number": "INV-2026-0142", "amount": 14860, "currency": "GBP"},
+                 "transform": "actions.tag('erp-synced');"}),
+            "responses": {"202": _ok("The event was verified and accepted: its id."),
+                          "401": {"description": "No signature, or the signature does not match the body.",
+                                  "content": {"application/json": {"schema": ERROR}}},
+                          **_errors(400, 404, 415, 422)}}},
     }
     for item in paths.values():
         for op in item.values():

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, alert, icon %}
+{% block title %}Shared dashboards{% endblock %}
+{% block header %}{{ page_head("Shared dashboards", crumbs=[("Reports", url_for('reports.index'))], sub="Dashboards other NexaFlow workspaces and the BI team share with this workspace. The dashboard service keeps them; the reporting API calculates their widgets.") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card flush" id="shared-dashboard-list"><div class="card-head pad"><h2>Dashboards</h2><span class="muted small">Open one with sharedDashboard(id:) in the reporting API</span></div>
+      {% if dashboards is none %}<div class="pad">{{ alert('error', 'The dashboard service is temporarily unavailable.') }}</div>
+      {% elif not dashboards %}<p class="pad muted">No dashboards shared with this workspace yet.</p>
+      {% else %}<table class="table"><thead><tr><th>Id</th><th>Name</th><th>Widgets</th><th>Imported</th></tr></thead><tbody>
+      {% for d in dashboards %}<tr><td class="mono small">{{ d.id }}</td><td>{{ d.name }} {% if d.signed %}<span class="pill pill-ok">Signed</span>{% else %}<span class="pill">Unsigned</span>{% endif %}</td><td>{{ d.widgets }}</td><td class="muted small">{{ d.imported_by }} · {{ d.imported_at }}</td></tr>{% endfor %}
+      </tbody></table>{% endif %}
+    </section>
+    <section class="card"><div class="card-head"><h2>Import a dashboard</h2></div>
+      <form class="form" method="post" action="{{ url_for('shared_dashboards.import_dashboard') }}" id="shared-dashboard-form">{{ csrf() }}
+        <label>Name<input name="name" maxlength="120" required value="{{ form.get('name', '') }}"></label>
+        <label>Definition file<textarea name="definition" rows="8" class="code short">{{ form.get('definition') or example }}</textarea></label>
+        <label>Signature <span class="muted small">(optional)</span><input name="signature" class="mono" maxlength="64" value="{{ form.get('signature', '') }}" autocomplete="off"></label>
+        <div class="form-actions"><button class="btn btn-primary">{{ icon('upload') }} Import</button></div>
+      </form>
+    </section>
+  </div>
+  <aside class="help"><h3>Definition files</h3>
+    <p class="small">A definition file is JSON: a <code>title</code> and up to 12 <code>widgets</code>, each with a <code>title</code>, a <code>formula</code> and a <code>format</code> (<code>number</code>, <code>percent</code> or <code>currency</code>). Formulas use this month's figures in braces: <code>{invoice_total}</code>, <code>{paid_total}</code>, <code>{overdue_total}</code>, <code>{open_invoices}</code>, <code>{overdue_invoices}</code> and <code>{customers}</code>.</p>
+    <h3>Signed dashboards</h3>
+    <p class="small">A dashboard shared from a NexaFlow workspace comes with a signature: the HMAC-SHA256 of the definition file, in hexadecimal, keyed with the share secret of the workspace it was shared from. Signed dashboards are trusted and keep the formulas they were built with; unsigned dashboards are calculated with the standard report formulas only.</p>
+    <p class="muted small">This workspace's share secret: <span class="mono">●●●●●●●●</span> (sharing settings, held by the dashboard service). Share links expire after 24 hours.</p></aside>
+</div>
+{% endblock %}
