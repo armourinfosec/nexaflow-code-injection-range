@@ -111,9 +111,9 @@ The Very Hard SOAP labs put one technique behind the XML firewall of a version 2
 rules on the parsed message, past which an MTOM attachment travels; SOAP-VH-02 context behind rules on the raw
 request, which read it as UTF-8; SOAP-VH-03 blind through a digest queue that always answers the same, with a
 calibrated timing oracle; SOAP-VH-04 expression behind rules that do not normalise identifiers). The Insane SOAP
-labs are chains of three or four steps through the SOAP services, operations only their WSDLs list, and NexaFlow's
-pages (SOAP-INS-01 blind then advanced, SOAP-INS-02 context then expression, SOAP-INS-03 blind then expression,
-SOAP-INS-04 context then scripting).
+labs are chains of three or four steps through the SOAP services, operations the Developers page does not list,
+and NexaFlow's pages (SOAP-INS-01 blind then advanced, SOAP-INS-02 context then expression, SOAP-INS-03 blind then
+expression, SOAP-INS-04 context then scripting).
 
 The Very Hard GraphQL labs put one technique behind the API's own defences (GQL-VH-01 basic behind request rules on
 the decoded strings, past which an enum value only introspection shows switches the template syntax; GQL-VH-02 blind
@@ -148,20 +148,22 @@ scripting, GQL-INS-04 blind then expression).
 Subnets are pinned (`.env`): edge `172.30.50.0/24`, front `.51`, core `.52`, labnet `.53`. The isolated test
 project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172.30.70–73.0/24`.
 
-## Secrets and keys (all generated into `.env` by `./nexaflow up`)
+## Secrets and keys (in `.env`, which `./nexaflow` creates from `.env.example`: every `change-me` becomes random hex)
 
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
-| `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
+| `SERVICE_KEY` | web, jobs, every worker (also in the validator's environment, unused) | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
 | `WORKER_KEY_<NAME>` (62, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
-| `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
+| `LAB_CONTROL_TOKEN` | validator, web (and jobs) | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
 | `DB_ADMIN_PASSWORD`, `DB_APP_PASSWORD` | db; web and jobs (app role only) | – | PostgreSQL |
-| `WEB_SECRET_KEY`, `ACADEMY_SECRET_KEY` | web, academy | – | Session signing; `WEB_SECRET_KEY` also derives every account's API key |
-| `LAB_ACCOUNT_PASSWORD` | web, academy | – | Password of the seven published accounts (default `NexaFlow!2026`) |
+| `WEB_SECRET_KEY`, `ACADEMY_SECRET_KEY` | web (and jobs), academy | – | Session signing; `WEB_SECRET_KEY` also derives every account's API key |
+| `LAB_ACCOUNT_PASSWORD` | web (and jobs), academy | – | Password of the seven published accounts (default `NexaFlow!2026`, not randomised) |
 
-Workers never receive the observer, academy, lab-control or database secrets.
+Workers never receive the observer, academy, lab-control or database secrets. The credentials the Insane labs'
+services use are not in `.env`: each worker derives its own from its node token (see the end of
+[Operations](#operations-parameters-and-results)).
 
 ## Worker contract (HTTP, port 8700, all four languages)
 
@@ -215,15 +217,38 @@ exists), "internet_reachable" (TCP 1.1.1.1:443, 1.5 s), "metadata_reachable" (TC
 ### Execution model inside a worker
 
 A **supervisor** process (HTTP server, control API, state) and an **executor** child process that runs every
-untrusted evaluation, vulnerable or secure. The supervisor kills the executor's process group when the
-wall-clock budget runs out and returns 504. Budgets: previews/tests 5 s, rule evaluations 3 s, automation runs
-5 s, document exports 12 s. Input caps: templates 20 000 characters, formulas/rules/conditions 500, scripts
-8 000. Output cap 64 KB.
+untrusted evaluation, vulnerable or secure. The supervisor kills the executor (its process group; for Java its
+descendants, then the JVM) when the wall-clock budget runs out and returns 504. Every operation has its own budget
+in the lab module (`OPERATIONS` / `budgets()`):
 
-* Python: `fork()` per evaluation with `RLIMIT_CPU`, `RLIMIT_AS` 384 MB, `RLIMIT_FSIZE` 1 MB, `RLIMIT_NOFILE` 64, `RLIMIT_CORE` 0.
-* Node: `child_process.fork()` per evaluation with `--max-old-space-size=64`.
-* PHP: `proc_open` of the PHP CLI per evaluation with `memory_limit=64M` and `max_execution_time`.
-* Java: one warm child JVM (`-Xmx128m -XX:MaxMetaspaceSize=96m -Xss512k -XX:+UseSerialGC -XX:-UsePerfData`), respawned on timeout, crash, mode switch and reset.
+| Budget | Operations |
+|---|---|
+| 1 s | `automation.guard` |
+| 3 s | `pricing.test`, `validation.test`, `report.compute`, `routing.test`, `automation.lint`, `ledger.compute`, `rule.evaluate`, `webhook.test`, `api.soap.rating`, `api.soap.transform`, `api.gql.columns`, `api.gql.routing`, `api.gql.transform`, `automation_bundle.import`, `oauth.client_token`, `oauth.token_check`, `export.pattern_check`, `export.template_list`, `export.template_upload`, `ledger.session_open`, `ledger.column_put`, `form.rule_test`, `signed_automation.import`, `signed_automation.list`, `cover_note.render`, `report_footer.render`, `rating.quote_v2`, `contract_layout.upload`, `contract_layout.list`, `rate_card.validate`, `rate_card.import`, `rate_card.list`, `rate_card.quote`, `trigger.describe`, `trigger.register`, `trigger.list`, `deliverability.check`, `template.lint`, `dashboard.import`, `dashboard.list`, `helpdesk.token_check`, `reply_template.upsert`, `reply_template.list`, `inbound_event.receive`, `inbound_event.list`, `delegation.grant`, `delegation.status` |
+| 4 s | `routing.rule_test`, `contract.approval_check`, `approval.notice_preview`, `approval.bridge_route`, `layout_preview.render`, `document_template.check`, `legacy_route.simulate` |
+| 5 s | every other operation |
+| 6 s | `digest.queue` |
+| 12 s | `document.export` |
+
+NexaFlow's client (`workers.py`, `TIMEOUTS`) waits longer than the budget: 18 s for `document.export`, 12 s for
+`report.compute` and `digest.queue`, 10 s for `automation.run` and every operation the map does not name, and 8 s
+for the 32 others it names (the rule, formula, condition and script evaluations, and most of the hard labs' renders,
+dry runs and replays). A call that runs out on NexaFlow's side shows *The request took too long to process.* and
+sends no observation.
+
+Input caps are set per lab: templates at most 20 000 characters (several labs 1 000 to 8 000), formulas, rules and
+conditions 400 to 1 000 (500 in most labs), scripts 8 000. Output cap 64 KB (Python and PHP cut each text field,
+Node answers 500 for a larger result, Java's template output stops with an error).
+
+* Python: a child forked per evaluation from a fork server, with `RLIMIT_CPU` (budget + 1 s), `RLIMIT_AS` 384 MB,
+  `RLIMIT_FSIZE` 1 MB, `RLIMIT_NOFILE` 64, `RLIMIT_CORE` 0.
+* Node: `child_process.fork()` per evaluation (detached, minimal environment) with `--max-old-space-size=64
+  --v8-pool-size=1`, plus `--disallow-code-generation-from-strings` in secure mode.
+* PHP: `proc_open` of `setsid php` per evaluation (minimal environment) with `memory_limit=64M` and
+  `max_execution_time` = budget + 2 s.
+* Java: one warm child JVM (`-Xmx128m -XX:MaxMetaspaceSize=96m -Xss512k -XX:+UseSerialGC -XX:-UsePerfData`, cleared
+  environment), respawned on timeout, crash (exit, broken pipe or invalid answer), out of memory (the request gets
+  422), mode switch and reset.
 
 Source regions shown in the Academy are delimited by comment lines containing `@region vulnerable`,
 `@region secure` and `@endregion`.
@@ -243,7 +268,7 @@ template context, the database or the environment.
 | `layout.preview` | `source` (FreeMarker layout), `sample` {customer {...}, contract {number, start_date, term_months, value, currency}, org {...}} | `{"html"}` |
 | `campaign.preview` | `subject`, `body` (Twig), `sample` {contact {first_name, last_name, company, email}, offer {code, discount, expires}, sender {...}} | `{"subject", "html"}` |
 | `macro.preview` | `body` (Jinja2), `sample` {ticket {number, subject, status, priority, customer_name, contact_first_name}, agent {full_name, first_name, signature}} | `{"text"}` |
-| `pricing.test` | `formula`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` (non-numeric values are returned as their `repr` string with `numeric=false`) |
+| `pricing.test` | `formula`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` (booleans are returned as JSON booleans, other non-numeric values as their `repr` string, both with `numeric=false`) |
 | `validation.test` | `rule`, `value` (str), `record` {field: value} | `{"value"}` (JSON value the rule returned) |
 | `report.compute` | `rows` [{field: value}], `columns` [{label, formula}] (placeholders `{amount}`) | `{"values": [[cell, ...], ...]}` (one list per row, one cell per column) |
 | `routing.test` | `condition`, `request` {amount, currency, department, costCenter, vendor, category, requester} | `{"value", "matched"}` |
@@ -275,18 +300,18 @@ template context, the database or the environment.
 | `api.gql.routing` | `condition`, `request` {number, amount, currency, department, category, requester} | `{"value", "matched"}` |
 | `api.gql.transform` | `event`, `record` {...}, `transform` (name or object: pick \| rename \| script) | `{"transform", "body"}` |
 | `partner_message.render` | `format` (`json` \| `form` \| `xml`), `dialect` (`standard` \| `legacy`), `subject`, `body`, `sample` (as `email.preview`) | `{"format", "dialect", "subject", "html"}` |
-| `notification.dry_run` | `subject`, `body` (the saved notification with the merge patch applied), `sample` (as `notification.test`) | `{"deliverable": bool}` (rendered text is never returned) |
+| `notification.dry_run` | `subject`, `body` (the saved notification with the merge patch applied), `sample` (as `notification.test`) | `{"deliverable": bool}` (false for an empty body; 422 when the template does not render; rendered text is never returned) |
 | `routing.rule_test` | `combinator` (`all` \| `any`), `conditions` [{path, expr}], `request` {number, amount, currency, department, costCenter, category, vendor, requester} | `{"matched", "conditions": [{path, value, met}]}` |
-| `automation_bundle.import` | `name`, `event`, `steps` [{type: tag\|notify\|set\|script, …}] | `{"id" (imp_…), "name", "event", "steps"}` |
+| `automation_bundle.import` | `name`, `event`, `steps` [{type: tag\|notify\|set\|script, …}] | `{"id" (imp_…), "name", "event", "steps"}` (`steps` is the number of steps) |
 | `automation_bundle.dry_run` | `id`, `event`, `payloads` {event: record} | `{"id", "name", "event", "dry_run", "steps": [{step, type, status, result?}], "actions", "log", "record"}` |
 | `portal.welcome_preview` | `template` (Django), `partner` {company, contact_name, tier} | `{"html"}` |
-| `oauth.client_token` | `client_id`, `client_secret`, `scope` | `{"access_token", "token_type", "expires_in", "scope"}` (422 for a wrong client) |
+| `oauth.client_token` | `client_id`, `client_secret`, `scope` | `{"access_token", "token_type", "expires_in", "scope"}` (422 for a wrong client or scope) |
 | `oauth.token_check` | `token` | `{"active", "client_id"?, "scope"?}` |
-| `quote.simulate` | `token`, `formula` (empty: the standard 4 %), `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` |
+| `quote.simulate` | `token`, `formula` (NexaFlow sends `subtotal * 0.04` when the partner sends none), `quote` {subtotal, quantity, customer {segment, region, years}} | `{"value", "numeric"}` (422 without an active access token) |
 | `export.pattern_check` | `pattern`, `period`, `report` {id, name, slug, dataset} | `{"valid": true}` (422 otherwise; the file name is never returned) |
 | `export.template_list` | – | `{"templates": [{id, name, signed, uploaded_by, uploaded_at}]}` |
-| `export.template_upload` | `name`, `body`, `signature` (optional, 64 hex), `uploaded_by` | `{"id" (et_…), "name", "signed"}` |
-| `export.render` | `id`, `report` {id, name, dataset}, `rows` [{…}] | `{"name", "signed", "content"}` |
+| `export.template_upload` | `name`, `body`, `signature` (optional, 64 hex), `uploaded_by` | `{"id" (et_…), "name", "signed"}` (422 when the signature does not match) |
+| `export.render` | `id`, `report` {id, name, dataset}, `rows` [{invoice_number, customer, issue_date, due_date, status, total}] (at most 200) | `{"name", "signed", "content"}` |
 | `dunning.preview` | `template` (Twig), `invoice` {number, issue_date, due_date, currency, total, balance, days_overdue}, `customer` {name, contact_name, address_line1, city, postcode} | `{"html"}` |
 | `ledger.session_open` | `account`, `password` | `{"session" (lss_…), "account", "expires_in"}` |
 | `ledger.column_put` | `session`, `name`, `label`, `formula` (placeholders `{balance}`) | `{"name", "label", "formula", "status": "saved", "view"}` |
@@ -304,17 +329,17 @@ template context, the database or the environment.
 | `contract_layout.list` | – | `{"layouts": [{id, name, countersigned, uploaded_by, uploaded_at}]}` |
 | `contract.render_countersigned` | `id`, `signatory`, `customer` {name, account_number, address_line1, city, postcode}, `contract` {number, start_date, term_months, value, currency, payment_days}, `org` {name, legal_name, address}, `generated_on` | `{"id", "name", "countersigned", "html"}` |
 | `approval.notice_preview` | `template`, `notice` {request {number, amount, currency, department, cost_center, vendor, description, requester}, approver {full_name, email}, channel} | `{"html"}` |
-| `approval.bridge_route` | `account`, `password` (the UsernameToken), `condition`, `request` {number, amount, currency, department, costCenter, vendor, category, requester} | `{"authenticated": false}` or `{"authenticated": true, "matched", "value"}` |
-| `rate_card.validate` | `description`, `partner` (code), `card` {name, tier, currency} | `{"valid": true}` (422 *The description is not valid: <exception>* otherwise) |
+| `approval.bridge_route` | `account`, `password` (the UsernameToken), `condition`, `request` {number, amount, currency, department, costCenter, vendor, category, requester} | `{"authenticated": false}` or `{"authenticated": true, "matched", "value"}` (`value` as a string) |
+| `rate_card.validate` | `description`, `partner` (code), `card` {name, tier, currency} | `{"valid": true}` (422 *The description is not valid: <exception class name>* otherwise) |
 | `rate_card.import` | `name`, `csv` (partner_code, partner_key, tier, min_quantity, discount_formula), `imported_by` | `{"id" (rc_…), "name", "partner_code", "tiers"}` (422 *Row n: …* otherwise) |
 | `rate_card.list` | – | `{"cards": [{id, name, partner_code, partner_name, tiers, imported_by, imported_at}], "partners": [{code, name}]}` |
 | `rate_card.quote` | `id`, `quote` {subtotal, quantity, customer {segment, region, years}} | `{"card", "tier", "value", "numeric"}` |
 | `trigger.describe` | `event`, `description`, `record` {...} | `{"text"}` |
 | `trigger.register` | `name`, `event`, `script`, `secret` (optional, the integration's webhook secret), `registered_by` | `{"id" (trg_…), "name", "event", "verified"}` (422 when the secret does not match) |
 | `trigger.list` | – | `{"triggers": [{id, name, event, verified, registered_by, registered_at}]}` |
-| `trigger.fire` | `id`, `records` {event: record} | `{"id", "name", "event", "verified", "log", "actions", "result"}` |
-| `layout_preview.render` | `body`, `syntax` (`standard` \| `square_bracket`), `customer` {name, account_number, contact_name, city, country}, `document` {title, reference, date}, `sender` {full_name, title, company}, `org` {name, legal_name} | `{"html"}` |
-| `deliverability.check` | `subject`, `body`, `sample` {request {number, amount, currency, department, cost_center, vendor, description, requester}, approver {full_name, email}, workflow {name, step}} | `{"deliverable": bool}` (false when the template does not render) |
+| `trigger.fire` | `id`, `records` {event: record} | `{"id", "name", "event", "verified", "log", "actions" [str], "result"}` (`result` is JSON text or null) |
+| `layout_preview.render` | `body`, `syntax` (`standard` \| `square_bracket`), `customer` {name, account_number, contact_name, city, country}, `document` {title, reference, date}, `sender` {full_name, title, company}, `org` {name, legal_name} | `{"syntax", "html"}` (422 for another syntax) |
+| `deliverability.check` | `subject`, `body`, `sample` {request {number, amount, currency, department, cost_center, vendor, description, requester}, approver {full_name, email}, workflow {name, step}} | `{"deliverable": bool}` (false when the template does not render; 422 for an empty body) |
 | `email_block.preview` | `body` (merge tags `{contact.first_name}`), `sample` {contact {first_name, last_name, company, email}, campaign {name, offer_code, expires}, sender {name, company, email}} | `{"html"}` |
 | `theme.preview` | `name`, `layout`, `snippets` [{name, body}], `page` {...}, `org` {name, support_email} | `{"html"}` |
 | `template.lint` | `body` (a widget caption) | `{"ok": bool}` |
@@ -323,9 +348,9 @@ template context, the database or the environment.
 | `dashboard.view` | `id`, `metrics` {invoice_total, paid_total, overdue_total, open_invoices, overdue_invoices, customers} | `{"id", "name", "signed", "widgets": [{title, format, value}]}` |
 | `helpdesk.signature_preview` | `template`, `agent` {...} | `{"html"}` |
 | `helpdesk.token_check` | `token` | `{"active": false}` or `{"active": true, "client_id", "scopes"}` |
-| `reply_template.upsert` | `token`, `key`, `name`, `body`, `updated_by` | `{"id" (rt_…), "key", "name", "source", "updated_at"}` |
+| `reply_template.upsert` | `token`, `key`, `name`, `body`, `updated_by` | `{"id" (rt_…), "key", "name", "source", "updated_at"}` (422 when the token is not valid, as for the two below) |
 | `reply_template.list` | `token` | `{"templates": [{id, key, name, source, updated_by, updated_at}]}` |
-| `reply_template.preview` | `token`, `id`, `ticket` {...}, `agent` {...} | `{"id", "key", "name", "text"}` |
+| `reply_template.preview` | `token`, `id`, `ticket` {...}, `agent` {full_name, first_name} | `{"id", "key", "name", "text"}` |
 | `automation.guard` | `expression`, `event`, `record` {...} | `{"value": bool}` |
 | `inbound_event.receive` | `source`, `body` (the raw request body), `signature` (`sha256=<hex>`) | `{"id" (evt_…), "event", "verified": true, "status": "accepted"}` (422 when the signature does not match) |
 | `inbound_event.list` | – | `{"events": [{id, source, event, reference, received_at, verified}]}` |
@@ -333,17 +358,18 @@ template context, the database or the environment.
 | `document_template.check` | `layout`, `approval` {request {number, amount, currency, department, cost_center, vendor, requester}, approver {full_name, email}} | `{"renders": bool}` |
 | `delegation.grant` | `account`, `code` | `{"granted": true, "account", "scope", "expires_in"}` (422 when the code is not valid) |
 | `delegation.status` | `account` | `{"delegated": bool}` |
-| `legacy_route.simulate` | `account`, `condition`, `request` {number, amount, currency, department, costCenter, category, requester} | `{"matched", "value"}` (422 without a delegation) |
+| `legacy_route.simulate` | `account`, `condition`, `request` {number, amount, currency, department, costCenter, category, requester} | `{"matched", "value"}` (`value` as a string; 422 without a delegation) |
 
 The Insane labs' services hold credentials of their own (the partner portal's OAuth client secret and access token,
 the export and automation signing keys, the ledger service password and session, the contracts office's countersign
 key, the approval bridge's password, the partners' rate card keys, the integration's webhook secret, the
 dashboard share secret, the helpdesk integration token, the inbound signing secret, the approval delegate code).
-The workers derive them as
-HMAC-SHA256(node token, label), so they change at every reset and none of them reveals the node token
-(`chain.py`, `Chain.php`, `chain.js`). Records a service keeps between requests (uploaded export templates,
-imported automations, saved ledger columns, contract layouts, rate cards, partner triggers, shared dashboards,
-reply templates, inbound events, delegations) live in the worker's state directory and are wiped at every reset.
+None is in `.env` or NexaFlow's database: each worker derives its own as the first 16 to 32 hex characters of
+HMAC-SHA256(node token, label), some with a prefix (`nfp_`, `lss_`, `hdi_`), so they change at every reset and none
+of them reveals the node token (`chain.py`, `Chain.php`, `chain.js`, `Chain.java`). Records a service keeps between
+requests (uploaded export templates, imported and signed automations, saved ledger columns, contract layouts, rate
+cards, partner triggers, shared dashboards, reply templates, inbound events, delegations) live in
+`WORKER_STATE_DIR/records/<name>.json` (the last 50 of each), survive a mode switch and are wiped at every reset.
 
 ## Observations (web and jobs → validator)
 
@@ -369,19 +395,20 @@ reply templates, inbound events, delegations) live in the worker's state directo
 | Endpoint | Response |
 |---|---|
 | `GET /v1/labs` | `{"labs": [lab, ...]}` |
-| `GET /v1/labs/<id>` | `lab` plus `"activity": [{at, operation, mode, status, elapsed_ms, outcome}]` (last 20) |
+| `GET /v1/labs/<id>` | `lab` (checked live with the worker unless `?live=0`) plus `"activity": [{at, operation, trigger, mode, status, elapsed_ms, outcome, summary}]` (last 20) |
 | `POST /v1/labs/<id>/launch` | Switch the worker to vulnerable mode and make sure it is seeded. Returns `lab`. |
 | `POST /v1/labs/<id>/mode` `{"mode"}` | Returns `lab`. |
-| `POST /v1/labs/<id>/reset` | New challenge values, worker reset with the seed, web dataset restore, observations cleared. Returns `lab`. |
+| `POST /v1/labs/<id>/reset` | New challenge values, worker reset with the seed, web dataset restore, observations cleared. Returns `lab` plus `"ok"` and `"problems"`. |
 | `POST /v1/labs/<id>/submit` `{"engine"}` or `{"secret"}` | `{"accepted": bool, "message", "lab"}` |
-| `POST /v1/reset-all` | Every lab reset and the whole NexaFlow dataset restored. |
+| `POST /v1/reset-all` | Every lab reset and the whole NexaFlow dataset restored. `{"ok", "problems", "labs"}` |
 | `GET /v1/workers/<name>/info` | The worker's isolation self-report. |
-| `GET /v1/environment` | `{"web": bool, "workers": {name: {"online", "mode", "seeded"}}}` |
+| `GET /v1/environment` | `{"web": bool, "workers": {name: {"lab_id", "online", "mode", "seeded", "error"}}}` |
 
-`lab` = `{"lab_id", "worker", "mode", "worker_online", "seeded", "solved", "solved_at", "evidence": [{"at",
-"summary"}], "challenge": {...}, "submissions": {"engine": bool, "attempts": n}, "generation"}` (`generation`
-increases with every reset). `challenge` exposes only what
-the learner must see: `{"operands": [a, b]}` for SSTI-01 and SSTI-02, `{}` otherwise. Secrets never leave the
+`lab` = `{"lab_id", "code", "worker", "mode", "worker_mode", "worker_online", "worker_error", "seeded", "solved",
+"solved_at", "evidence": [{"at", "summary"}], "challenge": {...}, "completion_type", "submissions": {"kind",
+"engine": bool, "designated": bool, "attempts": n}, "last_reset_at", "generation", "observations"}` (`generation`
+increases with every reset). `challenge` exposes only what the learner must see: `{"operands": [a, b]}` for the
+`designated-value` labs (the first row of the table below), `{}` otherwise. Secrets never leave the
 validator except to their own worker.
 
 `python -m validator.reset <lab-id>|all` performs the same resets from the command line (used by `./nexaflow reset`).
@@ -399,60 +426,77 @@ challenge values, and a mode mismatch is corrected.
 
 ### Completion rules
 
-Every rule needs an observation from the lab's own worker with `worker_mode == "vulnerable"` while the validator's
-own record also says vulnerable. "Not in any input" means: not in any input value and not in all input values
-joined together.
+Every rule needs an observation from the lab's own worker, of the lab's `completion.operation` (for an Insane lab,
+the operation of its chain's last step, such as `quote.simulate` or `legacy_route.simulate`), with
+`worker_mode == "vulnerable"` while the validator's own record also says vulnerable. "Not in any input" means: not
+in any input value and not in all input values joined together.
 
 | `completion.type` | Rule |
 |---|---|
-| `designated-value` | `str(a*b)` in `output_text` and not in any input. SSTI-02 also needs a correct `engine` submission (`twig`, case-insensitive), in either order. |
+| `designated-value` | `str(a*b)` in `output_text` and not in any input. SSTI-02 also needs a correct `engine` submission (`twig`, or `Twig 3`, `Twig (PHP)`; case-insensitive), in either order. |
 | `context-disclosure` | `values.erp_api_key` in `output_text` and not in any input. |
 | `node-token` | node token in `output_text` and not in any input. |
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
-| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test`, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03, `notification.dry_run` for REST-VH-02, `digest.queue` for SOAP-VH-03 or `deliverability.check` for GQL-VH-02) exists since the last reset. |
+| `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable observation of the lab's operation (`notification.test` for SSTI-04, `notification.check` for REST-05, `api.soap.validate` for SOAP-04, `api.gql.deliverable` for GQL-03, `notification.dry_run` for REST-VH-02, `digest.queue` for SOAP-VH-03 or `deliverability.check` for GQL-VH-02) exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
 
 ## REST API (`/api`, on NexaFlow's port through the gateway)
 
 NexaFlow's partner and mobile API (`services/web/nexaflow/api/`). It uses the same data, accounts and permissions as
 the web pages. The handlers only check the request, load NexaFlow records and call the lab's worker operation through
-`workers.call()` (which relays the observation, `actor` = the key's username); nothing is evaluated in NexaFlow.
+`workers.call()` (which relays the observation, `actor` = the key's username; on the routes without a key, the OAuth
+client id, `partner`, the service account or `inbound:<source>`); nothing is evaluated in NexaFlow.
 
 * **Keys.** Every account has one: `nfk_` + the first 32 hex characters of HMAC-SHA256(`WEB_SECRET_KEY`, username),
   computed on demand (nothing stored). Shown on `/account` (**API access**) and `/developers`. Sent as `X-API-Key` or
   `Authorization: Bearer <key>`; otherwise `401` with `WWW-Authenticate: Bearer`. Sessions and CSRF tokens play no part.
-* **Base URLs and documents.** `/api/v2` (current; OpenAPI 3 at `/api/openapi.json`), `/api/v1` (retired, still
-  answering; `/api/v1/openapi.json`), `/api/v3` (preview for partner integrations; `/api/v3/openapi.json`). The
+* **Base URLs and documents.** `/api/v2` (current; OpenAPI 3 at `/api/openapi.json`, also `/api/v2/openapi.json`),
+  `/api/v1` (retired, still answering; `/api/v1/openapi.json`), `/api/v3` (preview for partner integrations;
+  `/api/v3/openapi.json`). Each base URL, and `/api/v2/partner`, answers `GET` without a key with a short index. The
   partner API (`/api/v2/partner`, REST-INS-01) takes a partner access token from `POST /api/v2/oauth/token` (OAuth 2.0
-  client credentials) instead of an API key, and its document `/api/v2/partner/openapi.json` is served only to
-  partner tokens. JavaScript client: `/static/js/api-client.js`. `POST /api/v2/internal/rules/evaluate`
-  is deliberately absent from the OpenAPI document (REST-08) and is named only in the client.
-* **Errors** are JSON: `{"error": {"code", "message", "field"?}}` (400, 401, 403, 404, 405, 415, 422, 429, 503, 504).
-* **Methods.** The API answers GET and POST; PUT, PATCH and DELETE sent directly get `405` (`Allow: GET, POST`). A POST
-  with `X-HTTP-Method-Override: PUT|PATCH|DELETE` is dispatched as that method (REST-07).
-* **Bodies.** JSON everywhere; `POST /api/v2/messages/preview` also takes a form post and `application/xml`
-  (`<message>` with `<template>`, `<subject>`, `<body>`, `<customer>`; REST-02), parsed with defusedxml: DTDs, entities
-  and external references are refused with `400 invalid_xml`, character references and CDATA work.
+  client credentials, form or JSON; errors in the RFC 6749 shape `{"error", "error_description"}`) instead of an API
+  key, and its document `/api/v2/partner/openapi.json` is served only to partner tokens. JavaScript client:
+  `/static/js/api-client.js`. `POST /api/v2/internal/rules/evaluate` is deliberately absent from the OpenAPI
+  document (REST-08) and is named only in the client.
+* **Errors** are JSON: `{"error": {"code", "message", "field"?, "rule"?}}` (400, 401, 403, 404, 405, 413, 415, 422,
+  429, 500, 503, 504); the OAuth token route and the v3 dry run (no body) are the exceptions. `413 too_large` for
+  any body over 256 KB (through the gateway, nginx's own `client_max_body_size 256k` answers first).
+* **Methods.** The API answers GET, HEAD, POST and OPTIONS; PUT, PATCH and DELETE sent directly get `405`
+  (`Allow: GET, POST`). A POST with `X-HTTP-Method-Override: PUT|PATCH|DELETE` is dispatched as that method (REST-07,
+  REST-INS-03); any other override is `400 invalid_method_override`.
+* **Bodies.** JSON (any `*+json` type) everywhere; `POST /api/v2/messages/preview` and the v3 and v1
+  `partner/messages/render` routes also take a form post (`application/x-www-form-urlencoded` or
+  `multipart/form-data`) and XML (`application/xml` or `text/xml`; `<message>` with `<template>`, `<subject>`,
+  `<body>`, `<customer>`; REST-02, REST-VH-01), parsed with defusedxml: DTDs, entities and external references are
+  refused with `400 invalid_xml`, character references and CDATA work. Other content types get `415`.
 * **Rate limit and batch.** `POST /api/v2/notifications/check` and `POST /api/v2/batch`: 10 requests a minute per key
-  each (`429`, `Retry-After`, `X-RateLimit-*`; counters in a lock-protected file shared by the gunicorn workers). A
-  batch runs up to 50 GET or POST sub-requests to `/api/v2` and counts once (REST-05). `POST
-  /api/v3/notifications/dry-run`: 120 a minute per key (REST-VH-02).
-* **OPTIONS** on a route answers `204` with `Allow` and, where the route announces related actions, `Link` headers
-  (`GET /api/v2/forms/{id}/rules` announces `rules:test`, REST-INS-04). `GET /api/v2/exports` sends its related
-  action in a `Link` header with the response (`patterns:validate`, REST-INS-02). Neither operation is in the OpenAPI
-  document.
-* **Inbound events** (`api/inbound.py`). `POST /api/v2/webhooks/inbound/{source}` (`erp-sync`) takes no API key
-  (`security: []` in the OpenAPI document): connected systems sign the raw body with the source's signing secret,
-  `X-NexaFlow-Signature: sha256=<HMAC-SHA256, hex>`. NexaFlow passes the body and the signature to the inbound event
-  service, which checks the signature and keeps the event; `202 {"id", "event", "status": "accepted"}`, `401
-  signature_required` or `invalid_signature`, `413 body_too_large` (16 KB), `400 invalid_body` (not UTF-8). The
-  events are replayed from the GraphQL API (`replayInboundEvent`, GQL-INS-03).
-* **API firewall** (`api/firewall.py`) in front of the v3 routes and the v1 partner message route: every decoded
-  string of the request (JSON at any depth, form fields, XML text after character references and CDATA) is
-  NFKC-normalised and checked against the route's rule set; a hit is `403 request_blocked` with `X-Firewall-Rule`.
-  `PM` (partner messages, 240 characters a value): `{{`, `{%`, `{#`. `NF` (notification dry runs, 200): `password`,
-  `relay`, `[`, `__`. `RT` (routing rules, 500, whitespace squeezed): `T(`, `forname`, `runtime`, `processbuilder`,
-  `exec`, `new `.
+  each (`429`, `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`; counters in a lock-protected file shared
+  by the gunicorn workers). A batch runs up to 50 GET or POST sub-requests to `/api/v2/` and counts once (REST-05);
+  only the original v2 routes can be batched (the exports, forms, automations, ledger view, partner, OAuth, inbound
+  and document routes answer `400` *Batches cannot be nested.*). `POST /api/v3/notifications/dry-run`: 120 a minute
+  per key (REST-VH-02).
+* **OPTIONS** on a route answers `204` without a key with `Allow` and, where the route announces related actions,
+  `Link` headers (`GET /api/v2/forms/{id}/rules` announces `rules:test`, REST-INS-04). `GET /api/v2/exports` sends
+  its related action in a `Link` header with the response (`patterns:validate`, REST-INS-02). Neither operation is in
+  the OpenAPI document.
+* **Inbound events** (`api/inbound.py`). `POST /api/v2/webhooks/inbound/{source}` (`erp-sync`; another source is
+  `404`) takes no API key (`security: []` in the OpenAPI document): connected systems sign the raw body with the
+  source's signing secret, `X-NexaFlow-Signature: sha256=<HMAC-SHA256, hex>`. The body must be JSON (`415`
+  otherwise, `400 invalid_json` when it does not parse, both before the signature is looked at). NexaFlow passes the
+  body and the signature to the inbound event service (`inbound_event.receive`), which checks the signature and keeps
+  the event; `202 {"id", "event", "status": "accepted"}`, `401 signature_required` or `invalid_signature`,
+  `413 body_too_large` (16,384 bytes), `422 invalid_event`. The events are replayed from the GraphQL API
+  (`replayInboundEvent`, GQL-INS-03).
+* **API firewall** (`api/firewall.py`) on the v3 routes and the v1 partner message route, after authentication, the
+  permission check, the rate limit and body parsing and before the worker is called: every string of the request
+  body (JSON keys and values at any depth, form field names and values, XML element text, tails and attribute
+  values after character references and CDATA) is checked in NFKC form, case-insensitively, against the route's rule
+  set (the original value is what the worker gets). Query parameters and headers are not checked, and the dry run
+  checks only a JSON body. A hit is `403 request_blocked` with the rule in `X-Firewall-Rule` and `error.rule`; a
+  value longer than the set's limit (after NFKC) is rule `<set>-LEN`. `PM` (partner messages, 240 characters a
+  value): `{{`, `{%`, `{#` (PM-1001–1003). `NF` (notification dry runs, 200): `password`, `relay`, `[`, `__`
+  (NF-2001–2004). `RT` (routing rules, 500): `forname`, `runtime`, `processbuilder`, `exec` with whitespace squeezed
+  out (RT-3002–3005), and the patterns `\bT\s*\(` (RT-3001) and `\bnew\s` (RT-3006) on the value as sent.
 
 | Lab | Requests | Worker operation |
 |---|---|---|
@@ -468,11 +512,12 @@ the web pages. The handlers only check the request, load NexaFlow records and ca
 | REST-VH-01 | `POST /api/v3/partner/messages/render` and `POST /api/v1/partner/messages/render` (JSON, form or XML; `X-Template-Dialect: standard \| legacy`) | `partner_message.render` |
 | REST-VH-02 | `POST /api/v3/notifications/dry-run?template=` (`application/merge-patch+json` on {subject, body}; `204` or `422`, no body) | `notification.dry_run` |
 | REST-VH-03 | `POST /api/v3/routing/rules:test` (`when` = {all \| any: [{expr}]}) | `routing.rule_test` |
-| REST-VH-04 | `POST /api/v2/automations/import` (`{"version", "bundle"}`, bundle = base64 JSON {name, event, steps}), `POST /api/v2/automations/{imp_…}/dry-run` | `automation_bundle.import`, `automation_bundle.dry_run` |
-| REST-INS-01 | page `/partner-portal` (welcome message), `POST /api/v2/oauth/token`, `GET /api/v2/partner/openapi.json`, `POST /api/v2/partner/quotes:simulate` (`discount_formula`) | `portal.welcome_preview`, `oauth.client_token`, `oauth.token_check`, `quote.simulate` |
-| REST-INS-02 | `GET /api/v2/exports` (`Link`), `POST /api/v2/exports/patterns:validate` (`200` or `422`), page `/reports/export-templates` (signed upload), `POST /api/v2/exports/{et_…}/render` | `export.pattern_check`, `export.template_upload`, `export.render` |
-| REST-INS-03 | page `/invoices/dunning-letters` (letter preview), `POST /api/v1/service-sessions`, `POST /api/v1/ledger/columns` with `X-HTTP-Method-Override: PUT` and `X-Service-Session`, `GET /api/v2/ledger/views/custom` | `dunning.preview`, `ledger.session_open`, `ledger.column_put`, `ledger.custom_view` |
-| REST-INS-04 | `OPTIONS /api/v2/forms/{id}/rules` (`Link`), `POST /api/v2/forms/{id}/rules:test` (`{"valid"}`), page `/automation/partner-automations` (signed import), `POST /api/v2/automations/{sig_…}/dry-run` | `form.rule_test`, `signed_automation.import`, `signed_automation.dry_run` |
+| REST-VH-04 | `POST /api/v2/automations/import` (`{"format": "nexaflow.automation-export", "version": 1 \| 2, "bundle"}`, bundle = base64 JSON {name, event, steps}; `201`), `POST /api/v2/automations/{imp_…}/dry-run` | `automation_bundle.import`, `automation_bundle.dry_run` |
+| REST-INS-01 | page `/partner-portal` (welcome message; `campaigns.edit`), `POST /api/v2/oauth/token`, `GET /api/v2/partner/openapi.json`, `POST /api/v2/partner/quotes:simulate` (`discount_formula`) | `portal.welcome_preview`, `oauth.client_token`, `oauth.token_check`, `quote.simulate` |
+| REST-INS-02 | `GET /api/v2/exports` (`Link`), `POST /api/v2/exports/patterns:validate` (`200` or `422`), page `/reports/export-templates` (signed upload; `reports.edit`), `POST /api/v2/exports/{et_…}/render` | `export.pattern_check`, `export.template_list`, `export.template_upload`, `export.render` |
+| REST-INS-03 | page `/invoices/dunning-letters` (letter preview; `invoices.edit`), `POST /api/v1/service-sessions`, `POST /api/v1/ledger/columns` with `X-HTTP-Method-Override: PUT` and `X-Service-Session`, `GET /api/v2/ledger/views/custom` | `dunning.preview`, `ledger.session_open`, `ledger.column_put`, `ledger.custom_view` |
+| REST-INS-04 | `OPTIONS /api/v2/forms/{id}/rules` (`Link`), `POST /api/v2/forms/{id}/rules:test` (`{"valid"}`), page `/automation/partner-automations` (signed import; `automation.edit`), `POST /api/v2/automations/{sig_…}/dry-run` | `form.rule_test`, `signed_automation.import`, `signed_automation.list`, `signed_automation.dry_run` |
+| GQL-INS-03 | `POST /api/v2/webhooks/inbound/erp-sync` (signed, no key; the other steps are in the GraphQL table) | `inbound_event.receive` |
 
 Read-only helpers: `GET /api/v2/me`, `/customers`, `/products`, `/messages/templates`, `/reports`, `/payments`,
 `/exports/templates`, `/forms`, `/forms/{id}/rules`, `/api/v2/partner/products` (partner token).
@@ -489,8 +534,10 @@ values as `inputs`; nothing is evaluated in NexaFlow.
   ContractService (`urn:nexaflow:contracts`), AutomationService (`urn:nexaflow:automation`) and ApprovalService
   (`urn:nexaflow:approvals`), and the version 2 services `/soap/v2/<Service>`: DocumentService 4.0
   (`urn:nexaflow:documents:v2`), TemplateService 3.0 (`urn:nexaflow:templates:v2`), ReportService 3.0
-  (`urn:nexaflow:reports:v2`) and RatingService 2.0 (`urn:nexaflow:rating:v2`), SOAP 1.1 only (`v2.py`,
-  `workflows.py`). `GET /soap` lists them; `GET /soap/<Service>` describes one in plain text.
+  (`urn:nexaflow:reports:v2`) and RatingService 2.0 (`urn:nexaflow:rating:v2`), SOAP 1.1 only (`v2.py`).
+  ApprovalService and the operations the Insane labs added to ContractService, RatingService and AutomationService
+  are in `workflows.py`. `GET /soap` lists the services; `GET /soap/<Service>` describes one in plain text, with every
+  operation of its SOAP 1.1 binding.
 * **WSDL.** `GET /soap/<Service>?wsdl`: WSDL 1.1, document/literal, request and response elements in the service's
   namespace with unqualified children, one port type and binding per SOAP version (`<Service>Soap`, and
   `<Service>Soap12` for DocumentService), soapAction `<namespace>#<Operation>`. ReportService imports the 2019 layout
@@ -499,12 +546,13 @@ values as `inputs`; nothing is evaluated in NexaFlow.
   `ServiceAccountPolicy` (a UsernameToken). DocumentService 4.0's bindings reference a policy with the MTOM
   assertion (`wsoma:OptimizedMimeSerialization`). The Developers page lists the services, their WSDLs and the
   documented operations; `RenderLetter`, `RenderStatement`, `PreviewEmail`, `CheckApprovalCondition`,
-  `RenderCountersigned`, `PreviewNotice`, `EvaluateRouting`, `ValidateRateCard` and `DescribeTrigger` are only in
-  the WSDLs.
-* **Versions and dispatch.** `text/xml` is SOAP 1.1, `application/soap+xml` is SOAP 1.2 (DocumentService only; other
-  services answer `415`). The operation comes from the `SOAPAction` header (1.1) or the content type's `action`
-  parameter (1.2); an action that is not in the binding is a fault (*Server did not recognize the value of HTTP Header
-  SOAPAction*), and the Body's element must be the request element of the action's operation. Without an action, the Body's request element selects the first operation of the binding that takes it
+  `RenderCountersigned`, `PreviewNotice`, `EvaluateRouting`, `ValidateRateCard` and `DescribeTrigger` are not on it
+  (the WSDLs list them all, and the plain-text description every one but the SOAP 1.2-only `RenderStatement`).
+* **Versions and dispatch.** `text/xml` is SOAP 1.1, `application/soap+xml` is SOAP 1.2 (`/soap/DocumentService`
+  only; every other service, DocumentService 4.0 included, answers `415`). The operation comes from the `SOAPAction`
+  header (1.1) or the content type's `action` parameter (1.2); an action that is not in the binding is a fault
+  (*Server did not recognize the value of HTTP Header SOAPAction* in 1.1, *The action … is not supported by this
+  endpoint.* in 1.2), and the Body's element must be the request element of the action's operation. Without an action, the Body's request element selects the first operation of the binding that takes it
   (TemplateService's `MessageTemplate` is shared by `PreviewTemplate` and `PreviewEmail`, so it resolves to
   `PreviewTemplate`; SOAP-02). `RenderStatement` is only in the SOAP 1.2 binding (SOAP-03).
 * **Envelopes** are parsed with defusedxml: a DTD, an entity or an external reference is a `Client` fault (*Document
@@ -513,10 +561,12 @@ values as `inputs`; nothing is evaluated in NexaFlow.
   and a `mustUnderstand` header block the service does not process is a `MustUnderstand` fault. Element values must
   be text (markup escaped or in CDATA).
 * **Faults.** SOAP 1.1: `soap:Client` / `soap:Server` (`faultcode`, `faultstring`, `detail/nf:error/nf:code` in
-  `urn:nexaflow:faults`), HTTP 500. SOAP 1.2: `env:Sender` (400) / `env:Receiver` (500). Exceptions: 401 for a missing
-  or invalid key (with `WWW-Authenticate: Bearer`), 404 unknown service, 405 other methods, 413 too large, 415 content
-  type. A worker's business error becomes a `Client` fault with its message; a timeout or an unavailable worker a
-  `Server` fault.
+  `urn:nexaflow:faults`), HTTP 500. SOAP 1.2: `env:Sender` (400), `env:Receiver`, `env:VersionMismatch` and
+  `env:MustUnderstand` (500). Exceptions: 401 for a missing or invalid API key (with `WWW-Authenticate: Bearer
+  realm="NexaFlow integration services"`; ContractService and `EvaluateRouting` answer `wsse:` faults, HTTP 500,
+  instead), 404 unknown service, 405 other methods, 413 for a body over 256 KB (through the gateway nginx answers this
+  itself), 415 content type. The services' own size and length limits are `Client` faults. A worker's business error
+  becomes a `Client` fault with its message; a timeout or an unavailable worker a `Server` fault.
 * **Authentication.** The account's API key in `X-API-Key` (or `Authorization: Bearer`), except ContractService:
   a `wsse:Security` header (OASIS WSS 1.0) with a `UsernameToken` whose `Password` (Type PasswordText) is the API key;
   the `Username` is free text, passed to the clause service as the signatory (SOAP-07). Its faults are
@@ -527,28 +577,32 @@ values as `inputs`; nothing is evaluated in NexaFlow.
   references pass it and are decoded by the parser (SOAP-06).
 * **Service accounts.** ApprovalService takes the API key, except `EvaluateRouting`, which is called by an
   integration's service account: a `wsse:Security` UsernameToken (PasswordText) whose Username and Password NexaFlow
-  passes to the approval service, which checks them (`approvals-bridge`; *wsse:FailedAuthentication* otherwise).
+  passes to the approval service, which checks them (`approvals-bridge`; *wsse:FailedAuthentication* otherwise, and
+  also, before any call, for an empty Username or Password, a Username over 100 characters or a Password over 200).
   **Operations → Approval integrations** (`/approvals/integrations`, `workflows.edit`) shows the account, its endpoint
   and its authentication, never its password.
 * **XML firewall** (`soap/firewall.py`) in front of the version 2 services; a hit is a `Client` fault *The request
   was blocked by the XML firewall (rule …)* with `detail/nf:error/nf:rule` and the `X-Firewall-Rule` header, and
-  nothing reaches the worker. Message rules screen every value of the parsed envelope (character references and
-  CDATA decoded): `DS` (DocumentService 4.0; 4 KB message, NFKC): `{{`, `{%`; `TS` (TemplateService 3.0; 300
-  characters a value, NFKC): `password`, `mail_relay`, `[`; `RT2` (RatingService 2.0; 400 characters a value, not
-  normalised): `__`, `import`, `open`, `eval`, `exec`, `getattr`, `subclasses`, `globals`, `builtins`. Body rules
-  screen the raw request read as UTF-8 text, before it is parsed: `RF` (ReportService 3.0; 2 KB): `{{`, `org`,
-  `credentials`, `api_key`.
+  nothing reaches the worker. Matching ignores case; a message or body over the limit is rule `<set>-SIZE`, a value
+  over the limit `<set>-LEN`. Message rules screen every element text, tail and attribute value of the parsed
+  envelope (character references and CDATA decoded): `DS` (DocumentService 4.0; 4 KB message, 4,000 characters a
+  value, NFKC): `{{`, `{%`; `TS` (TemplateService 3.0; 8 KB message, 300 characters a value, NFKC): `password`,
+  `mail_relay`, `[`; `RT2` (RatingService 2.0; 8 KB message, 400 characters a value, not normalised): `__`, `import`,
+  `open`, `eval`, `exec`, `getattr`, `subclasses`, `globals`, `builtins`. Body rules screen the raw request before it
+  is parsed, read as UTF-8 text with comments, processing instructions and tags removed and character references and
+  CDATA decoded by the firewall itself: `RF` (ReportService 3.0; 2 KB): `{{`, `org`, `credentials`, `api_key`.
 * **MTOM** (`soap/mtom.py`). DocumentService 4.0 also takes `multipart/related; type="application/xop+xml"`
   packages (at most 10 parts): the root part (`application/xop+xml; type="text/xml"`) is the envelope, and an
   element whose only content is `<xop:Include href="cid:…"/>` gets the text of that MIME part once the envelope has
-  been parsed and screened. Other services answer a package with `415`.
-* **Encodings.** Envelopes may be UTF-8 or UTF-16 (with a byte order mark), as the XML declaration says; the parser
-  reads either.
+  been parsed and screened. The 4 KB limit and the `DS` rules apply to the root part only; an attachment is decoded
+  with its part's charset (UTF-8 by default) and is not screened. Other services answer a package with `415`.
+* **Encodings.** Envelopes may be UTF-8 or UTF-16; the XML parser (expat, through defusedxml) detects the encoding.
+  Only the `RF` body rules and the RatingService request policy read the raw body, and they read it as UTF-8.
 
 | Lab | Service and operation | Worker operation |
 |---|---|---|
-| SOAP-01 | DocumentService `RenderLetter` (`closing`; WSDL only) | `api.soap.letter` |
-| SOAP-02 | TemplateService `PreviewEmail` (`SOAPAction: "urn:nexaflow:templates#PreviewEmail"`; WSDL only) | `api.soap.email` |
+| SOAP-01 | DocumentService `RenderLetter` (`closing`; not on the Developers page) | `api.soap.letter` |
+| SOAP-02 | TemplateService `PreviewEmail` (`SOAPAction: "urn:nexaflow:templates#PreviewEmail"`; not on the Developers page) | `api.soap.email` |
 | SOAP-03 | DocumentService `RenderStatement` (SOAP 1.2 binding only; `remark`) | `api.soap.statement` |
 | SOAP-04 | TemplateService `ValidateTemplate` (`<valid>true</valid>` or a fault) | `api.soap.validate` |
 | SOAP-05 | ReportService `RenderHeader` (`lay:headerTemplate` in `urn:nexaflow:reports:layout:2019`) | `api.soap.report` |
@@ -559,10 +613,10 @@ values as `inputs`; nothing is evaluated in NexaFlow.
 | SOAP-VH-02 | ReportService 3.0 `RenderFooter` (`footer`, in a UTF-16 envelope) | `report_footer.render` |
 | SOAP-VH-03 | TemplateService 3.0 `QueueDigest` (`<accepted>true</accepted>` whatever happens; the time it takes) | `digest.queue` |
 | SOAP-VH-04 | RatingService 2.0 `QuoteDiscountV2` (`formula`) | `rating.quote_v2` |
-| SOAP-INS-01 | ContractService `CheckApprovalCondition` (`<approved>`; WSDL only), page `/contracts/layouts` (countersigned upload), `RenderCountersigned` (WSDL only) | `contract.approval_check`, `contract_layout.upload`, `contract.render_countersigned` |
-| SOAP-INS-02 | page `/approvals/integrations`, ApprovalService `PreviewNotice` (WSDL only), `EvaluateRouting` (service account; WSDL only) | `approval.notice_preview`, `approval.bridge_route` |
-| SOAP-INS-03 | RatingService `ValidateRateCard` (valid or a fault; WSDL only), page `/pricing/rate-cards` (CSV import), `QuoteWithRateCard` | `rate_card.validate`, `rate_card.import`, `rate_card.quote` |
-| SOAP-INS-04 | AutomationService `DescribeTrigger` (WSDL only), page `/automation/partner-triggers` (registration), `FireTrigger` | `trigger.describe`, `trigger.register`, `trigger.fire` |
+| SOAP-INS-01 | ContractService `CheckApprovalCondition` (`<approved>`; not on the Developers page), page `/contracts/layouts` (countersigned upload; `layouts.edit`), `RenderCountersigned` (not on the Developers page) | `contract.approval_check`, `contract_layout.upload`, `contract_layout.list`, `contract.render_countersigned` |
+| SOAP-INS-02 | page `/approvals/integrations` (`workflows.edit`), ApprovalService `PreviewNotice` (not on the Developers page), `EvaluateRouting` (service account; not on the Developers page) | `approval.notice_preview`, `approval.bridge_route` |
+| SOAP-INS-03 | RatingService `ValidateRateCard` (valid or a fault; not on the Developers page), page `/pricing/rate-cards` (CSV import; `pricing.edit`), `QuoteWithRateCard` | `rate_card.validate`, `rate_card.import`, `rate_card.list`, `rate_card.quote` |
+| SOAP-INS-04 | AutomationService `DescribeTrigger` (not on the Developers page), page `/automation/partner-triggers` (registration; `automation.edit`), `FireTrigger` | `trigger.describe`, `trigger.register`, `trigger.list`, `trigger.fire` |
 
 Other operations: DocumentService `ListDocuments`, `GetDocument`; TemplateService `ListTemplates`, `PreviewTemplate`;
 ReportService `ListReports`; RatingService `GetCustomerRating`; ContractService `ListClauses`, `GetContractsOffice`;
@@ -585,40 +639,52 @@ NexaFlow records and call the lab's worker operation through `workers.call()`, w
   `/graphql/partner`: `partner`, `reports`, `reportHeader` for partner portals; introspection is refused
   (`NoSchemaIntrospectionCustomRule`), validation errors still suggest names (*Did you mean …?*; GQL-04).
   `/graphql/notifications` (`gql/notifications.py`): `notificationTemplates` and
-  `deliverabilityCheck(template, subject, request): Boolean!` for bulk tools (GQL-VH-02).
+  `deliverabilityCheck(template, subject, request): Boolean!` for bulk tools (GQL-VH-02); introspection is on.
+  Neither `/graphql/partner` nor `/graphql/notifications` has mutations.
 * **Schema variants** (`gql/workspace.py` `schema_for()`). A request with `X-Integration-Token` is checked with the
-  helpdesk service (`helpdesk.token_check`; `403 FORBIDDEN` *The integration token is not valid.*, `503` when the
-  service is down) and sees the integration schema: `replyTemplates`, `replyTemplatePreview(id)` and
-  `upsertReplyTemplate(input)` (GQL-INS-02). A request from an account with `workflows.edit` that names
+  helpdesk service (`helpdesk.token_check`; `403 FORBIDDEN` *The integration token is not valid.*, also without a
+  check for a token over 200 characters; `503 SERVICE_UNAVAILABLE` when the check does not complete) and sees the
+  integration schema: `replyTemplates`, `replyTemplatePreview(id, ticket)` and `upsertReplyTemplate(input)`
+  (GQL-INS-02). A request from an account with `workflows.edit` that names
   `simulateLegacyRoute` or introspects is checked with the delegation service (`delegation.status`); an account that
   holds a delegation sees `simulateLegacyRoute(condition, request)` (GQL-INS-04). Without them the fields do not
   exist (`GRAPHQL_VALIDATION_FAILED`, with no suggestion of them).
-* **Requests.** `POST` with `application/json` (`query`, `variables`, `operationName`) or `GET` with query parameters;
-  mutations only with `POST` (`405` *Mutations are sent with POST.*). Other methods `405`, other content types `415`,
-  a body that is not JSON `400`. Keys as in the REST API (`401 UNAUTHENTICATED` with `WWW-Authenticate: Bearer`);
-  no sessions or CSRF tokens.
-* **Limits** before execution: one operation per request (`operationName` selects it), 20,000 characters, 4,000
-  tokens, 8 levels of nesting and 250 fields with fragments expanded (`400 QUERY_TOO_COMPLEX`), introspection depth
-  (`MaxIntrospectionDepthRule`). Requests that select `notificationDeliverable` share the `deliverability` limit,
-  10 a minute per key (`429 RATE_LIMITED`, `Retry-After`, `X-RateLimit-*`); the limit counts requests, so aliases of
-  the field count once (GQL-03). `templateLint` is limited to 20 a query (`400 QUERY_TOO_COMPLEX`).
+* **Requests.** `POST` with `application/json` or another `+json` type (`query`, `variables`, `operationName`) or
+  `GET`/`HEAD` with query parameters; mutations only with `POST` (`405 METHOD_NOT_ALLOWED` *Mutations are sent with
+  POST.*). `OPTIONS` answers `204` (`Allow: GET, POST`); other methods `405`, other content types `415 BAD_REQUEST`, a
+  body that is not JSON `400 BAD_REQUEST`. Keys as in the REST API (`401 UNAUTHENTICATED` with
+  `WWW-Authenticate: Bearer`); no sessions or CSRF tokens.
+* **Limits** before execution: one operation runs per request (`operationName` selects it; several operations
+  without it are `400 OPERATION_RESOLUTION_FAILURE`), 20,000 characters, 8 levels of nesting and 250 fields with
+  fragments expanded (`400 QUERY_TOO_COMPLEX`; introspection fields and `__typename` do not count), 4,000 tokens
+  (`400 GRAPHQL_PARSE_FAILED`), introspection depth (`MaxIntrospectionDepthRule`, `400 GRAPHQL_VALIDATION_FAILED`).
+  The size limits and the request rules apply to the whole document. Requests that select `notificationDeliverable`
+  share the `deliverability` limit, 10 a minute per key (`429 RATE_LIMITED`, `Retry-After`, `X-RateLimit-Limit`,
+  `X-RateLimit-Remaining`); the limit counts requests, so aliases of the field count once (GQL-03). `templateLint` is
+  limited to 20 a query (`400 QUERY_TOO_COMPLEX`).
   `/graphql/notifications` also takes a JSON array of up to 20 operations in one `POST` and answers an array (each
   item is checked and answered on its own); an operation there can use at most 5 aliases and cost at most 50 (a
   `deliverabilityCheck` costs 10, any other field 1; `400 QUERY_TOO_COMPLEX`), and requests that select
   `deliverabilityCheck` are limited to 10 a minute per key, a batch counting once. `/graphql` and `/graphql/partner`
   still refuse batches.
-* **Request rules** (`check_document()`, before validation; a hit is `403 REQUEST_BLOCKED` with the rule in
-  `extensions.rule` and the `X-Firewall-Rule` header, and nothing reaches the worker). The values are NFKC-normalised
-  and compared case-insensitively. `GQL-LP` (requests that select `layoutPreview`; every string literal as the
-  parser decoded it and every variable value, whitespace squeezed, 300 characters a value): `${`, `#{`, `<#`, `<@`.
-  `GQL-EB` (requests that select `emailBlockPreview`; the query text as it was sent and every variable value,
-  20,000 characters): `{{`, `{%`, `tenant`, `credentials`, `api_key`. `themePreview` runs the theme scanner on the
-  layout and every snippet (NFKC, lower case; `__`, `import`, `subclasses`, `globals`, `builtins`; 4,096 characters
-  a part), answering `THEME_REJECTED`.
+* **Request rules** (`check_document()`, after parsing and before validation, with the API firewall's rule sets; a
+  hit is `403 REQUEST_BLOCKED` with the rule in `extensions.rule` and the `X-Firewall-Rule` header, and nothing
+  reaches the worker). The values are checked in NFKC form and compared case-insensitively; a value over the limit
+  is rule `GQL-LP-LEN` or `GQL-EB-LEN`. `GQL-LP` (requests that select `layoutPreview`; every string literal in the
+  document as the parser decoded it and every variable value and key, whitespace squeezed, 300 characters a value):
+  `${`, `#{`, `<#`, `<@`. `GQL-EB` (requests that select `emailBlockPreview`; the query text as it was sent and every
+  variable value and key, 20,000 characters): `{{`, `{%`, `tenant`, `credentials`, `api_key`.
+* **Theme scanner.** `themePreview`'s resolver (after validation and the `support.edit` check) scans the layout and
+  every snippet body (NFKC, lower case; `__`, `import`, `subclasses`, `globals`, `builtins`) and answers a hit with
+  a `THEME_REJECTED` error (HTTP 200, `data: null`); a part over 4,096 characters is `BAD_USER_INPUT`. Theme and
+  snippet names are not scanned.
 * **Responses** keep the order of the selections (`errors` before `data`). Errors carry `extensions.code`:
   `GRAPHQL_PARSE_FAILED`, `GRAPHQL_VALIDATION_FAILED`, `BAD_USER_INPUT`, `NOT_FOUND`, `FORBIDDEN`, and the worker's
-  business error as `RENDER_FAILED`, `INVALID_TEMPLATE`, `INVALID_FORMULA`, `INVALID_CONDITION` or
-  `INVALID_TRANSFORM`; a timeout is `TIMEOUT`, an unavailable worker `SERVICE_UNAVAILABLE`.
+  business error as `RENDER_FAILED`, `INVALID_TEMPLATE`, `INVALID_FORMULA`, `INVALID_CONDITION`,
+  `INVALID_TRANSFORM`, `INVALID_GUARD` or `SERVICE_ERROR`; a timeout is `TIMEOUT`, an unavailable worker
+  `SERVICE_UNAVAILABLE`. Request-level errors: `BAD_REQUEST`, `METHOD_NOT_ALLOWED`, `OPERATION_RESOLUTION_FAILURE`,
+  `UNAUTHENTICATED`, `QUERY_TOO_COMPLEX`, `RATE_LIMITED`, `REQUEST_BLOCKED`; a resolver crash is
+  `INTERNAL_SERVER_ERROR`.
 * **Global IDs.** Objects implement `Node` with `id` = base64(`Type:pk`); `node(id:)` and `nodes(ids:)` fetch them with
   the type's permission. `search(text:)` returns `[Node!]!` (customers, invoices, reports and e-mail templates).
 * **Custom scalar.** `Transform` accepts a string (a transform's name) or an object, as a literal or a variable, and
@@ -638,10 +704,10 @@ NexaFlow records and call the lab's worker operation through `workers.call()`, w
 | GQL-VH-02 | `/graphql/notifications` `Query.deliverabilityCheck(template, subject, request): Boolean!`, aliased, in a batch | `deliverability.check` |
 | GQL-VH-03 | `Query.emailBlockPreview(body, contact)` (`body` as an inline string literal with `\uXXXX` escapes) | `email_block.preview` |
 | GQL-VH-04 | `Query.themePreview(theme: ThemeInput!)` (`layout`, `snippets: [ThemeSnippetInput!]` with `body`) | `theme.preview` |
-| GQL-INS-01 | `Query.templateLint(body) { ok }`, page `/reports/shared-dashboards` (signed import), `Query.sharedDashboard(id) { widgets { value } }` | `template.lint`, `dashboard.import`, `dashboard.view` |
-| GQL-INS-02 | page `/support/signature` (signature preview), `X-Integration-Token`: `Mutation.upsertReplyTemplate(input)`, `Query.replyTemplatePreview(id)` | `helpdesk.signature_preview`, `helpdesk.token_check`, `reply_template.upsert`, `reply_template.preview` |
+| GQL-INS-01 | `Query.templateLint(body) { ok }`, page `/reports/shared-dashboards` (signed import; `reports.edit`), `Query.sharedDashboard(id) { widgets { value } }` | `template.lint`, `dashboard.import`, `dashboard.list`, `dashboard.view` |
+| GQL-INS-02 | page `/support/signature` (signature preview; `support.edit`), `X-Integration-Token`: `Query.replyTemplates`, `Mutation.upsertReplyTemplate(input)`, `Query.replyTemplatePreview(id, ticket)` | `helpdesk.signature_preview`, `helpdesk.token_check`, `reply_template.list`, `reply_template.upsert`, `reply_template.preview` |
 | GQL-INS-03 | `Query.automationGuard(expression, sample): Boolean!` (deprecated), `POST /api/v2/webhooks/inbound/erp-sync` (signed), `Mutation.replayInboundEvent(id)` | `automation.guard`, `inbound_event.receive`, `inbound_event.replay` |
-| GQL-INS-04 | `Query.documentTemplateCheck(layout): Boolean!`, page `/approvals/delegation` (delegate code), `Mutation.simulateLegacyRoute(condition, request)` (delegated accounts) | `document_template.check`, `delegation.grant`, `legacy_route.simulate` |
+| GQL-INS-04 | `Query.documentTemplateCheck(layout): Boolean!`, page `/approvals/delegation` (delegate code; `workflows.edit`), `Mutation.simulateLegacyRoute(condition, request)` (delegated accounts) | `document_template.check`, `delegation.grant`, `delegation.status`, `legacy_route.simulate` |
 
 ## Web internal API (port 9000, never proxied)
 
@@ -725,21 +791,29 @@ remediation: [...]
 hints: [...]                         # 3–4, revealed one at a time
 regression_test: services/worker-python/tests/test_invoice_note.py
 walkthrough: walkthrough.md          # same folder; markdown, payloads that were actually run
+# Very Hard and Insane labs only:
+# techniques: [context, expression]  #   Very Hard: [technique]; Insane: every technique the chain uses, the key
+#                                    #   step's (= `technique`) last
 # Insane labs only:
-# techniques: [context, expression]  #   every technique the chain uses; `technique` is the key step's
-# chain:                             #   the steps, in order, as the Academy shows them (no payloads)
-#   - {step: "…", via: page, technique: context}
+# chain:                             #   the steps, in order (3 or 4; no payloads); the last, the key step, is on
+#   - {step: "…", via: page, technique: context}   # the lab's own API; via: page | rest | soap | graphql
 #   - {step: "…", via: rest, feature: "…"}
 ```
 
-Very Hard and Insane labs also ship `labs/<lab-id>/solution.py` (Python 3 standard library only, `--app`,
-account and password options; exit status 0 when solved, 1 when blocked), and their walkthrough ends with it.
+The Academy validates `technique` (and `api`, `application.entry_point`) for API labs and shows the technique as a
+badge; it does not display `techniques` or `chain`. `tools/generate_lab_catalog.py` prints an Insane lab's
+techniques and chain in [lab-catalog.md](lab-catalog.md), and the Academy's tests check both fields.
+
+Very Hard and Insane labs also ship `labs/<lab-id>/solution.py` (Python 3 standard library only, `--app`, `--user`
+and `--password` options, plus `--operands` or `--academy` where the lab needs them; exit status 0 when solved, 1
+when blocked), and their walkthrough ends with it.
 
 Category names shown to learners: `basic` Basic SSTI · `context` Template context · `blind` Blind SSTI ·
 `advanced` Advanced SSTI · `expression` Expression evaluation · `scripting` Scripting interfaces · `rest-api` REST API ·
-`soap-api` SOAP API · `graphql-api` GraphQL API. An API lab's card and page show its technique as a second category
-badge after the API badge, and its Lab details name the API and its entry point. API labs set
-`reset.web_datasets: []` (the API stores nothing).
+`soap-api` SOAP API · `graphql-api` GraphQL API. Difficulty labels: Beginner, Intermediate, Advanced, Very Hard,
+Insane. An API lab's card and page show its technique as a second category badge after the API badge, and its Lab
+details name the API and its entry point. API labs set `reset.web_datasets: []`: they store nothing in NexaFlow's
+database (the records the Insane labs' services keep live in their workers and go with a worker reset).
 
 ## Solve notification (`/__solve/`)
 
@@ -759,8 +833,9 @@ untouched.
   3 s (one gunicorn worker holds a file lock and polls). Every stream reads the shared store twice a second, so a
   solve recorded by one worker process reaches streams held by another; 2 workers x 32 threads keep 16 and more
   streams from starving the academy's pages. The validator's lab view
-  carries its reset `generation`, so a reset and a new solve is a new event. The two answer-submitted labs
-  (SSTI-02, SSTI-04) are announced the same way once the validator records the solve.
+  carries its reset `generation`, so a reset and a new solve is a new event. The labs solved by a submitted answer
+  (SSTI-02's engine; the relay password of SSTI-04, REST-05, SOAP-04, GQL-03, REST-VH-02, SOAP-VH-03 and GQL-VH-02)
+  are announced the same way once the validator records the solve.
 * **The gateway** proxies NexaFlow's origin `/__solve/` to the academy (`location ^~ /__solve/`, marking it with
   `X-Solve-Origin: app` so `academy_url` points at the academy's published port on the same address), caps open
   streams at 20 per client on both origins (`location = /__solve/events` with `limit_conn`), and adds

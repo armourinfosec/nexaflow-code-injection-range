@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 62 hands-on server-side template injection and code injection labs, 17 of them through its REST API, 16 through its SOAP services and 16 through its GraphQL API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Training Range by Armour Infosec: a realistic business automation platform with 62 SSTI and code injection labs, Beginner to Insane, each in its own isolated worker container. Jinja2, Django, Twig and FreeMarker; eval, vm and SpEL; REST, SOAP and GraphQL. Intentionally vulnerable: binds to 127.0.0.1 by default; never expose it to a shared or public network" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -32,8 +32,8 @@ the labs lives in the Academy.
 
 ## Quick start
 
-Requirements: Docker Engine **28+** with the Compose plugin, about 5 GB of free RAM and 3 GB of disk, and
-internet access while the images build.
+Requirements: Docker Engine **28+** with the Compose plugin, about 5 GB of free RAM (the 68 containers use
+about 3.3 GiB when idle) and 3 GB of disk, and internet access while the images build.
 
 ```bash
 ./nexaflow up        # build and start (the first build takes several minutes)
@@ -161,26 +161,38 @@ Each GraphQL lab names its technique too (an Insane lab names every technique it
 | 61 | GQL-INS-03 | Inbound events: a guard oracle to a replayed transform | Blind SSTI, Scripting interfaces | Insane | Node.js `vm` | CWE-94 |
 | 62 | GQL-INS-04 | Delegated routing: a layout check to a legacy route | Blind SSTI, Expression evaluation | Insane | FreeMarker, SpEL (Java) | CWE-917 |
 
-Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 12 Very Hard · 12 Insane (62 labs: 13 in NexaFlow's pages, 17
-in its REST API, 16 in its SOAP services, 16 in its GraphQL API). Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+62 labs: 13 in NexaFlow's pages, 17 in its REST API, 16 in its SOAP services, 16 in its GraphQL API.
+
+- Levels: 10 Beginner · 14 Intermediate · 14 Advanced · 12 Very Hard · 12 Insane.
+- Categories (a page lab's category, an API lab's technique): 13 Basic SSTI · 6 Template context · 8 Blind SSTI ·
+  10 Advanced SSTI · 17 Expression evaluation · 8 Scripting interfaces.
+- Engines (a lab that uses two counts for both): Jinja2 16 · Twig 10 · FreeMarker 10 · Django Templates 8 ·
+  Node.js `vm` 8 · SpEL 7 · Python `eval` 5 · PHP `eval` 5 · Node.js `new Function` 1.
+- Worker images: 26 Python · 14 Java · 13 PHP · 9 Node.js.
+
+Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 ### Very Hard and Insane
 
-- **Very Hard**: one technique behind layered defences, as a hardened product has them: an API firewall or an
-  XML gateway that normalises and screens every value, a second template dialect, an answer that is only a status
-  code, a delay or a Boolean, a type allowlist, a partial sandbox or a hardened `vm` context. The way past them is
-  the API itself: a header, a retired version, another content type, a merge patch, the way a SOAP message is
-  packaged or encoded, an enum value, a batch of GraphQL operations, a string escape.
+The two levels above Advanced, all of them API labs: 4 Very Hard and 4 Insane labs for each API, 24 in all
+(REST 39–46, SOAP 47–54, GraphQL 55–62).
+
+- **Very Hard**: one technique with at least two of these in the way: layered defences, each of which has to be
+  beaten (an API firewall or an XML gateway that normalises values and limits their length, a type allowlist, a
+  partial sandbox or a hardened `vm` context); a weak oracle (only a status code, a delay or a Boolean, so
+  extraction needs a script); a quirk to identify first (a second template dialect, another encoding, a syntax
+  switch); an unusual way in (a header, a retired version, a merge patch, an MTOM attachment, an enum value, a
+  batch of GraphQL operations, a string escape).
 - **Insane**: a chain of three or four steps, each needing what the one before it gave, across at least two
-  techniques, through the REST API, the SOAP services or the GraphQL API and NexaFlow's pages. Finding the way in
-  is part of it (a page only one role sees, a field only introspection shows, a schema that changes with a token
-  or a delegation), and only the last step reveals the objective.
+  techniques. The lab's own API carries the key step, and at least one step goes through NexaFlow's pages or
+  another of its APIs. Finding the way in is part of it (a page only one role sees, a WSDL-only operation, a field
+  only introspection shows, a schema that changes with a token or a delegation), and only the last step reveals
+  the objective.
 
-There are 24 of them: 4 Very Hard and 4 Insane labs in each API (REST 39–46, SOAP 47–54, GraphQL 55–62).
-
-Both are solvable the same way every time, without guessing or brute force. Each one's walkthrough ends with a
-reference solution script (`labs/<id>/solution.py`, Python 3 standard library) that solves it in seconds and stops
-with `BLOCKED` on the patched build.
+Both are hard, not unfair: solvable the same way every time, without guessing a secret or brute force. Each one's
+walkthrough ends with a reference solution script (`labs/<id>/solution.py`, Python 3 standard library) that
+solves it against a local range and stops with `BLOCKED` on the patched build; the end-to-end tests run every
+script on both builds, each within five minutes.
 
 Each lab has:
 - a manifest (`labs/<id>/lab-manifest.yaml`) with its objective, prerequisites, completion condition, reset
@@ -231,7 +243,7 @@ NexaFlow on the same port. Each service publishes a WSDL; the Developers page li
 | RatingService | `/soap/RatingService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/RatingService?wsdl` |
 | ContractService | `/soap/ContractService` | SOAP 1.1, WS-Security UsernameToken | `http://127.0.0.1:8580/soap/ContractService?wsdl` |
 | AutomationService | `/soap/AutomationService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/AutomationService?wsdl` |
-| ApprovalService | `/soap/ApprovalService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/ApprovalService?wsdl` |
+| ApprovalService | `/soap/ApprovalService` | SOAP 1.1, WS-Security UsernameToken (service-account operations) | `http://127.0.0.1:8580/soap/ApprovalService?wsdl` |
 | DocumentService 4.0 | `/soap/v2/DocumentService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/DocumentService?wsdl` |
 | TemplateService 3.0 | `/soap/v2/TemplateService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/TemplateService?wsdl` |
 | ReportService 3.0 | `/soap/v2/ReportService` | SOAP 1.1 | `http://127.0.0.1:8580/soap/v2/ReportService?wsdl` |
@@ -240,7 +252,8 @@ NexaFlow on the same port. Each service publishes a WSDL; the Developers page li
 The services are document/literal. A SOAP 1.1 request is sent as `text/xml` with a `SOAPAction` header, a
 SOAP 1.2 request as `application/soap+xml` with an `action` parameter; errors are SOAP faults. The same API key
 goes in the `X-API-Key` header, except on ContractService, which takes a WS-Security UsernameToken whose
-PasswordText is the key:
+PasswordText is the key, and on the ApprovalService operations its WSDL binds to a service account, which take that
+account's UsernameToken:
 
 ```bash
 curl -s http://127.0.0.1:8580/soap/DocumentService \
@@ -278,10 +291,11 @@ curl -s http://127.0.0.1:8580/graphql -H 'X-API-Key: <your key from /account>' -
 ```
 
 Errors follow the GraphQL format with a code in `extensions.code` (`UNAUTHENTICATED`, `FORBIDDEN`,
-`BAD_USER_INPUT`, `NOT_FOUND`, `GRAPHQL_VALIDATION_FAILED`, `RATE_LIMITED`, …). A request carries one operation of
-at most 20,000 characters, 8 levels of nesting and 250 fields, and the notification check is limited to 10
-requests a minute per key. On `/graphql/notifications` an operation can use at most 5 aliases and cost at most 50,
-and requests with delivery checks are limited to 10 a minute per key. Some fields of `/graphql` are screened by
+`BAD_USER_INPUT`, `NOT_FOUND`, `GRAPHQL_VALIDATION_FAILED`, `RATE_LIMITED`, …). A request carries one operation
+(on `/graphql/notifications`, a JSON array of up to 20) of at most 20,000 characters, 4,000 tokens, 8 levels of
+nesting and 250 fields, and requests that select the notification check are limited to 10 a minute per key. On
+`/graphql/notifications` an operation can use at most 5 aliases and cost at most 50, and requests with delivery
+checks are limited to 10 a minute per key (a batch counts once). Some fields of `/graphql` are screened by
 request rules first, which answer `403` with the rule in `extensions.rule` and the `X-Firewall-Rule` header. Objects have global IDs (`node(id:)`). The resolvers only read NexaFlow's records and
 hand the arguments to the lab's worker, like the REST and SOAP handlers.
 
@@ -334,8 +348,8 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
-- the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
-  starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
+- the launcher's own tests (33): `up` without an address binds 127.0.0.1, bad addresses are refused before
+  anything starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
   counts every runner's results correctly;
 - the regression suites of the four worker images: 129 Python, 98 PHP, 137 Java and 62 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
@@ -374,7 +388,7 @@ failed or was skipped. A suite that crashed, did not run or whose counts cannot 
 | [execution isolation](docs/execution-isolation.md) | Containers, per-evaluation limits, networks, secrets |
 | [remediation](docs/remediation.md) | The secure implementation of every lab and the general rules |
 | [security model](docs/security-model.md) | Threat model, controls, validation, known limits |
-| [troubleshooting](docs/troubleshooting.md) | Docker version, ports, subnets, builds, labs that do not solve |
+| [troubleshooting](docs/troubleshooting.md) | Docker version, ports, subnets, builds, labs that do not solve, REST, SOAP and GraphQL errors |
 
 ## Known limits
 

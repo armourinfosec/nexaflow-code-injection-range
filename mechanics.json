@@ -121,6 +121,24 @@
    "unit": "labs"
   },
   {
+   "name": "labs by category or technique (all 62)",
+   "group": "labs",
+   "value": "basic 13, context 6, blind 8, advanced 10, expression 17, scripting 8",
+   "source": "labs/*/lab-manifest.yaml (category of page labs, technique of API labs)"
+  },
+  {
+   "name": "labs per code injection runtime",
+   "group": "labs",
+   "value": "Python eval 5, Node.js vm 8, Node.js new Function 1, PHP eval 5, SpEL 7",
+   "source": "labs/*/lab-manifest.yaml (execution.engine)"
+  },
+  {
+   "name": "labs per template engine",
+   "group": "labs",
+   "value": "Jinja2 16, Twig 10, FreeMarker 10, Django 8",
+   "source": "labs/*/lab-manifest.yaml (execution.engine)"
+  },
+  {
    "name": "insane chain steps",
    "group": "labs",
    "value": "3–4",
@@ -131,7 +149,7 @@
    "name": "hints per lab",
    "group": "labs",
    "value": 4,
-   "source": "labs/*/lab-manifest.yaml (hints; SSTI-01 has 3)",
+   "source": "labs/*/lab-manifest.yaml (hints; SSTI-01, SOAP-VH-02, GQL-VH-01 and GQL-VH-03 have 3)",
    "unit": "hints"
   },
   {
@@ -140,6 +158,27 @@
    "value": 1,
    "source": "docker-compose.yml",
    "unit": "labs"
+  },
+  {
+   "name": "Very Hard and Insane reference solutions",
+   "group": "labs",
+   "value": 24,
+   "unit": "scripts",
+   "source": "labs/*/solution.py"
+  },
+  {
+   "name": "reference solution limit in end-to-end tests",
+   "group": "tests",
+   "value": 300,
+   "unit": "s",
+   "source": "tests/e2e/test_hard_rest_labs.py, test_hard_soap_labs.py, test_hard_graphql_labs.py (run_solution)"
+  },
+  {
+   "name": "SOAP-VH-03 reference solution run",
+   "group": "labs",
+   "value": 40.5,
+   "unit": "s",
+   "source": "labs/api-soap-vh-digest-timing/walkthrough.md"
   },
   {
    "name": "Jinja2 version",
@@ -232,8 +271,8 @@
   {
    "name": "calibrated delay payload duration",
    "group": "validation",
-   "value": 6.3,
-   "source": "services/worker-java tests (13000 x 13000 nested <#list>)",
+   "value": "6.3–6.4",
+   "source": "services/worker-java/src/test/java/com/nexaflow/worker/labs/Payloads.java (EXPORT_DELAY: 13000 x 13000 nested <#list>), labs/ssti-blind-document-export/walkthrough.md (6293, 6313 and 6403 ms measured at 0.5 CPU)",
    "unit": "s"
   },
   {
@@ -312,32 +351,53 @@
    "source": "services/academy/academy/solve/notify.js (shared, localStorage solve-notify:launched)"
   },
   {
-   "name": "preview and test budget",
+   "name": "preview and render budget",
    "group": "execution",
    "value": 5,
-   "source": "docs/architecture.md, worker sources",
+   "source": "services/worker-python/nexaflow_worker/labs/*.py and services/worker-php/src/Labs/*.php (OPERATIONS), services/worker-node/src/labs/*.js (budgetMs), services/worker-java/src/main/java/com/nexaflow/worker/labs/*.java (budgets()) (template previews and renders not named in the other budgets, automation runs and dry runs, REST-INS-01 quote simulations, REST-INS-03 custom views, GQL-INS-01 dashboard views)",
    "unit": "s"
   },
   {
    "name": "rule evaluation budget",
    "group": "execution",
    "value": 3,
-   "source": "docs/architecture.md, worker sources",
+   "source": "services/worker-python/nexaflow_worker/labs/*.py and services/worker-php/src/Labs/*.php (OPERATIONS), services/worker-node/src/labs/*.js (budgetMs), services/worker-java/src/main/java/com/nexaflow/worker/labs/*.java (budgets()) (formula, rule and condition evaluations, Node.js transform tests, lints and imports, SOAP-VH-01 cover notes, SOAP-VH-02 footers, GQL-VH-02 checks, the Insane labs' other operations except Java checks and GQL-INS-03 guards)",
    "unit": "s"
   },
   {
    "name": "automation run budget",
    "group": "execution",
    "value": 5,
-   "source": "docs/architecture.md, worker sources",
+   "source": "services/worker-node/src/labs/*.js (budgetMs: automation.run, automation_bundle.dry_run, signed_automation.dry_run, trigger.fire, inbound_event.replay)",
    "unit": "s"
   },
   {
    "name": "document export budget",
    "group": "execution",
    "value": 12,
-   "source": "docs/architecture.md, worker sources",
+   "source": "services/worker-java/src/main/java/com/nexaflow/worker/labs/DocumentExport.java (budgets())",
    "unit": "s"
+  },
+  {
+   "name": "four-second budget",
+   "group": "execution",
+   "value": 4,
+   "unit": "s",
+   "source": "services/worker-java/src/main/java/com/nexaflow/worker/labs/VhLayoutSyntax.java, VhRoutingRules.java, InsCountersigned.java (approval check), InsApprovalBridge.java, InsDelegatedRouting.java (template check, legacy route) (budgets())"
+  },
+  {
+   "name": "SOAP-VH-03 digest budget",
+   "group": "execution",
+   "value": 6,
+   "unit": "s",
+   "source": "services/worker-php/src/Labs/VhDigestQueue.php (OPERATIONS digest.queue)"
+  },
+  {
+   "name": "GQL-INS-03 guard budget",
+   "group": "execution",
+   "value": 1,
+   "unit": "s",
+   "source": "services/worker-node/src/labs/ins_inbound_events.js (budgetMs automation.guard)"
   },
   {
    "name": "node vm timeout",
@@ -350,28 +410,28 @@
    "name": "template input cap",
    "group": "execution",
    "value": 20000,
-   "source": "worker sources",
+   "source": "services/worker-*/ lab modules (TEMPLATE_LIMIT, MAX_TEMPLATE, MAX_SOURCE, MAX_LAYOUT, MAX_BODY; shorter fields: invoice notes 4000, theme layouts and snippets 4096, REST-03 footers, SOAP-03 remarks and REST-VH-01 messages 2000, SOAP-VH-03 digests 300)",
    "unit": "characters"
   },
   {
    "name": "formula rule condition input cap",
    "group": "execution",
    "value": 500,
-   "source": "worker sources",
+   "source": "services/worker-*/ lab modules (MAX_FORMULA, MAX_CONDITION, MAX_RULE, EXPRESSION_LIMIT; SOAP-VH-04 formulas 400, SOAP-INS-02 and GQL-INS-04 routing conditions 1000)",
    "unit": "characters"
   },
   {
    "name": "script input cap",
    "group": "execution",
    "value": 8000,
-   "source": "worker sources",
+   "source": "services/worker-node/src/labs/*.js (MAX_SCRIPT, MAX_SOURCE, MAX_TRANSFORM)",
    "unit": "characters"
   },
   {
    "name": "output cap",
    "group": "execution",
    "value": 64,
-   "source": "worker sources",
+   "source": "services/worker-python/nexaflow_worker/executor.py (OUTPUT_CAP), services/worker-node/src/server.js (MAX_OUTPUT), services/worker-php/src/Worker/Dispatcher.php (MAX_STRING), services/worker-java labs (MAX_OUTPUT, MAX_VALUE)",
    "unit": "KB"
   },
   {
@@ -380,6 +440,12 @@
    "value": 384,
    "source": "services/worker-python/nexaflow_worker/executor.py",
    "unit": "MB"
+  },
+  {
+   "name": "python executor CPU limit",
+   "group": "execution",
+   "value": "budget + 1 s",
+   "source": "services/worker-python/nexaflow_worker/executor.py (int(budget) + 1), child.py (RLIMIT_CPU)"
   },
   {
    "name": "node executor heap",
@@ -394,6 +460,12 @@
    "value": 64,
    "source": "services/worker-php/src/Worker/Executor.php",
    "unit": "MB"
+  },
+  {
+   "name": "php executor max_execution_time",
+   "group": "execution",
+   "value": "budget + 2 s",
+   "source": "services/worker-php/src/Worker/Executor.php (ceil(budget) + 2; the supervisor kills the executor at the budget)"
   },
   {
    "name": "java executor heap",
@@ -488,9 +560,69 @@
   {
    "name": "idle memory",
    "group": "isolation",
-   "value": 3581,
-   "source": "docker stats on the build host (68 containers)",
+   "value": 3414,
+   "source": "docker stats --no-stream on the build host, 2026-12-04, about 60 s after a fresh copy of the range was healthy (68 containers)",
    "unit": "MiB"
+  },
+  {
+   "name": "containers",
+   "group": "isolation",
+   "value": 68,
+   "unit": "containers",
+   "source": "docker-compose.yml (62 lab workers, gateway, web, jobs, db, academy, validator; web-tests and e2e only in the test profile)"
+  },
+  {
+   "name": "memory limits total",
+   "group": "isolation",
+   "value": 15904,
+   "unit": "MiB",
+   "source": "docker-compose.yml (mem_limit of the 68 containers)"
+  },
+  {
+   "name": "python lab workers",
+   "group": "isolation",
+   "value": 26,
+   "unit": "containers",
+   "source": "docker-compose.yml (x-python-worker)"
+  },
+  {
+   "name": "java lab workers",
+   "group": "isolation",
+   "value": 14,
+   "unit": "containers",
+   "source": "docker-compose.yml (x-java-worker)"
+  },
+  {
+   "name": "php lab workers",
+   "group": "isolation",
+   "value": 13,
+   "unit": "containers",
+   "source": "docker-compose.yml (x-php-worker)"
+  },
+  {
+   "name": "node lab workers",
+   "group": "isolation",
+   "value": 9,
+   "unit": "containers",
+   "source": "docker-compose.yml (x-node-worker)"
+  },
+  {
+   "name": "network subnets (edge / front / core / labnet)",
+   "group": "isolation",
+   "value": "172.30.50.0/24 / 172.30.51.0/24 / 172.30.52.0/24 / 172.30.53.0/24",
+   "source": "docker-compose.yml, .env.example (EDGE_SUBNET, FRONT_SUBNET, CORE_SUBNET, LABNET_SUBNET)"
+  },
+  {
+   "name": "test copy subnets",
+   "group": "isolation",
+   "value": "172.30.56.0/24-172.30.59.0/24",
+   "source": "nexaflow (test)"
+  },
+  {
+   "name": "self-test subnets",
+   "group": "isolation",
+   "value": "172.30.70.0/24-172.30.73.0/24",
+   "source": "main.py (--self-test)"
   },
   {
    "name": "session lifetime",
@@ -572,8 +704,15 @@
    "name": "XML firewall message size (DS / RF)",
    "group": "application",
    "value": "4096 / 2048",
-   "source": "services/web/nexaflow/soap/v2.py (DocumentService 4.0 MessageRules, ReportService 3.0 BodyRules)",
+   "source": "services/web/nexaflow/soap/v2.py (DocumentService 4.0 MessageRules, the MTOM root part; ReportService 3.0 BodyRules)",
    "unit": "bytes"
+  },
+  {
+   "name": "XML firewall message size (TS / RT2)",
+   "group": "application",
+   "value": "8192 / 8192",
+   "unit": "bytes",
+   "source": "services/web/nexaflow/soap/v2.py (TemplateService 3.0, RatingService 2.0 MessageRules)"
   },
   {
    "name": "MTOM parts per message",
@@ -586,7 +725,7 @@
    "name": "SOAP-VH-03 timing oracle",
    "group": "validation",
    "value": "1.4 / 0.03-0.08",
-   "source": "services/worker-php/tests/VhDigestQueueTest.php (40000 x 1000 nested for at 0.5 CPU: true / false)",
+   "source": "labs/api-soap-vh-digest-timing/walkthrough.md (measured: medians 1.40 s and 0.07 s for 40000 x 1000 nested for at 0.5 CPU, true / false), services/worker-php/tests/VhDigestQueueTest.php",
    "unit": "s"
   },
   {

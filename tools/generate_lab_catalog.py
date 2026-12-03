@@ -92,14 +92,18 @@ def render(labs: list[dict]) -> str:
                "Every lab is a normal NexaFlow feature or API resource; the vulnerable "
                "input is evaluated in that lab's own isolated worker container, and each lab has a secure "
                "implementation you can switch to from the training dashboard. An API lab also names the technique it "
-               "teaches: one of the six injection categories.\n")
+               "teaches, one of the six injection categories (an Insane lab names every technique its chain "
+               "uses).\n")
     if counts["very-hard"] or counts["insane"]:
-        out.append("A **Very Hard** lab is one technique behind layered defences: a filter or firewall to get "
-                   "around, an answer that is only a status code, a delay or a Boolean, a way in only a deprecated "
-                   "version, an alternative content type or encoding, an enum value or a batch of operations "
-                   "reaches. An **Insane** lab is a chain of at least three steps, each needing the result of the one "
-                   "before, across at least two techniques and through the API and the application's pages; finding "
-                   "the way in is part of it, and only the last step reveals the objective.\n")
+        out.append("A **Very Hard** lab is one technique with at least two of these in the way: layered defences, "
+                   "each of which has to be beaten (a filter or firewall with normalisation and a length limit, a "
+                   "type allowlist, a partial sandbox); a weak oracle (only a status code, a delay or a Boolean); a "
+                   "quirk to identify first (a second template dialect, another encoding, a syntax switch); an "
+                   "unusual way in (a header, a deprecated version, a merge patch, an attachment, an enum value, a "
+                   "batch of operations). An **Insane** lab is a chain of at least three steps, each needing the "
+                   "result of the one before, across at least two techniques; the lab's own API carries the key "
+                   "step, and at least one step goes through the application's pages or another of its APIs. "
+                   "Finding the way in is part of it, and only the last step reveals the objective.\n")
     out.append("Completion is verified from what the server did (a value only it could compute, a secret it "
                "disclosed, a measured delay, or a value you extracted and submitted), never by matching the payload "
                "you typed.\n")

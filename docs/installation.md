@@ -10,7 +10,7 @@
 |---|---|
 | Linux, macOS or Windows with WSL 2 | Docker containers (Linux images only) |
 | **Docker Engine 28 or newer** with the Compose plugin (`docker compose`) | The lab network uses `com.docker.network.bridge.gateway_mode_ipv4: isolated`, added in Engine 28. It removes the host from the lab network. |
-| About 5 GB of free RAM (about 3.6 GB is used when idle) | 62 lab workers (14 of them JVMs) plus NexaFlow, PostgreSQL, the Academy and the validator |
+| About 5 GB of free RAM (about 3.3 GiB, 3,414 MiB, is in use when idle) | 68 containers: 62 lab workers (26 Python, 14 Java, 13 PHP, 9 Node.js) plus NexaFlow, its queue runner, PostgreSQL, the Academy, the validator and the gateway. Their memory limits add up to 15,904 MiB. |
 | About 3 GB of disk | Images (Python, PHP, Java, Node, PostgreSQL, nginx) |
 | Internet access **while building** only | Base images and pinned packages (pip, Composer, Maven) are downloaded during `./nexaflow up`. The running range needs no internet. |
 | Free ports `8580` and `8590` on 127.0.0.1 | NexaFlow and the Academy (change them in `.env`) |
@@ -93,11 +93,10 @@ Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the
 ./nexaflow test
 ```
 
-builds everything, runs the launcher's address-switch tests on the host and the worker, validator and Academy
-unit suites in containers with no network, then starts a second copy of the range (`nexaflow-codeinj-test`,
-subnets `172.30.56–59.0/24`, random localhost ports, its own volumes) and runs the host-side isolation
-inspection, the NexaFlow application suite and the
-end-to-end suite. The test copy is removed afterwards; a running range and its progress are untouched.
+builds everything, runs the launcher's own tests (address switch, missing secrets, test summary) on the host and
+the worker, validator and Academy unit suites in containers with no network, then starts a second copy of the
+range (`nexaflow-codeinj-test`, subnets `172.30.56–59.0/24`, random localhost ports, its own volumes) and runs the
+host-side isolation inspection, the NexaFlow application suite and the end-to-end suite. The test copy is removed afterwards; a running range and its progress are untouched.
 
 The end-to-end image includes a headless Chromium (Playwright) for the solve-notification tests, about 1.5 GB
 of extra disk while tests run; `./nexaflow down` removes it with the other images.

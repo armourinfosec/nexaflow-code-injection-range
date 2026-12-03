@@ -9,8 +9,8 @@ reach services on the host.
 ## `Port 8580 is already in use`
 
 Another program (or another range) uses the port. Free it, or set `APP_PORT` / `DASHBOARD_PORT` in `.env`
-and run `./nexaflow up` again. The other ranges use 8280/8290 (XSS), 8380/8390 (SQLi) and 8480/8490 (OS
-command injection), so they can run side by side.
+and run `./nexaflow up` again. The other ranges use 8280/8290 (XSS), 8380/8390 (SQLi), 8480/8490 (OS
+command injection), 8680/8690 (NoSQL injection) and 8780/8790 (XPath injection), so they can run side by side.
 
 ## `all predefined address pools have been fully subnetted` or `Pool overlaps with other one`
 
@@ -28,17 +28,19 @@ default `BUILD_NETWORK=host` usually helps. If your Docker forbids host networki
 ## `Services did not become ready`
 
 Run `./nexaflow status` and `./nexaflow logs <service>`. The first start of `db` takes a few seconds to load
-the seed. The Java workers (`render-docs`, `render-contracts`, `rules-approvals`) take up to 20 s.
+the seed. The 14 Java workers (`render-docs`, `render-contracts`, `rules-approvals` and the Java API lab workers)
+take up to 20 s.
 
-## NexaFlow says "The service is temporarily unavailable"
+## NexaFlow says "This service is temporarily unavailable"
 
 The lab worker behind that feature is not running or is restarting. Check `./nexaflow status`, then
 `./nexaflow reset <lab-id>` to recreate it.
 
 ## NexaFlow says "The request took too long to process"
 
-The evaluation exceeded its time budget (5 s for previews, 3 s for rules, 12 s for exports) and was stopped.
-This is the isolation working. In SSTI-05 a delay must finish **within** the budget to count.
+The evaluation exceeded its time budget and was stopped: 5 s for most previews and renders, 3 s for most
+formulas, rules and conditions, 12 s for exports (`MECHANICS.md` in the project folder lists every budget). This
+is the isolation working. In SSTI-05 a delay must finish **within** the budget to count.
 
 ## A lab does not turn *Solved*
 
@@ -90,7 +92,8 @@ GraphQL errors are in `errors`, with a code in `extensions.code`:
   errors name the type and often suggest the field or argument you meant. `/graphql/partner` does not answer
   introspection queries.
 * `OPERATION_RESOLUTION_FAILURE`: a document with several operations needs `operationName`.
-* `QUERY_TOO_COMPLEX`: a request may be 20,000 characters, 8 levels of nesting and 250 fields at most. On
+* `QUERY_TOO_COMPLEX`: a request may be 20,000 characters, 4,000 tokens, 8 levels of nesting and 250 fields at
+  most, and a query may check at most 20 captions with `templateLint`. On
   `/graphql/notifications` an operation may also use at most 5 aliases and cost at most 50, and a batch carries at
   most 20 operations.
 * `403 REQUEST_BLOCKED`: a request rule refused a value; `extensions.rule` and the `X-Firewall-Rule` header name
