@@ -404,3 +404,5 @@ textarea.code.short { min-height: 120px; }
 .kv dd { overflow-wrap: anywhere; min-width: 0; }
 .table td a { white-space: nowrap; }
 .table td.truncate a, .table td .truncate { white-space: nowrap; }
+.api-key { display: inline-block; font-family: var(--mono); font-size: 13px; background: #f3f6f7; padding: 6px 10px; border-radius: 6px; user-select: all; word-break: break-all; }
+.code-sample { background: #0b1f24; color: #d5ecea; border-radius: 8px; padding: 12px 14px; margin: 8px 0 0; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; }

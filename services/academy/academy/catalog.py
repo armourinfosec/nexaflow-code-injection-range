@@ -30,8 +30,16 @@ CATEGORIES = {
     "advanced": ("Advanced SSTI", "Object access, restricted environments and sandbox escapes."),
     "expression": ("Expression evaluation", "Business rules evaluated as Python, JavaScript, PHP or Java."),
     "scripting": ("Scripting interfaces", "Automation features that run user-written scripts."),
+    "rest-api": ("REST API", "The same flaws reached through NexaFlow's REST API: typed JSON, content types, versions, "
+                             "fields, cursors, batches and method override."),
+    "soap-api": ("SOAP API", "The same flaws reached through NexaFlow's legacy SOAP services."),
+    "graphql-api": ("GraphQL API", "The same flaws reached through NexaFlow's GraphQL endpoints."),
 }
 CATEGORY_ORDER = list(CATEGORIES)
+# API labs: the category names the API, the manifest's `technique` names the injection category it teaches.
+API_CATEGORIES = {"rest-api": "rest", "soap-api": "soap", "graphql-api": "graphql"}
+API_NAMES = {"rest": "REST API", "soap": "SOAP API", "graphql": "GraphQL API"}
+TECHNIQUES = ("basic", "context", "blind", "advanced", "expression", "scripting")
 DIFFICULTIES = ("beginner", "intermediate", "advanced")
 COMPLETION_TYPES = ("designated-value", "context-disclosure", "node-token", "node-token-event",
                     "submitted-secret", "timing")
@@ -98,6 +106,20 @@ class Lab:
         return CATEGORIES.get(self.data["category"], (self.data["category"], ""))[0]
 
     @property
+    def technique_title(self) -> str | None:
+        """API labs: the injection category the lab teaches (shown as a second category badge)."""
+        technique = self.data.get("technique")
+        return CATEGORIES[technique][0] if technique in TECHNIQUES else None
+
+    @property
+    def api_title(self) -> str | None:
+        return API_NAMES.get(self.data.get("api") or "")
+
+    @property
+    def entry_point(self) -> str | None:
+        return self.data["application"].get("entry_point")
+
+    @property
     def worker(self) -> str:
         return self.data["execution"]["worker"]
 
@@ -145,6 +167,7 @@ def validate_manifest(data: dict, source: str = "manifest") -> None:
             raise ManifestError(f"{source}: {section} missing {absent}")
     if data["category"] not in CATEGORIES:
         raise ManifestError(f"{source}: unknown category {data['category']!r}")
+    _validate_api(data, source)
     if data["difficulty"] not in DIFFICULTIES:
         raise ManifestError(f"{source}: unknown difficulty {data['difficulty']!r}")
     if data["completion"]["type"] not in COMPLETION_TYPES:
@@ -170,6 +193,24 @@ def validate_manifest(data: dict, source: str = "manifest") -> None:
         ref = str(_code_refs(data)[kind])
         if not _CODE_REF.match(ref):
             raise ManifestError(f"{source}: code.{kind} must look like path/to/file#region")
+
+
+def _validate_api(data: dict, source: str) -> None:
+    """API labs name their API (`api`), the injection category they teach (`technique`) and the API's entry
+    point (`application.entry_point`). Other labs carry none of these."""
+    api_kind = API_CATEGORIES.get(data["category"])
+    if api_kind is None:
+        for key in ("api", "technique"):
+            if key in data:
+                raise ManifestError(f"{source}: {key} is only for API labs (category rest-api, soap-api or graphql-api)")
+        return
+    if data.get("api") != api_kind:
+        raise ManifestError(f"{source}: a {data['category']} lab needs api: {api_kind}")
+    if data.get("technique") not in TECHNIQUES:
+        raise ManifestError(f"{source}: technique must be one of {', '.join(TECHNIQUES)}")
+    entry = data["application"].get("entry_point")
+    if not isinstance(entry, str) or not entry.strip():
+        raise ManifestError(f"{source}: application.entry_point is required for API labs")
 
 
 def _code_refs(data: dict) -> dict:

@@ -1,0 +1,90 @@
+id: api-rest-report-fields
+number: 17
+code: REST-04
+title: "Report API: a rendered header you only get by asking"
+category: rest-api
+api: rest
+technique: context
+difficulty: intermediate
+summary: >-
+  POST /api/v2/reports/{id}/render renders a saved report with a custom header written in the reporting template
+  language (Django templates). The default response leaves the rendered header out; the fields query parameter
+  selects which fields come back, and header_html is computed only when it is requested. The reporting service
+  renders the header with the live organisation object, whose settings hold the workspace's integration
+  connectors and their credentials.
+objective: >-
+  Make a rendered report header disclose the API key of the ERP integration, which the reporting service holds
+  in the template context.
+application:
+  feature: "REST API: report rendering with a custom header and field selection"
+  route: /api/v2/reports/{id}/render
+  endpoint: POST /api/v2/reports/{id}/render?fields=…
+  method: POST
+  vulnerable_parameter: header
+  other_parameters: [fields, period]
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-report-fields
+  image: worker-python
+  engine: Django Templates
+  engine_version: "Django 5.2.19"
+  runtime: "Python 3.12"
+  sandbox: "Django template language (no arbitrary code), rich context objects"
+cwe:
+  primary: CWE-1336
+  related: [CWE-200]
+learning_objectives:
+  - "Use sparse fieldsets (?fields=) to get a field the default response leaves out."
+  - "Walk a Django template context: print objects, dictionaries and their members."
+  - "Recognise that a template language without code execution still discloses whatever its context holds."
+  - "Explain why a view model of display strings is the fix."
+prerequisites:
+  - "curl or an API client."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-03 is helpful (Django template context)."
+completion:
+  type: context-disclosure
+  operation: report.render
+  condition: >-
+    A report header rendered by the vulnerable build contains this reset's ERP integration key, and the key is not
+    part of the header you sent.
+  evidence: >-
+    NexaFlow relays every rendered header to the validator, which looks for the ERP key generated at the last reset.
+    The key exists only in the reporting service's template context.
+  submit: none
+reset:
+  procedure:
+    - "A new ERP integration key is generated and given to the api-report-fields worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_report_fields.py::secure_render
+  summary: >-
+    The header is rendered with a flat view model: the report's display fields and the organisation's name, legal
+    name, website and a settings dictionary of locale, timezone and currency. No service object and no credential
+    is in the context, so there is nothing to disclose.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_report_fields.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_report_fields.py#secure
+source_to_sink:
+  - "A client sends POST /api/v2/reports/1/render?fields=…,header_html with X-API-Key and {\"header\": \"…\"}."
+  - "NexaFlow loads the report definition; only when header_html is requested does it send the header to api-report-fields as report.render."
+  - "vulnerable_render() renders the header with Engine(autoescape=True) and a context holding the Organisation object, whose settings.connectors hold Connector objects with their credentials."
+  - "Sink: engine.from_string(header).render(Context(context)) prints any attribute or key path the header names, such as org.settings.connectors.erp.credentials."
+  - "The rendered header is returned as header_html."
+root_cause: >-
+  Service objects are handed to user-written templates. Django's template language cannot run code, but it can
+  read every attribute and dictionary key of what it is given, including credentials kept on the same objects.
+remediation:
+  - "Render user-written templates with a view model of display values built for the template."
+  - "Keep credentials in the integration layer, never on objects shared with presentation code."
+  - "Treat optional response fields (fields=, expand=) as part of the API: review what each one computes."
+hints:
+  - "The response has no header. The OpenAPI document lists a fields parameter for this operation."
+  - "fields=id,name,header_html returns the rendered header. The document names org.settings.timezone as a header field: what else does org.settings hold?"
+  - "{{ org.settings.connectors }} prints the workspace's integration connectors."
+  - "A connector carries its credentials: {{ org.settings.connectors.erp.credentials }}."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

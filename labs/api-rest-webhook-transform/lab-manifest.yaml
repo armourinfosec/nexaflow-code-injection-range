@@ -1,0 +1,92 @@
+id: api-rest-webhook-transform
+number: 22
+code: REST-09
+title: "Webhook transforms: when a string becomes an object"
+category: rest-api
+api: rest
+technique: scripting
+difficulty: advanced
+summary: >-
+  POST /api/v2/webhooks/{name}/test builds a webhook delivery for a recent event without sending it. The OpenAPI
+  document describes transform as a string naming one of four transforms. The API also accepts a transform object:
+  declarative ones that pick or rename fields, and, for webhooks set up before those existed, a script transform
+  whose JavaScript reshapes the event. The webhook service runs that script with node:vm, which is not a security
+  boundary.
+objective: >-
+  Make a webhook test return the webhook service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API: webhook test deliveries with transforms"
+  route: /api/v2/webhooks/{name}/test
+  endpoint: POST /api/v2/webhooks/{name}/test
+  method: POST
+  vulnerable_parameter: "transform (as an object)"
+  other_parameters: [event]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-webhook-transform
+  image: worker-node
+  engine: "node:vm (vm.runInNewContext, 1 s timeout)"
+  engine_version: "Node.js 22.23"
+  runtime: "Node.js 22 (CommonJS), one executor child process per test"
+  sandbox: "node:vm context: a separate global object, not a security boundary"
+cwe:
+  primary: CWE-94
+  related: [CWE-95]
+learning_objectives:
+  - "Send a JSON type the documentation does not show (an object where a string is documented) and read how the API reacts."
+  - "Find the accepted object shapes from the API's own data and errors."
+  - "Escape a node:vm context through an object created outside it (this.constructor.constructor)."
+  - "Explain why a declarative transform language, not JavaScript, is the fix."
+prerequisites:
+  - "curl or an API client."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-05 is helpful (node:vm is not a sandbox)."
+completion:
+  type: node-token
+  operation: webhook.test
+  submit: none
+  condition: >-
+    A webhook test run by the vulnerable build returns this reset's node token for api-webhook-transform, and the
+    token is not part of the transform you sent.
+  evidence: >-
+    NexaFlow relays every webhook test (your transform and the delivery built) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the webhook service.
+reset:
+  procedure:
+    - "The api-webhook-transform workspace is wiped and a new node token is written; the mode is kept."
+    - "The lab's observations are cleared. Tests are never sent or saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-node/src/labs/webhook_transform.js::secureTest
+  summary: >-
+    Only the named transforms and the declarative transform objects exist: pick and rename are data that select or
+    rename fields of the event, and nothing in a transform is ever run as JavaScript. A script transform is an
+    unknown type and is refused.
+source_code:
+  vulnerable: services/worker-node/src/labs/webhook_transform.js#vulnerable
+  secure: services/worker-node/src/labs/webhook_transform.js#secure
+source_to_sink:
+  - "GET /api/v2/webhooks lists the configured webhooks; warehouse-dispatch has a transform that is an object, {\"type\": \"script\", \"source\": \"…\"}."
+  - "A client sends POST /api/v2/webhooks/erp-sync/test with X-API-Key and {\"transform\": {\"type\": \"script\", \"source\": \"…\"}}."
+  - "NexaFlow accepts a string or an object for transform, loads a recent invoice.paid event and sends the webhook, the event and the transform to api-webhook-transform as webhook.test."
+  - "vulnerableTest() sees an object of type script."
+  - "Sink: vm.runInNewContext(source, {event, data}, {timeout: 1000}) runs the source; this.constructor is the host's Object, so this.constructor.constructor is the host's Function and returns the real process."
+  - "The script's value becomes request.body of the delivery in the response."
+root_cause: >-
+  The API accepts more types than it documents, and one of them is code. node:vm gives the script a new global
+  object but shares the process: any object passed in, or the context's own prototype chain, leads back to the
+  host's Function constructor.
+remediation:
+  - "Validate request bodies against the documented schema and refuse other JSON types."
+  - "Replace script transforms with a declarative format (pick, rename, map) interpreted by the service."
+  - "If untrusted code must run, use a real isolation boundary (a separate locked-down process or isolate), not node:vm."
+hints:
+  - "transform is documented as a string. Send an object instead and read the error."
+  - "GET /api/v2/webhooks: one webhook is configured with a transform object of a different type."
+  - "The script's last value becomes the delivery body. ({ total: data.amount * 2 }) proves it runs."
+  - "In a vm context, this.constructor.constructor('return process')() is the worker's process."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

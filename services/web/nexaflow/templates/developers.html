@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, icon %}
+{% block title %}Developers{% endblock %}
+{% block header %}{{ page_head("Developers", sub="Connect your own systems and apps to NexaFlow with the REST API.") }}{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <section class="card" id="api-key-card"><div class="card-head"><h2>Your API key</h2></div>
+    <p><span class="api-key" id="api-key">{{ api_key }}</span></p>
+    <p class="muted small">The key acts as you, with the permissions of your role ({{ current_user.role|capitalize }}). Keep it out of shared code and chat. It is also shown under <a href="{{ url_for('auth.account') }}">My account</a>.</p>
+    <h3>Authentication</h3>
+    <p class="small">Send the key with every request, in the <code class="code-inline">X-API-Key</code> header or as a bearer token (<code class="code-inline">Authorization: Bearer &lt;key&gt;</code>). Requests without a valid key are answered with <code class="code-inline">401</code>.</p>
+    <pre class="code-sample">curl -H "X-API-Key: {{ api_key }}" {{ base_url }}/api/v2/me</pre>
+  </section>
+  <section class="card"><div class="card-head"><h2>Base URLs and documents</h2></div>
+    <table class="table compact"><thead><tr><th>Version</th><th>Base URL</th><th>OpenAPI document</th></tr></thead><tbody>
+      <tr><td>v2 <span class="code-chip">current</span></td><td><code class="code-inline">/api/v2</code></td><td><a href="/api/openapi.json">/api/openapi.json</a></td></tr>
+      <tr><td>v1 <span class="muted small">retired</span></td><td><code class="code-inline">/api/v1</code></td><td><a href="/api/v1/openapi.json">/api/v1/openapi.json</a></td></tr>
+    </tbody></table>
+    <p class="muted small">Version 1 is retired and is switched off on 31 March 2027. Move remaining integrations to v2.</p>
+    <h3>JavaScript client</h3>
+    <p class="small">A small client for browsers and Node.js 18+: <a href="{{ url_for('static', filename='js/api-client.js') }}">/static/js/api-client.js</a>.</p>
+    <pre class="code-sample">const client = new NexaFlowClient({ baseUrl: "{{ base_url }}", apiKey: "{{ api_key }}" });
+const me = await client.me();
+const page = await client.ledger({ limit: 20 });</pre>
+  </section>
+</div>
+<section class="card"><div class="card-head"><h2>Requests and responses</h2></div>
+  <ul class="small">
+    <li>Request and response bodies are JSON (<code class="code-inline">Content-Type: application/json</code>). The message preview also accepts form posts and the XML message format of the original partner integration.</li>
+    <li>Errors are JSON: <code class="code-inline">{"error": {"code": "invalid_request", "message": "…", "field": "notes"}}</code>.</li>
+    <li>The API gateway accepts <code class="code-inline">GET</code> and <code class="code-inline">POST</code>. Send <code class="code-inline">PATCH</code>, <code class="code-inline">PUT</code> and <code class="code-inline">DELETE</code> as <code class="code-inline">POST</code> with an <code class="code-inline">X-HTTP-Method-Override</code> header naming the method.</li>
+    <li>Lists and the ledger are paged: pass <code class="code-inline">limit</code>, and for the ledger the <code class="code-inline">next_cursor</code> of the previous page as <code class="code-inline">cursor</code>.</li>
+    <li>Notification checks and batches are limited to 10 requests a minute per key (<code class="code-inline">429</code> with <code class="code-inline">Retry-After</code>). <code class="code-inline">POST /api/v2/batch</code> runs up to 50 requests in one call.</li>
+  </ul>
+</section>
+<section class="card flush"><div class="card-head pad"><h2>Resources</h2></div>
+  <table class="table compact" id="api-resources"><thead><tr><th>Request</th><th>Purpose</th></tr></thead><tbody>
+    <tr><td class="mono small">GET /api/v2/me</td><td>Your account and permissions</td></tr>
+    <tr><td class="mono small">GET /api/v2/customers</td><td>Customers</td></tr>
+    <tr><td class="mono small">GET /api/v2/customers/{account}/statement</td><td>12-month customer statement</td></tr>
+    <tr><td class="mono small">GET /api/v2/products</td><td>Product catalogue and prices</td></tr>
+    <tr><td class="mono small">POST /api/v2/quotes/preview</td><td>Price a quote and get its document</td></tr>
+    <tr><td class="mono small">GET /api/v2/messages/templates</td><td>Customer message templates</td></tr>
+    <tr><td class="mono small">POST /api/v2/messages/preview</td><td>Preview a customer message</td></tr>
+    <tr><td class="mono small">GET /api/v2/reports</td><td>Saved reports</td></tr>
+    <tr><td class="mono small">POST /api/v2/reports/{id}/render</td><td>Render a saved report</td></tr>
+    <tr><td class="mono small">POST /api/v2/notifications/check</td><td>Check that a workflow notification would be delivered</td></tr>
+    <tr><td class="mono small">POST /api/v2/batch</td><td>Several requests in one call</td></tr>
+    <tr><td class="mono small">GET /api/v2/ledger</td><td>Invoice ledger with calculated columns</td></tr>
+    <tr><td class="mono small">GET /api/v2/payments</td><td>Recent payments</td></tr>
+    <tr><td class="mono small">GET /api/v2/receipts/{payment}</td><td>Payment receipt; PATCH previews a receipt template draft</td></tr>
+    <tr><td class="mono small">GET /api/v2/webhooks</td><td>Webhooks and their transforms</td></tr>
+    <tr><td class="mono small">POST /api/v2/webhooks/{name}/test</td><td>Build a webhook delivery without sending it</td></tr>
+  </tbody></table>
+</section>
+{% endblock %}

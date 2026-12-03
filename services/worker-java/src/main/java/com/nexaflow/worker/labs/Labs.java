@@ -12,6 +12,8 @@ public final class Labs {
         MODULES.put("DocumentExport", DocumentExport::new);
         MODULES.put("ContractLayout", ContractLayout::new);
         MODULES.put("ApprovalCondition", ApprovalCondition::new);
+        MODULES.put("LegacyStatement", LegacyStatement::new);
+        MODULES.put("InternalRules", InternalRules::new);
     }
 
     private Labs() {}

@@ -11,4 +11,8 @@ LAB_MODULES = (
     "workflow_notification",
     "support_macro",
     "pricing_rule",
+    "api_quote_notes",
+    "api_report_fields",
+    "api_batch_notify",
+    "api_receipt_template",
 )

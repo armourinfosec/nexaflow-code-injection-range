@@ -132,9 +132,13 @@ def test_real_manifests_load_when_present():
     for candidate in (Path("/srv/labs"), HERE.parent.parent.parent / "labs"):
         if candidate.is_dir() and list(candidate.glob("*/lab-manifest.yaml")):
             labs = load_labs(candidate)
-            assert len(labs) == 13
-            assert [lab.number for lab in labs] == list(range(1, 14))
-            assert len({lab.worker for lab in labs}) == 13
+            assert len(labs) == 22
+            assert [lab.number for lab in labs] == list(range(1, 23))
+            assert len({lab.worker for lab in labs}) == 22
+            rest = [lab for lab in labs if lab.code.startswith("REST-")]
+            assert [lab.code for lab in rest] == [f"REST-{n:02d}" for n in range(1, 10)]
+            assert {lab.completion_type for lab in rest} == {"designated-value", "context-disclosure",
+                                                             "submitted-secret", "node-token"}
             return
     pytest.skip("real lab manifests not present in this build")
 

@@ -1,0 +1,15 @@
+<div class="nf-receipt" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1f2933;max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:28px 32px;font-size:13px;line-height:1.5">
+  <div style="font-size:18px;font-weight:700;color:#0f766e">{{ org.name }}</div>
+  <div style="color:#52606d;font-size:12px">{{ org.address }}</div>
+  <div style="margin-top:22px;font-size:20px;font-weight:700;letter-spacing:0.04em;color:#102a43">PAYMENT RECEIPT</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:14px">
+    <tr><td style="padding:5px 0;color:#52606d">Received from</td><td style="padding:5px 0;text-align:right;font-weight:600">{{ payment.customer.name }}</td></tr>
+    <tr><td style="padding:5px 0;color:#52606d">Account</td><td style="padding:5px 0;text-align:right">{{ payment.customer.account_number }}</td></tr>
+    <tr><td style="padding:5px 0;color:#52606d">Invoice</td><td style="padding:5px 0;text-align:right">{{ payment.invoice_number }}</td></tr>
+    <tr><td style="padding:5px 0;color:#52606d">Paid on</td><td style="padding:5px 0;text-align:right">{{ payment.paid_at }}</td></tr>
+    <tr><td style="padding:5px 0;color:#52606d">Method</td><td style="padding:5px 0;text-align:right">{{ payment.method }}{% if payment.reference %} &middot; {{ payment.reference }}{% endif %}</td></tr>
+    <tr><td style="padding:9px 0;font-weight:700;border-top:2px solid #102a43">Amount received</td><td style="padding:9px 0;text-align:right;font-weight:700;border-top:2px solid #102a43">{{ payment.amount|money(payment.currency) }}</td></tr>
+  </table>
+  <div style="margin-top:22px;color:#52606d;font-size:12px">Thank you for your payment. Questions: {{ org.support_email }}</div>
+  <div style="margin-top:18px;padding-top:12px;border-top:1px solid #e3e8ee;color:#829ab1;font-size:11px;text-align:center">{{ org.legal_name }}{% if org.vat_number %} &middot; VAT {{ org.vat_number }}{% endif %}</div>
+</div>

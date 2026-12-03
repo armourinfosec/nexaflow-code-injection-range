@@ -4,8 +4,8 @@
 
 | Class | What the attacker controls | Interpreter | CWE | Labs |
 |---|---|---|---|---|
-| **Server-side template injection** | Part of a template | A template engine (Jinja2, Django, Twig, FreeMarker) | CWE-1336 | SSTI-01 to SSTI-08 |
-| **Code / eval injection** | Part of an expression or program in the application's own language | The language runtime (`eval`, `new Function`, `vm`, SpEL) | CWE-94, CWE-95 (CWE-917 for expression languages) | CI-01 to CI-05 |
+| **Server-side template injection** | Part of a template | A template engine (Jinja2, Django, Twig, FreeMarker) | CWE-1336 | SSTI-01 to SSTI-08, REST-01 to REST-05, REST-07 |
+| **Code / eval injection** | Part of an expression or program in the application's own language | The language runtime (`eval`, `new Function`, `vm`, SpEL) | CWE-94, CWE-95 (CWE-917 for expression languages) | CI-01 to CI-05, REST-06, REST-08, REST-09 |
 | **OS command injection** | Part of a shell command line | `/bin/sh`, `cmd.exe` | CWE-78 | Not in this range; see NexaOps OS Command Injection Range |
 
 The distinction is **which interpreter parses the attacker's text**. In this range no objective needs an

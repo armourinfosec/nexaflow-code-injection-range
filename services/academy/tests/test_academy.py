@@ -24,7 +24,7 @@ from academy.config import load_settings  # noqa: E402
 FIXTURES = HERE / "fixtures"
 ACADEMY_PKG = HERE.parent / "academy"
 
-# The user's answers: Beginner 2, Intermediate 5, Advanced 6.
+# The user's answers: Beginner 2, Intermediate 5, Advanced 6, then the REST API labs (3, 3, 3).
 EXPECTED = {
     "ssti-basic-invoice-note": ("SSTI-01", 1, "beginner"),
     "ssti-basic-email-preview": ("SSTI-02", 2, "beginner"),
@@ -39,6 +39,20 @@ EXPECTED = {
     "ci-php-report-formula": ("CI-03", 11, "intermediate"),
     "ci-java-approval-condition": ("CI-04", 12, "advanced"),
     "ci-js-automation-script": ("CI-05", 13, "advanced"),
+    "api-rest-quote-notes": ("REST-01", 14, "beginner"),
+    "api-rest-partner-message": ("REST-02", 15, "beginner"),
+    "api-rest-legacy-statement": ("REST-03", 16, "beginner"),
+    "api-rest-report-fields": ("REST-04", 17, "intermediate"),
+    "api-rest-batch-notify": ("REST-05", 18, "intermediate"),
+    "api-rest-ledger-cursor": ("REST-06", 19, "intermediate"),
+    "api-rest-receipt-override": ("REST-07", 20, "advanced"),
+    "api-rest-internal-rules": ("REST-08", 21, "advanced"),
+    "api-rest-webhook-transform": ("REST-09", 22, "advanced"),
+}
+# PLAN.md section 10.2: the technique (an existing category) each REST API lab teaches.
+EXPECTED_TECHNIQUES = {
+    "REST-01": "basic", "REST-02": "basic", "REST-03": "basic", "REST-04": "context", "REST-05": "blind",
+    "REST-06": "expression", "REST-07": "advanced", "REST-08": "expression", "REST-09": "scripting",
 }
 # SHA-256 of the shared files in templates/ (they must be copied unchanged; checked in the image too).
 SHARED_SHA256 = {
@@ -179,8 +193,8 @@ def _csrf(client, path="/"):
 
 
 PAGES = ["/", "/labs/ssti-basic-invoice-note", "/labs/ssti-basic-email-preview",
-         "/labs/ssti-blind-workflow-notification", "/labs/ci-js-automation-script", "/progress", "/accounts",
-         "/environment", "/docs", "/no-such-page"]
+         "/labs/ssti-blind-workflow-notification", "/labs/ci-js-automation-script", "/labs/api-rest-quote-notes",
+         "/progress", "/accounts", "/environment", "/docs", "/no-such-page"]
 
 
 # ---------------------------------------------------------------------------- manifests
@@ -189,15 +203,19 @@ def test_real_manifests_validate_with_the_agreed_difficulties():
     if labs_dir is None:
         pytest.skip("real lab manifests not present in this build")
     catalog = Catalog(labs_dir)
-    assert len(catalog.labs) == 13
-    assert [lab.number for lab in catalog.labs] == list(range(1, 14))
+    assert len(catalog.labs) == 22
+    assert [lab.number for lab in catalog.labs] == list(range(1, 23))
     for lab in catalog.labs:
         code, number, difficulty = EXPECTED[lab.id]
         assert (lab.lab_code, lab.number, lab.difficulty) == (code, number, difficulty), lab.id
         assert lab.walkthrough_md.strip(), f"{lab.id}: walkthrough missing"
     counts = {d: sum(1 for lab in catalog.labs if lab.difficulty == d) for d in ("beginner", "intermediate", "advanced")}
-    assert counts == {"beginner": 2, "intermediate": 5, "advanced": 6}
-    assert len({lab.worker for lab in catalog.labs}) == 13
+    assert counts == {"beginner": 5, "intermediate": 8, "advanced": 9}
+    assert len({lab.worker for lab in catalog.labs}) == 22
+    rest = [lab for lab in catalog.labs if lab.category == "rest-api"]
+    assert {lab.lab_code: lab.data["technique"] for lab in rest} == EXPECTED_TECHNIQUES
+    assert all(lab.data["api"] == "rest" and lab.entry_point == "/api/v2" for lab in rest)
+    assert all(lab.lab_code.startswith(("SSTI", "CI")) for lab in catalog.labs if lab.category != "rest-api")
 
 
 def test_real_manifest_sources_resolve():
@@ -238,9 +256,9 @@ def test_catalog_renders_labs_in_order(env):
     app, _ = env
     html = app.test_client().get("/").get_data(as_text=True)
     codes = re.findall(r'<span class="lab-num">([^<]+)</span>', html)
-    assert codes == ["SSTI-01", "SSTI-02", "SSTI-04", "CI-05"]
+    assert codes == ["SSTI-01", "SSTI-02", "SSTI-04", "CI-05", "REST-01"]
     assert "b-beginner" in html and "b-intermediate" in html and "b-advanced" in html
-    assert 'id="f-engine"' in html and "Basic SSTI (2)" in html
+    assert 'id="f-engine"' in html and "Basic SSTI (2)" in html and "REST API (1)" in html
     assert 'class="ring-track"' in html and 'class="ring-fill"' in html
 
 
@@ -253,6 +271,66 @@ def test_catalog_filters_server_side(env):
     assert re.findall(r'<span class="lab-num">([^<]+)</span>', html) == ["SSTI-02"]
     html = client.get("/?q=automation").get_data(as_text=True)
     assert re.findall(r'<span class="lab-num">([^<]+)</span>', html) == ["CI-05"]
+
+
+def test_api_categories_follow_the_existing_ones():
+    from academy.catalog import CATEGORY_ORDER, TECHNIQUES
+    assert CATEGORY_ORDER[:6] == list(TECHNIQUES)
+    assert CATEGORY_ORDER[6:] == ["rest-api", "soap-api", "graphql-api"]
+
+
+def test_api_category_chip_filters_the_api_labs(env):
+    app, _ = env
+    html = app.test_client().get("/?category=rest-api").get_data(as_text=True)
+    assert re.findall(r'<span class="lab-num">([^<]+)</span>', html) == ["REST-01"]
+    chips = re.findall(r'data-category="([^"]*)">([^<]+)</button>', html)
+    assert [title for key, title in chips][-1] == "REST API (1)"
+
+
+def test_api_lab_shows_its_technique_after_the_api_badge(env):
+    app, _ = env
+    client = app.test_client()
+    card = client.get("/").get_data(as_text=True).split('href="/labs/api-rest-quote-notes"', 1)[1].split("</a>", 1)[0]
+    meta = card.split('<div class="meta">', 1)[1]
+    badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', meta)
+    assert badges[:3] == [("b-cat", "REST API"), ("b-technique", "Basic SSTI"), ("b-beginner", "Beginner")]
+    page = client.get("/labs/api-rest-quote-notes").get_data(as_text=True)
+    head = page.split('<div class="lab-head">', 1)[1].split("</div>\n</div>", 1)[0]
+    badges = re.findall(r'<span class="badge ([^"]+)">([^<]+)</span>', head)
+    assert [b for b in badges if b[0] in ("b-cat", "b-technique")][:2] == [("b-cat", "REST API"),
+                                                                           ("b-technique", "Basic SSTI")]
+    for path in ("/", "/labs/ssti-basic-invoice-note"):
+        html = client.get(path).get_data(as_text=True)
+        other = html if path != "/" else html.split('href="/labs/api-rest-quote-notes"', 1)[0]
+        assert "b-technique" not in other, path
+
+
+def test_api_lab_details_name_the_api_and_its_entry_point(env):
+    app, _ = env
+    page = app.test_client().get("/labs/api-rest-quote-notes").get_data(as_text=True)
+    details = page.split("<h2>Lab details</h2>", 1)[1].split("</dl>", 1)[0]
+    assert "<dt>API</dt><dd>REST API" in details and "<code>/api/v2</code>" in details
+    assert "<dt>Technique</dt><dd>Basic SSTI</dd>" in details
+    assert "<code>/api/v2/quotes/preview</code>" in details
+    assert "<dt>API</dt>" not in app.test_client().get("/labs/ssti-basic-invoice-note").get_data(as_text=True)
+
+
+def test_manifest_validation_of_api_and_technique():
+    good = load_manifest_file(FIXTURES / "labs" / "api-rest-quote-notes" / "lab-manifest.yaml")
+    assert good["api"] == "rest" and good["technique"] == "basic"
+    validate_manifest({**good, "application": dict(good["application"])})
+    for mutate in (lambda d: d.update(technique="rest-api"), lambda d: d.pop("technique"),
+                   lambda d: d.update(technique="sqli"), lambda d: d.update(api="soap"), lambda d: d.pop("api"),
+                   lambda d: d["application"].pop("entry_point"), lambda d: d["application"].update(entry_point=""),
+                   lambda d: d.update(category="soap-api")):
+        data = {**good, "application": dict(good["application"])}
+        mutate(data)
+        with pytest.raises(ManifestError):
+            validate_manifest(data)
+    plain = load_manifest_file(FIXTURES / "labs" / "ssti-basic-invoice-note" / "lab-manifest.yaml")
+    for extra in ({"technique": "basic"}, {"api": "rest"}):
+        with pytest.raises(ManifestError):
+            validate_manifest({**plain, **extra})
 
 
 def test_all_pages_use_the_shared_shell(env):

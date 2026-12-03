@@ -174,7 +174,8 @@ def first_sentence(text: str) -> str:
 def _search_blob(lab) -> str:
     parts = [lab.title, lab.summary, lab.application["route"], lab.application["feature"], lab.category_title,
              lab.cwe["primary"], *(lab.cwe["related"] or []), lab.engine, lab.execution.get("runtime", ""),
-             lab.lab_code, lab.id, lab.application["vulnerable_parameter"]]
+             lab.lab_code, lab.id, lab.application["vulnerable_parameter"], lab.technique_title or "",
+             lab.api_title or "", lab.entry_point or ""]
     return " ".join(str(p) for p in parts).lower()
 
 

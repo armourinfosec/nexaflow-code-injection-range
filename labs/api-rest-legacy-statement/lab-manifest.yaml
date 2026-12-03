@@ -1,0 +1,90 @@
+id: api-rest-legacy-statement
+number: 16
+code: REST-03
+title: "Statement API v1: a retired version that still renders"
+category: rest-api
+api: rest
+technique: basic
+difficulty: beginner
+summary: >-
+  Customer statements come from GET /api/v2/customers/{account}/statement, which takes no options. Version 1 of
+  the API is retired but still answers, and its statement endpoint accepts a footer printed at the bottom of the
+  statement. The statement service pastes that footer into the FreeMarker statement layout before parsing it, so
+  FreeMarker expressions in the v1 footer are evaluated.
+objective: >-
+  Make a customer statement returned by the API show the product of {a} and {b}, computed by NexaFlow's statement
+  service, not typed in by you.
+application:
+  feature: "REST API: customer statements (v2, and the retired v1)"
+  route: /api/v2/customers/{account}/statement
+  endpoint: GET /api/v2/customers/{account}/statement
+  method: GET
+  vulnerable_parameter: "a query parameter of the retired API version"
+  other_parameters: [account]
+  accounts: [aisha.khan]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-legacy-statement
+  image: worker-java
+  engine: FreeMarker
+  engine_version: "2.3.34"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: default Configuration; the v1 footer is spliced into the statement layout source before parsing"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Look for older API versions next to the current one (/api/v1 beside /api/v2) and for their documents."
+  - "Compare the parameters two versions of the same endpoint accept."
+  - "Confirm FreeMarker evaluation with ${7*7} in a query parameter (URL-encoded)."
+  - "Explain why a retired version that still answers is part of the attack surface."
+prerequisites:
+  - "curl or an API client; URL-encoding of query parameters."
+  - "Your API key from My account or the Developers page in NexaFlow."
+completion:
+  type: designated-value
+  operation: statement.render
+  condition: >-
+    A statement rendered by the vulnerable build contains the product of this reset's two operands, and that number
+    is not part of the footer you sent.
+  evidence: >-
+    NexaFlow relays every statement it receives from the statement service (v1 and v2) to the validator, which
+    looks for the product in the statement and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-legacy-statement worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/LegacyStatement.java::renderSecure
+  summary: >-
+    The statement layout is parsed as it is, and the footer is passed to it as the variable footer, which the
+    HTML output format escapes. The configuration allows no class instantiation (ALLOWS_NOTHING_RESOLVER), no ?api
+    and only plain data (SimpleObjectWrapper), so ${...} in a footer is printed as text.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/LegacyStatement.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/LegacyStatement.java#secure
+source_to_sink:
+  - "The Developers page and /api/openapi.json describe v2; the Developers page also lists the retired v1 and its document /api/v1/openapi.json, whose statement endpoint has a footer query parameter."
+  - "A client calls GET /api/v1/customers/{account}/statement?footer=… with X-API-Key."
+  - "NexaFlow loads the customer's invoices and sends the statement and the footer to api-legacy-statement as statement.render (v2 always sends an empty footer)."
+  - "renderVulnerable() replaces the ${footer} placeholder of the layout source with the footer text."
+  - "Sink: new Template(\"customer-statement\", source, cfg) parses the footer as FreeMarker, and process() evaluates ${...}."
+  - "The statement comes back in statement_html."
+root_cause: >-
+  The footer is concatenated into template source in the statement service. v2 hides the problem by not offering a
+  footer, but the retired v1 route still reaches the same service with user text.
+remediation:
+  - "Pass user text to a template as data (${footer}), never as part of its source."
+  - "Switch retired API versions off, or keep them under the same security review and tests as the current one."
+  - "Keep an inventory of every route the API gateway exposes, documented or not."
+hints:
+  - "The Developers page lists two base URLs. Is the older one really gone?"
+  - "/api/v1/openapi.json documents a statement endpoint with a parameter v2 does not have."
+  - "footer=${7*7} (URL-encoded) prints 49 at the bottom of statement_html."
+  - "Ask for the product of your two operands in the footer."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

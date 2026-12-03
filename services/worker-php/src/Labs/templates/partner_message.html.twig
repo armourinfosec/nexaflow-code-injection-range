@@ -1,0 +1,12 @@
+<div class="partner-message">
+  <div class="partner-message__header">
+    <div class="partner-message__row"><span class="partner-message__label">From</span> {{ sender.name }} &lt;{{ sender.support_email }}&gt;</div>
+    <div class="partner-message__row"><span class="partner-message__label">To</span> {{ customer.first_name }} {{ customer.last_name }} &lt;{{ customer.email }}&gt;</div>
+    <div class="partner-message__row"><span class="partner-message__label">Subject</span> <strong>{{ subject }}</strong></div>
+    <div class="partner-message__row"><span class="partner-message__label">Channel</span> Partner integration ({{ format|upper }})</div>
+  </div>
+  <div class="partner-message__body">
+{{ body_html|raw }}
+  </div>
+  <div class="partner-message__footer">Sent by {{ sender.company }} to {{ customer.company }} · {{ sender.support_email }}</div>
+</div>

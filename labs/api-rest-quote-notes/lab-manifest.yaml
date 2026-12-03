@@ -1,0 +1,91 @@
+id: api-rest-quote-notes
+number: 14
+code: REST-01
+title: "Quote API: template code in a nested notes array"
+category: rest-api
+api: rest
+technique: basic
+difficulty: beginner
+summary: >-
+  NexaFlow's partner and mobile API prices quotes: POST /api/v2/quotes/preview takes a customer, product lines
+  and an array of note objects, and returns the quote document. Notes addressed to the customer are printed
+  under the totals. The rendering service writes each customer note straight into the Jinja2 quote layout
+  before compiling it, so template syntax inside notes[].text is evaluated on the server.
+objective: >-
+  Make the quote preview returned by the API show the product of {a} and {b}, computed by NexaFlow's rendering
+  service, not typed in by you.
+application:
+  feature: "REST API: quote preview for partner and mobile apps"
+  route: /api/v2/quotes/preview
+  endpoint: POST /api/v2/quotes/preview
+  method: POST
+  vulnerable_parameter: "notes[].text (customer audience)"
+  other_parameters: [customer, lines, valid_days]
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-quote-notes
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment(autoescape=True); customer notes are spliced into the quote layout"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Read an OpenAPI document and build a request whose body holds an array of nested objects."
+  - "Use the API's own validation errors to learn the shape it expects (a string where an array is expected is refused)."
+  - "Find which member of a nested object reaches the server-side template, and confirm evaluation with {{7*7}}."
+  - "Describe the fix: the layout is a fixed file and the notes are passed to it as data."
+prerequisites:
+  - "curl or an API client (Burp Repeater, Postman, HTTPie)."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-01 is helpful (the same mistake in a web form)."
+completion:
+  type: designated-value
+  operation: quote.preview
+  condition: >-
+    A quote preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in none of the values you sent (customer, lines, notes, valid_days).
+  evidence: >-
+    NexaFlow relays every quote preview it receives from the rendering service to the validator, which looks for
+    the product in the rendered quote and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-quote-notes worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_quote_notes.py::secure_preview
+  summary: >-
+    The quote layout is a static file loaded through a FileSystemLoader. Customer notes are passed to it as a list
+    of strings and printed by a loop with autoescaping, so template syntax in a note is shown as text and never
+    compiled.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_quote_notes.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_quote_notes.py#secure
+source_to_sink:
+  - "A client sends POST /api/v2/quotes/preview with X-API-Key and a JSON body: customer, lines[] and notes[] ({audience, text})."
+  - "NexaFlow's API checks the types (notes must be an array of objects), prices the lines and sends the quote and the notes to api-quote-notes as quote.preview."
+  - "vulnerable_preview() keeps the customer-audience notes and replaces the notes loop of the quote layout with one <p> per note text, so the text becomes template source."
+  - "Sink: env.from_string(source).render(...) compiles and runs that source, including any {{ ... }} in notes[].text."
+  - "The rendered quote comes back in the html field of the API response."
+root_cause: >-
+  User data is concatenated into template source. A strict JSON schema in front of the renderer does not help:
+  it checks that text is a string, and any string, including template code, is still pasted into the layout.
+remediation:
+  - "Never build template source from request data. Load layouts from files that only developers change."
+  - "Pass notes to the layout as data and let the template loop print them."
+  - "Keep autoescaping on for HTML output; it escapes values, not template code."
+  - "Validate API bodies by type and length, but do not rely on validation to make template source safe."
+hints:
+  - "The OpenAPI document at /api/openapi.json shows the request body of POST /api/v2/quotes/preview. Send a string for notes and read the error."
+  - "notes is an array of objects with an audience and a text. Which audience is printed on the quote?"
+  - "A customer note with the text {{7*7}} shows 49 in the html of the response."
+  - "Now ask for the product of your two operands in notes[0].text."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

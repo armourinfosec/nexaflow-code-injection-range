@@ -1,0 +1,89 @@
+id: api-rest-internal-rules
+number: 21
+code: REST-08
+title: "Approval rules: an endpoint the OpenAPI document leaves out"
+category: rest-api
+api: rest
+technique: expression
+difficulty: advanced
+summary: >-
+  The OpenAPI document lists every public resource of the v2 API, but NexaFlow's own workflow designer uses one
+  more: an internal endpoint that evaluates an approval routing condition against a purchase request. It is not in
+  /api/openapi.json, yet the JavaScript client NexaFlow publishes for developers still calls it. The rules service
+  behind it evaluates the condition with Spring Expression Language and a full StandardEvaluationContext.
+objective: >-
+  Make the internal rule evaluation return the rules service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API: approval rule evaluation used by the workflow designer (undocumented)"
+  route: "/api/v2/… (not in /api/openapi.json)"
+  endpoint: "POST to an endpoint the OpenAPI document leaves out"
+  method: POST
+  vulnerable_parameter: condition
+  other_parameters: [request]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-internal-rules
+  image: worker-java
+  engine: "Spring Expression Language (SpEL)"
+  engine_version: "spring-expression 6.2.1"
+  runtime: "Java 21 (Eclipse Temurin)"
+  sandbox: "None: StandardEvaluationContext over the purchase request"
+cwe:
+  primary: CWE-95
+  related: [CWE-917]
+learning_objectives:
+  - "Find endpoints that an OpenAPI document leaves out by reading the client code the vendor ships."
+  - "Infer an undocumented request body from the client and from the API's validation errors."
+  - "Use SpEL type references T(...) to reach the Java runtime."
+  - "Explain why undocumented is not the same as unreachable, and what SimpleEvaluationContext changes."
+prerequisites:
+  - "curl or an API client; reading a little JavaScript."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-04 is helpful (SpEL behind the approval rule editor)."
+completion:
+  type: node-token
+  operation: rule.evaluate
+  submit: none
+  condition: >-
+    A rule evaluation run by the vulnerable build returns this reset's node token for api-internal-rules, and the
+    token is not part of the condition you sent.
+  evidence: >-
+    NexaFlow relays every evaluation (your condition and the value returned) to the validator, which looks for this
+    reset's node token. The token exists only in a file on the rules service.
+reset:
+  procedure:
+    - "The api-internal-rules workspace is wiped, a new node token is written and the rule executor restarts; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-java/src/main/java/com/nexaflow/worker/labs/InternalRules.java::evaluateSecure
+  summary: >-
+    Conditions are evaluated with SimpleEvaluationContext.forReadOnlyDataBinding(): only the read-only properties of
+    the typed purchase request and SpEL's operators are available, with no type references, constructors, bean
+    references or assignments. The result must be a Boolean and conditions are limited to 300 characters.
+source_code:
+  vulnerable: services/worker-java/src/main/java/com/nexaflow/worker/labs/InternalRules.java#vulnerable
+  secure: services/worker-java/src/main/java/com/nexaflow/worker/labs/InternalRules.java#secure
+source_to_sink:
+  - "/static/js/api-client.js (linked from the Developers page) has evaluateRule(), which posts {condition, request} to /internal/rules/evaluate under the API base."
+  - "A client sends POST /api/v2/internal/rules/evaluate with X-API-Key and {\"condition\": \"…\", \"request\": \"PR-2026-0002\"}."
+  - "NexaFlow loads the purchase request and sends the condition and the request to api-internal-rules as rule.evaluate."
+  - "evaluateVulnerable() parses the condition with SpelExpressionParser."
+  - "Sink: expression.getValue(new StandardEvaluationContext(request)), full SpEL with T(...) type references and method calls; the value is returned in the response."
+root_cause: >-
+  An internal endpoint was left out of the documentation instead of being protected, and the rule it evaluates is
+  run with SpEL's StandardEvaluationContext, which resolves any Java type and calls any method.
+remediation:
+  - "Treat every route the gateway exposes as public: review and test internal endpoints like documented ones, or do not expose them."
+  - "Evaluate user-supplied SpEL only with SimpleEvaluationContext.forReadOnlyDataBinding() and a Boolean result."
+  - "Better, store routing rules as data (field, operator, value) instead of expressions."
+hints:
+  - "Read everything NexaFlow serves to developers, not only the OpenAPI document. The Developers page links a JavaScript client."
+  - "The client has a method for the workflow designer's rule editor that the document does not list. What path and body does it send?"
+  - "Break the condition (amount >) and read the error code. Which expression language reports EL1042E?"
+  - "T(java.nio.file.Files).readString(T(java.nio.file.Paths).get('/srv/worker/secrets/node-token')) reads the node token."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

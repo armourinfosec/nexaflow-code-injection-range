@@ -1,0 +1,90 @@
+id: api-rest-receipt-override
+number: 20
+code: REST-07
+title: "Receipt templates: a PATCH behind method override"
+category: rest-api
+api: rest
+technique: advanced
+difficulty: advanced
+summary: >-
+  GET /api/v2/receipts/{payment} renders the published receipt for a payment. Finance teams preview a draft of the
+  receipt template with PATCH on the same resource, but the API gateway answers anything other than GET and POST
+  with 405; the API documents X-HTTP-Method-Override for that. The draft is rendered with an unsandboxed Jinja2
+  Environment whose globals have been cleared, so the way out of the template goes through Python's own objects.
+objective: >-
+  Make a receipt draft preview return the receipt service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API: payment receipts and receipt template drafts"
+  route: /api/v2/receipts/{payment}
+  endpoint: PATCH /api/v2/receipts/{payment} (sent as POST with X-HTTP-Method-Override)
+  method: PATCH
+  vulnerable_parameter: template
+  other_parameters: [X-HTTP-Method-Override header]
+  accounts: [marcus.lindqvist]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-receipt-template
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment with globals cleared (no lipsum, cycler, range or dict)"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Reach an operation a gateway blocks by method, with X-HTTP-Method-Override."
+  - "Read Allow headers and 405 responses to learn which methods a resource has."
+  - "Walk from a literal to Python's object graph in Jinja2 when the template globals are gone (__class__, __base__, __subclasses__)."
+  - "Explain why a sandboxed environment and plain data are the fix for user-authored templates."
+prerequisites:
+  - "curl or an API client that can set any header."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-08 is helpful (Jinja2 without globals)."
+completion:
+  type: node-token
+  operation: receipt.render
+  submit: none
+  condition: >-
+    A receipt rendered by the vulnerable build contains this reset's node token for api-receipt-template, and the
+    token is not part of the template you sent.
+  evidence: >-
+    NexaFlow relays every receipt (published or draft) and the draft you sent to the validator, which looks for this
+    reset's node token. The token exists only in a file on the receipt service.
+reset:
+  procedure:
+    - "The api-receipt-template workspace is wiped, a new node token is written and the executor restarts; the mode is kept."
+    - "The lab's observations are cleared. Drafts are never saved, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_receipt_template.py::secure_render
+  summary: >-
+    Drafts are rendered in Jinja2's ImmutableSandboxedEnvironment over plain dictionaries. The sandbox refuses
+    attributes that start with an underscore and unsafe callables, so __class__ and __subclasses__ stop the render
+    with a generic error. Legitimate drafts using payment fields and the money filter render as before.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_receipt_template.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_receipt_template.py#secure
+source_to_sink:
+  - "PATCH /api/v2/receipts/12 is answered 405 (Allow: GET, POST); POST is answered 405 too (Allow: GET, PATCH)."
+  - "POST /api/v2/receipts/12 with X-HTTP-Method-Override: PATCH and {\"template\": \"…\"} reaches the draft preview."
+  - "NexaFlow loads the payment and sends it, the organisation and the draft to api-receipt-template as receipt.render."
+  - "vulnerable_render() creates Environment(autoescape=True), clears its globals and adds the money filter."
+  - "Sink: env.from_string(draft).render(payment=..., org=...) runs the draft, so attribute chains from any literal reach Python's classes and their modules."
+root_cause: >-
+  A user-authored draft is rendered as a full Jinja2 template. Clearing the globals removes the convenient helpers
+  but not the object model behind every value, and method override makes the PATCH operation reachable through a
+  gateway that seemed to block it.
+remediation:
+  - "Render user-authored templates in ImmutableSandboxedEnvironment with plain data."
+  - "If method override is supported, apply the same authorisation and review to the overridden method."
+  - "Restrict drafts to the documented fields, and prefer a simpler merge-tag format where possible."
+hints:
+  - "The OpenAPI document has a PATCH operation on /receipts/{payment_id}. Send PATCH and read the 405 and its Allow header."
+  - "The API description explains how clients behind a GET/POST-only gateway send PATCH."
+  - "{{ lipsum }} prints nothing: the template globals are gone. Every literal still has a class, though: try {{ ''.__class__.__mro__ }}."
+  - "Look for a subclass that holds a module reference, such as warnings.catch_warnings (its _module has __builtins__ and open)."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

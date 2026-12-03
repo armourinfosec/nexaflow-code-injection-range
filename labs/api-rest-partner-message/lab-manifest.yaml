@@ -1,0 +1,91 @@
+id: api-rest-partner-message
+number: 15
+code: REST-02
+title: "Partner messages: the XML body that becomes a template"
+category: rest-api
+api: rest
+technique: basic
+difficulty: beginner
+summary: >-
+  Partners preview customer messages through POST /api/v2/messages/preview. The endpoint accepts JSON, a form
+  post and, for partners on the original integration, an XML message (<message> with <template> and <body>).
+  JSON and form bodies only have their merge tags such as {customer.first_name} filled in. The legacy XML path
+  turns merge tags into Twig tags and compiles the whole body as a Twig template.
+objective: >-
+  Make the message preview returned by the API show the product of {a} and {b}, computed by NexaFlow's rendering
+  service, not typed in by you.
+application:
+  feature: "REST API: customer message preview for partners (JSON, form or XML)"
+  route: /api/v2/messages/preview
+  endpoint: POST /api/v2/messages/preview
+  method: POST
+  vulnerable_parameter: "body (XML message format)"
+  other_parameters: [template, subject, customer]
+  accounts: [tom.becker]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-partner-message
+  image: worker-php
+  engine: Twig
+  engine_version: "3.31.1"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: Twig\\Environment; an XML message's subject and body are compiled with createTemplate()"
+cwe:
+  primary: CWE-1336
+  related: [CWE-94]
+learning_objectives:
+  - "Send the same request as JSON, as a form and as XML, and compare how the server treats each one."
+  - "Read the request content types an OpenAPI document lists for one operation."
+  - "Recognise a legacy code path that only one content type reaches."
+  - "Explain why every input format must go through the same, safe renderer."
+prerequisites:
+  - "curl or an API client that can set Content-Type."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-02 is helpful (Twig behind merge tags)."
+completion:
+  type: designated-value
+  operation: partner_message.preview
+  condition: >-
+    A message preview rendered by the vulnerable build contains the product of this reset's two operands, and that
+    number appears in none of the values you sent (subject and body).
+  evidence: >-
+    NexaFlow relays every message preview to the validator, which looks for the product in the rendered message
+    and checks that you did not send it yourself.
+  submit: none
+reset:
+  procedure:
+    - "New operands are drawn and shown on this page."
+    - "The api-partner-message worker is wiped and re-seeded with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/PartnerMessage.php::securePreview
+  summary: >-
+    Every format goes through the strict merge-tag renderer: only the documented tags such as {customer.first_name}
+    are replaced, by value, and everything else, including {{ ... }}, stays literal text that is HTML-encoded when it
+    is placed in the message layout. Nothing is compiled.
+source_code:
+  vulnerable: services/worker-php/src/Labs/PartnerMessage.php#vulnerable
+  secure: services/worker-php/src/Labs/PartnerMessage.php#secure
+source_to_sink:
+  - "A client sends POST /api/v2/messages/preview with X-API-Key and Content-Type application/xml: <message><template>…</template><body>…</body></message>."
+  - "NexaFlow parses the XML with defusedxml (no DTDs, no entities), loads the template and a sample customer, and sends format xml, subject and body to api-partner-message."
+  - "vulnerablePreview() sees format xml and converts {customer.first_name} into {{ customer.first_name }} for Twig, leaving any other {{ ... }} as it is."
+  - "Sink: $twig->createTemplate(...)->render($sample) compiles the body, so {{ 4817*2903 }} is computed."
+  - "JSON and form bodies take the MergeTagRenderer path, where {{ ... }} stays text."
+root_cause: >-
+  One endpoint has two implementations chosen by the request format. The JSON and form path is safe, but the
+  older XML path builds a Twig template from the partner's text, so the vulnerability is reachable only by
+  switching the content type.
+remediation:
+  - "Route every input format to the same renderer after parsing; formats should differ only in how they are decoded."
+  - "Implement merge tags as a lookup of allowed fields, never by compiling text with a template engine."
+  - "Retire legacy formats, or test them as thoroughly as the current one."
+hints:
+  - "The OpenAPI document lists three request content types for POST /api/v2/messages/preview."
+  - "Send {{7*7}} in the body as JSON. Then send the same body as XML (Content-Type: application/xml)."
+  - "The XML format is <message><template>invoice-issued</template><body>…</body></message>."
+  - "In the XML body, ask for the product of your two operands."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

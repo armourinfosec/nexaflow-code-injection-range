@@ -1,0 +1,89 @@
+id: api-rest-ledger-cursor
+number: 19
+code: REST-06
+title: "Ledger API: an expression inside the pagination cursor"
+category: rest-api
+api: rest
+technique: expression
+difficulty: intermediate
+summary: >-
+  GET /api/v2/ledger returns invoices a page at a time with a calculated VAT column, and a next_cursor to fetch
+  the next page. The cursor is not opaque: it is base64url-encoded JSON holding the position and the calculated
+  columns, formulas included. When a cursor comes back, the ledger service computes its columns for every row by
+  substituting the row's values into the formula and running it with PHP eval().
+objective: >-
+  Make the ledger API return the ledger service's node token: the contents of the file
+  /srv/worker/secrets/node-token on that service.
+application:
+  feature: "REST API: invoice ledger with cursor pagination and calculated columns"
+  route: /api/v2/ledger
+  endpoint: GET /api/v2/ledger?limit=…&cursor=…
+  method: GET
+  vulnerable_parameter: "cursor (its columns)"
+  other_parameters: [limit]
+  accounts: [leo.martins]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-ledger-cursor
+  image: worker-php
+  engine: "PHP eval()"
+  engine_version: "PHP 8.3.37"
+  runtime: "PHP 8.3.37"
+  sandbox: "None: eval() in a short-lived executor process (the secure build uses Symfony ExpressionLanguage 7.4.25)"
+cwe:
+  primary: CWE-95
+  related: [CWE-94]
+learning_objectives:
+  - "Decode a pagination cursor (base64url, padding stripped) and read the state a server keeps in it."
+  - "Change a field inside an encoded token and re-encode it so the server accepts it."
+  - "Confirm that a formula reaches PHP eval() and use PHP functions to read a file."
+  - "Explain why state sent to the client must be signed, and why formulas must never be PHP."
+prerequisites:
+  - "curl, plus base64 and jq (or CyberChef / Burp Decoder) to decode and re-encode the cursor."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "CI-03 is helpful (the same eval() behind a report form)."
+completion:
+  type: node-token
+  operation: ledger.compute
+  submit: none
+  condition: >-
+    A ledger page computed by the vulnerable build contains this reset's node token for api-ledger-cursor, and the
+    token is not part of the cursor or the columns you sent.
+  evidence: >-
+    NexaFlow relays every ledger computation (the decoded columns and the values returned) to the validator, which
+    looks for this reset's node token. The token exists only in a file on the ledger service.
+reset:
+  procedure:
+    - "The api-ledger-cursor workspace is wiped, a new node token is written and the executor restarts; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-php/src/Labs/LedgerCursor.php::secureCompute
+  summary: >-
+    Columns are parsed by Symfony ExpressionLanguage with an allow-list of ledger fields and the functions round,
+    min, max and abs, then evaluated with scalar values only. A function call such as file_get_contents() is a
+    syntax error, and nothing is turned into PHP.
+source_code:
+  vulnerable: services/worker-php/src/Labs/LedgerCursor.php#vulnerable
+  secure: services/worker-php/src/Labs/LedgerCursor.php#secure
+source_to_sink:
+  - "GET /api/v2/ledger returns rows with a vat column and next_cursor, base64url of {\"after\":20,\"columns\":{\"vat\":\"round({amount} / 6, 2)\"}}."
+  - "The client decodes the cursor, changes columns.vat, re-encodes it and sends GET /api/v2/ledger?cursor=…."
+  - "NexaFlow decodes and checks the cursor's shape (position, at most five named columns, formulas up to 500 characters) and sends the rows and the columns to api-ledger-cursor as ledger.compute."
+  - "vulnerableCompute() replaces {amount} and the other placeholders with var_export() of the row's values."
+  - "Sink: eval('return ' . $expression . ';') runs the column formula as PHP for every row; the result is the column's value in the response."
+root_cause: >-
+  The server keeps query state, executable formulas included, in a client-held cursor that is only encoded, not
+  signed, and then evaluates those formulas with eval(). Anyone who can decode base64 can write the PHP that runs.
+remediation:
+  - "Keep server state on the server, or sign the cursor (HMAC) and reject any cursor that was changed."
+  - "Never evaluate formulas with eval(); parse them with a restricted expression language over scalar values."
+  - "Let clients choose columns from a fixed list instead of sending formulas."
+hints:
+  - "next_cursor is not random. Decode it (base64url: add = padding back if your tool needs it)."
+  - "The cursor carries the calculated columns as formulas such as round({amount} / 6, 2). Change one and send the re-encoded cursor back."
+  - "A formula like PHP_VERSION or strtoupper({customer}) tells you what runs your formula."
+  - "file_get_contents('/srv/worker/secrets/node-token') as the vat formula puts the token in every row."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

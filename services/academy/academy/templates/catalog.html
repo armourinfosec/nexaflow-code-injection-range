@@ -8,9 +8,10 @@
   <div class="card card-pad">
     <h1>Code injection labs</h1>
     <p class="muted">Find, exploit, understand and fix server-side template injection and code injection inside
-      NexaFlow, a realistic business process automation platform. Every lab is a real NexaFlow feature backed by its
-      own isolated worker (Jinja2, Django Templates, Twig, FreeMarker, Python, JavaScript, PHP and Java); switch the
-      worker to its secure implementation to watch the same payload fail while the feature keeps working.</p>
+      NexaFlow, a realistic business process automation platform, in its web pages and through its REST API. Every lab
+      is a real NexaFlow feature backed by its own isolated worker (Jinja2, Django Templates, Twig, FreeMarker, Python,
+      JavaScript, PHP and Java); switch the worker to its secure implementation to watch the same payload fail while
+      the feature keeps working.</p>
     <div class="bars wide">
       {% for key, title, tally in category_stats %}{{ bar_line(title, tally) }}{% endfor %}
     </div>
@@ -77,6 +78,7 @@
       <p>{{ c.summary | inline }}</p>
       <div class="meta">
         <span class="badge b-cat">{{ lab.category_title }}</span>
+        {% if lab.technique_title %}<span class="badge b-technique">{{ lab.technique_title }}</span>{% endif %}
         <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | capitalize }}</span>
         <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
         <span class="badge b-cat">{{ lab.engine }}</span>

@@ -376,3 +376,5 @@ ol.flow li { margin-bottom: 6px; }
 .solve-switch { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .solve-switch .btn { padding: 4px 12px; }
 .solve-switch .btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+/* API labs: the technique badge follows the API category badge. */
+.b-technique { background: var(--violet-bg); color: var(--violet); }

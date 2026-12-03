@@ -66,6 +66,7 @@
           <div class="menu">
             <div class="menu-head"><b>{{ current_user.username }}</b><small>{{ current_user.email }}</small></div>
             <a href="{{ url_for('auth.account') }}">{{ icon('user') }} My account</a>
+            <a href="{{ url_for('developers.index') }}">{{ icon('terminal') }} Developers</a>
             <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}<button type="submit">{{ icon('logout') }} Sign out</button></form>
           </div>
         </details>

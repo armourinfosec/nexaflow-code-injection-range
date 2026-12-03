@@ -38,8 +38,13 @@ exit 0
 """
 STUB_SS = "#!/usr/bin/env bash\nexit 0\n"
 
-ENV_TEXT = ("BIND_ADDRESS=127.0.0.1\nAPP_PORT=8580\nDASHBOARD_PORT=8590\nLAB_ACCOUNT_PASSWORD=NexaFlow!2026\n"
+BASE_ENV = ("BIND_ADDRESS=127.0.0.1\nAPP_PORT=8580\nDASHBOARD_PORT=8590\nLAB_ACCOUNT_PASSWORD=NexaFlow!2026\n"
             "WEB_SECRET_KEY=0123456789abcdef\n")
+# Every internal secret of .env.example: a complete .env, so `ensure_env` has nothing to add and the file must stay
+# byte for byte the same.
+SECRET_KEYS = [line.split("=", 1)[0] for line in (APP / ".env.example").read_text().splitlines()
+               if line.endswith("=change-me")]
+ENV_TEXT = BASE_ENV + "".join(f"{key}=fixed-{key.lower()}\n" for key in SECRET_KEYS if key != "WEB_SECRET_KEY")
 
 
 def local_ipv4s() -> list[str]:
@@ -200,6 +205,50 @@ class AddressSwitchTest(unittest.TestCase):
     def test_help_shows_the_address(self):
         r = self.launcher.run("help")
         self.assertIn("up [address]", r.stdout)
+
+
+class MissingSecretsTest(unittest.TestCase):
+    """An existing .env gets the internal secrets it lacks (e.g. a new lab worker's key); nothing else changes."""
+
+    def test_missing_secrets_are_appended_with_random_values(self):
+        missing = [k for k in SECRET_KEYS if k.startswith("WORKER_KEY_API_")] + ["SERVICE_KEY"]
+        self.assertTrue(len(missing) >= 2, SECRET_KEYS)
+        kept = [line for line in ENV_TEXT.splitlines() if line.split("=", 1)[0] not in missing]
+        original = "\n".join(kept)                     # no newline at the end of the last line
+        launcher = Launcher()
+        try:
+            (launcher.dir / ".env").write_text(original)
+            r = launcher.run("status")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            text = launcher.env_text()
+            self.assertTrue(text.startswith(original + "\n"), "existing lines must not change")
+            added = dict(line.split("=", 1) for line in text[len(original) + 1:].splitlines())
+            self.assertEqual(sorted(added), sorted(missing))
+            for value in added.values():
+                self.assertRegex(value, r"^[0-9a-f]{48}$")
+            self.assertEqual(len(set(added.values())), len(added), "every secret gets its own value")
+            launcher.run("status")
+            self.assertEqual(launcher.env_text(), text, "a second run adds nothing")
+        finally:
+            launcher.cleanup()
+
+    def test_a_complete_env_is_left_alone(self):
+        launcher = Launcher()
+        try:
+            self.assertEqual(launcher.run("status").returncode, 0)
+            self.assertEqual(launcher.env_text(), ENV_TEXT)
+        finally:
+            launcher.cleanup()
+
+    def test_secrets_never_overwrite_existing_values(self):
+        launcher = Launcher()
+        try:
+            text = ENV_TEXT.replace("SERVICE_KEY=fixed-service_key\n", "SERVICE_KEY=change-me\n")
+            (launcher.dir / ".env").write_text(text)
+            launcher.run("status")
+            self.assertEqual(launcher.env_text(), text)
+        finally:
+            launcher.cleanup()
 
 
 @unittest.skipUnless(shutil.which("docker"), "docker is not installed")

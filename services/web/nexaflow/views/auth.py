@@ -8,6 +8,7 @@ from flask import Blueprint, flash, g, redirect, render_template, request, sessi
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .. import audit, db
+from ..api.keys import api_key
 from ..auth import login_required, safe_next
 
 bp = Blueprint("auth", __name__)
@@ -98,4 +99,5 @@ def account():
         return redirect(url_for("auth.account"))
     recent = db.query("SELECT occurred_at, action, entity_type, entity_id FROM audit_log WHERE actor_id = %s "
                       "ORDER BY occurred_at DESC LIMIT 10", (g.user["id"],))
-    return render_template("account.html", recent=recent, now=datetime.now(timezone.utc))
+    return render_template("account.html", recent=recent, now=datetime.now(timezone.utc),
+                           api_key=api_key(g.user["username"]))

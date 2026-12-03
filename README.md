@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 13 hands-on server-side template injection and code injection labs in a realistic business automation platform, each running in its own isolated worker container" width="100%">
+  <img src=".github/banner.png" alt="NexaFlow Code Injection Range — 22 hands-on server-side template injection and code injection labs, 9 of them through its REST API, in a realistic business automation platform, each running in its own isolated worker container" width="100%">
 </p>
 
 # NexaFlow Code Injection Range
@@ -19,19 +19,19 @@
 This range teaches you to find, exploit, understand and fix **server-side template injection** (CWE-1336) in
 Jinja2, Django Templates, Twig and FreeMarker, and **server-side code injection** (CWE-94, CWE-95, CWE-917)
 through Python `eval`, JavaScript `new Function` and `vm`, PHP `eval` and Spring Expression Language, all
-inside the normal workflows of a realistic enterprise product.
+inside the normal workflows of a realistic enterprise product: 13 labs in its web pages and 9 in its REST API.
 
 | Interface | URL | Purpose |
 |---|---|---|
 | **Code Injection Range** (NexaFlow Security Academy) | http://127.0.0.1:8590 | Training dashboard: lab catalogue, objectives, hints, walkthroughs, vulnerable vs secure source, launch, patched-build switch, reset, progress |
-| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration) |
+| **NexaFlow** | http://127.0.0.1:8580 | The business application under test: process automation and document management for Kestrel Ridge Distribution Ltd (customers, invoices, documents, templates, reports, workflows, approvals, pricing, support, analytics, administration), and its partner and mobile REST API under `/api` |
 
 NexaFlow looks and behaves like a real product and contains no training wording or hints. Everything about
 the labs lives in the Academy.
 
 ## Quick start
 
-Requirements: Docker Engine **28+** with the Compose plugin, about 3 GB of free RAM and 3 GB of disk, and
+Requirements: Docker Engine **28+** with the Compose plugin, about 4 GB of free RAM and 3 GB of disk, and
 internet access while the images build.
 
 ```bash
@@ -88,7 +88,24 @@ Accounts (synthetic; password `NexaFlow!2026`, set as `LAB_ACCOUNT_PASSWORD` in 
 | 12 | CI-04 | Approval routing: Spring Expression Language | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
 | 13 | CI-05 | Automation scripts: `vm` is not a sandbox (multi-stage) | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
 
-Levels: 2 Beginner · 5 Intermediate · 6 Advanced. Full catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
+### REST API
+
+Each REST lab also names the technique it teaches, one of the six categories above.
+
+| # | Code | Lab | Technique | Level | Engine / runtime | CWE |
+|---|---|---|---|---|---|---|
+| 14 | REST-01 | Quote API: template code in a nested notes array | Basic SSTI | Beginner | Jinja2 | CWE-1336 |
+| 15 | REST-02 | Partner messages: the XML body that becomes a template | Basic SSTI | Beginner | Twig | CWE-1336 |
+| 16 | REST-03 | Statement API v1: a retired version that still renders | Basic SSTI | Beginner | FreeMarker | CWE-1336 |
+| 17 | REST-04 | Report API: a rendered header you only get by asking | Template context | Intermediate | Django Templates | CWE-1336 |
+| 18 | REST-05 | Batch API: blind extraction, many checks per request | Blind SSTI | Intermediate | Jinja2 | CWE-1336 |
+| 19 | REST-06 | Ledger API: an expression inside the pagination cursor | Expression evaluation | Intermediate | PHP `eval` | CWE-95 |
+| 20 | REST-07 | Receipt templates: a PATCH behind method override | Advanced SSTI | Advanced | Jinja2 | CWE-1336 |
+| 21 | REST-08 | Approval rules: an endpoint the OpenAPI document leaves out | Expression evaluation | Advanced | SpEL (Java) | CWE-95 |
+| 22 | REST-09 | Webhook transforms: when a string becomes an object | Scripting interfaces | Advanced | Node.js `vm` | CWE-94 |
+
+Levels: 5 Beginner · 8 Intermediate · 9 Advanced (22 labs: 13 in NexaFlow's pages, 9 in its REST API). Full
+catalogue: [docs/lab-catalog.md](docs/lab-catalog.md).
 
 Each lab has:
 - a manifest (`labs/<id>/lab-manifest.yaml`) with its objective, prerequisites, completion condition, reset
@@ -97,6 +114,30 @@ Each lab has:
 - a vulnerable and a secure implementation side by side, with the source-to-sink flow, root cause and
   remediation;
 - a regression test proving the exploit works on the vulnerable build and fails on the secure build.
+
+## API labs
+
+The REST labs use NexaFlow's partner and mobile API, served by NexaFlow itself on the same port, through the
+same gateway:
+
+| What | Where |
+|---|---|
+| Base URL (current) | `http://127.0.0.1:8580/api/v2` |
+| Base URL (retired, still answering) | `http://127.0.0.1:8580/api/v1` |
+| OpenAPI documents | `http://127.0.0.1:8580/api/openapi.json` (v2) · `http://127.0.0.1:8580/api/v1/openapi.json` |
+| JavaScript client | `http://127.0.0.1:8580/static/js/api-client.js` |
+| Your API key | NexaFlow → **My account** → *API access*, or **Developers** in the user menu |
+
+Every account has its own key (`nfk_…`). Send it in the `X-API-Key` header (or as `Authorization: Bearer
+<key>`); the key carries that account's role and permissions:
+
+```bash
+curl -s http://127.0.0.1:8580/api/v2/me -H "X-API-Key: <your key from /account>"
+```
+
+The API uses the same data and accounts as the web pages, and like them it never evaluates anything itself:
+every request that renders or evaluates is handed to the lab's own worker. XML request bodies are parsed with
+defusedxml (no DTDs, no entities).
 
 **Completion is validated from observed behaviour, never by matching payload strings.** NexaFlow reports
 every worker call to a validator, which checks for:
@@ -119,11 +160,12 @@ Browser ─127.0.0.1:8580─┐                ┌─► web (NexaFlow, Flask) �
 Browser ─127.0.0.1:8590─┴─► gateway ─────┤   jobs (queue runner) ────┤labnet├─► render-support  rules-pricing           (Python)
                           (nginx, only    └─► academy ─► validator ───┘intern├─► render-mail  render-campaigns  calc-reports (PHP)
                            published       db (PostgreSQL, core net only)    ├─► render-docs  render-contracts  rules-approvals (Java)
-                           service)                                          └─► rules-forms  automation-runner      (Node.js)
+                           service)                                          ├─► rules-forms  automation-runner      (Node.js)
+                                                                             └─► api-* (the 9 REST API labs, same four images)
 ```
 
-- **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export and automation
-  run is a call to the worker that owns the lab.
+- **NexaFlow never evaluates user templates or code itself.** Every preview, rule test, export, automation
+  run and API request that renders or evaluates is a call to the worker that owns the lab.
 - **Each lab is its own worker container**, with a vulnerable and a secure implementation. The Academy's
   *Run against the patched build* switch selects which one runs.
 - **Workers are locked down:**
@@ -145,20 +187,23 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
-- the launcher's own tests (30): no address binds 127.0.0.1, bad addresses are refused before anything
-  starts, `.env` is never changed, and the summary below counts every runner's results correctly;
-- the regression suites of the four worker images: 45 Python, 44 PHP, 38 Java and 31 Node.js tests. They
+- the launcher's own tests (33): no address binds 127.0.0.1, bad addresses are refused before anything
+  starts, `.env` never receives the address and only gains internal secrets it lacks, and the summary below
+  counts every runner's results correctly;
+- the regression suites of the four worker images: 58 Python, 58 PHP, 55 Java and 36 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (40, including the solve notification) and NexaFlow (52) suites;
-- a host-side isolation inspection (260 checks across 19 containers);
-- 96 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit every lab through the real NexaFlow routes and confirm the validator marks
-  it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
-  working), probe isolation from inside the Python, Node.js, PHP and Java runtimes, and check that NexaFlow
-  shows no training wording.
+- the validator (30), Academy (45, including the solve notification) and NexaFlow (78, including the REST API)
+  suites;
+- a host-side isolation inspection (413 checks across 28 containers);
+- 140 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+  every lab through the real NexaFlow routes and REST API and confirm the validator marks it solved. They replay
+  the same payload against the patched build (blocked, lab unsolved, feature still working), probe isolation from
+  inside the Python, Node.js, PHP and Java runtimes, check the API's keys, documents, XML parsing, method
+  override, rate limit and batches, and check that NexaFlow shows no training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 666 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 946 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

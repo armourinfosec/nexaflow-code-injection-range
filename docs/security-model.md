@@ -22,7 +22,8 @@ be vulnerable: authentication, sessions, CSRF protection and roles are implement
 ## Controls
 
 1. **Placement.** No user-supplied template or code is evaluated in NexaFlow, the queue runner, the Academy
-   or the validator. Only the 13 lab workers evaluate.
+   or the validator. Only the 22 lab workers evaluate. The REST API (`/api`) only parses requests and calls
+   the lab's worker; its XML bodies are parsed with defusedxml (no DTDs, no entities).
 2. **Container hardening.** Unprivileged user, read-only root, no capabilities, `no-new-privileges`, Docker's
    default seccomp and AppArmor profiles, CPU, memory and pids limits, tmpfs only, no volumes, no bind
    mounts, no Docker socket.

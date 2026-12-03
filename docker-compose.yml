@@ -9,8 +9,8 @@
 # Isolation model (docs/execution-isolation.md, docs/security-model.md):
 #   * Only `gateway` publishes ports: on 127.0.0.1 by default, or on the one address given to
 #     `./nexaflow up <address>` for that run (BIND_ADDRESS).
-#   * User-supplied templates and expressions are evaluated only inside the 13 lab workers
-#     (render-*, rules-*, calc-reports, automation-runner): one container per lab, uid 10001,
+#   * User-supplied templates and expressions are evaluated only inside the 22 lab workers
+#     (render-*, rules-*, calc-reports, automation-runner, api-*): one container per lab, uid 10001,
 #     read-only root, no capabilities, no-new-privileges, CPU / memory / process limits,
 #     tmpfs only, no volumes, no bind mounts, no Docker socket.
 #   * Workers sit only on `labnet`: internal, with an isolated gateway (Docker Engine 28+), so they
@@ -51,6 +51,15 @@ x-worker-keys: &worker-keys
   WORKER_KEY_CALC_REPORTS: ${WORKER_KEY_CALC_REPORTS:-nexaflow-local-wk-calc-reports}
   WORKER_KEY_RULES_APPROVALS: ${WORKER_KEY_RULES_APPROVALS:-nexaflow-local-wk-rules-approvals}
   WORKER_KEY_AUTOMATION_RUNNER: ${WORKER_KEY_AUTOMATION_RUNNER:-nexaflow-local-wk-automation-runner}
+  WORKER_KEY_API_QUOTE_NOTES: ${WORKER_KEY_API_QUOTE_NOTES:-nexaflow-local-wk-api-quote-notes}
+  WORKER_KEY_API_PARTNER_MESSAGE: ${WORKER_KEY_API_PARTNER_MESSAGE:-nexaflow-local-wk-api-partner-message}
+  WORKER_KEY_API_LEGACY_STATEMENT: ${WORKER_KEY_API_LEGACY_STATEMENT:-nexaflow-local-wk-api-legacy-statement}
+  WORKER_KEY_API_REPORT_FIELDS: ${WORKER_KEY_API_REPORT_FIELDS:-nexaflow-local-wk-api-report-fields}
+  WORKER_KEY_API_BATCH_NOTIFY: ${WORKER_KEY_API_BATCH_NOTIFY:-nexaflow-local-wk-api-batch-notify}
+  WORKER_KEY_API_LEDGER_CURSOR: ${WORKER_KEY_API_LEDGER_CURSOR:-nexaflow-local-wk-api-ledger-cursor}
+  WORKER_KEY_API_RECEIPT_TEMPLATE: ${WORKER_KEY_API_RECEIPT_TEMPLATE:-nexaflow-local-wk-api-receipt-template}
+  WORKER_KEY_API_INTERNAL_RULES: ${WORKER_KEY_API_INTERNAL_RULES:-nexaflow-local-wk-api-internal-rules}
+  WORKER_KEY_API_WEBHOOK_TRANSFORM: ${WORKER_KEY_API_WEBHOOK_TRANSFORM:-nexaflow-local-wk-api-webhook-transform}
 
 # One isolated execution environment per lab.
 x-worker: &worker
@@ -331,6 +340,61 @@ services:
     pull_policy: never
     hostname: automation-runner
     environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_AUTOMATION_RUNNER:-nexaflow-local-wk-automation-runner}", WORKER_NAME: automation-runner, LAB_MODULE: automation_script, WORKER_STATE_DIR: /srv/worker }
+
+  # ------------------------------------------------------------------ REST API lab workers (one per lab)
+  api-quote-notes: # REST-01 api-rest-quote-notes   Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-quote-notes
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_QUOTE_NOTES:-nexaflow-local-wk-api-quote-notes}", WORKER_NAME: api-quote-notes, LAB_MODULE: api_quote_notes, WORKER_STATE_DIR: /srv/worker }
+
+  api-partner-message: # REST-02 api-rest-partner-message   Twig
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-partner-message
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_PARTNER_MESSAGE:-nexaflow-local-wk-api-partner-message}", WORKER_NAME: api-partner-message, LAB_MODULE: PartnerMessage, WORKER_STATE_DIR: /srv/worker }
+
+  api-legacy-statement: # REST-03 api-rest-legacy-statement   FreeMarker
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-legacy-statement
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_LEGACY_STATEMENT:-nexaflow-local-wk-api-legacy-statement}", WORKER_NAME: api-legacy-statement, LAB_MODULE: LegacyStatement, WORKER_STATE_DIR: /srv/worker }
+
+  api-report-fields: # REST-04 api-rest-report-fields   Django Templates
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-report-fields
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_REPORT_FIELDS:-nexaflow-local-wk-api-report-fields}", WORKER_NAME: api-report-fields, LAB_MODULE: api_report_fields, WORKER_STATE_DIR: /srv/worker }
+
+  api-batch-notify: # REST-05 api-rest-batch-notify   Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-batch-notify
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_BATCH_NOTIFY:-nexaflow-local-wk-api-batch-notify}", WORKER_NAME: api-batch-notify, LAB_MODULE: api_batch_notify, WORKER_STATE_DIR: /srv/worker }
+
+  api-ledger-cursor: # REST-06 api-rest-ledger-cursor   PHP eval
+    <<: *php-worker
+    pull_policy: never
+    hostname: api-ledger-cursor
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_LEDGER_CURSOR:-nexaflow-local-wk-api-ledger-cursor}", WORKER_NAME: api-ledger-cursor, LAB_MODULE: LedgerCursor, WORKER_STATE_DIR: /srv/worker }
+
+  api-receipt-template: # REST-07 api-rest-receipt-override   Jinja2
+    <<: *python-worker
+    pull_policy: never
+    hostname: api-receipt-template
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_RECEIPT_TEMPLATE:-nexaflow-local-wk-api-receipt-template}", WORKER_NAME: api-receipt-template, LAB_MODULE: api_receipt_template, WORKER_STATE_DIR: /srv/worker }
+
+  api-internal-rules: # REST-08 api-rest-internal-rules   SpEL
+    <<: *java-worker
+    pull_policy: never
+    hostname: api-internal-rules
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_INTERNAL_RULES:-nexaflow-local-wk-api-internal-rules}", WORKER_NAME: api-internal-rules, LAB_MODULE: InternalRules, WORKER_STATE_DIR: /srv/worker }
+
+  api-webhook-transform: # REST-09 api-rest-webhook-transform   Node vm
+    <<: *node-worker
+    pull_policy: never
+    hostname: api-webhook-transform
+    environment: { SERVICE_KEY: "${SERVICE_KEY:-nexaflow-local-service-key}", WORKER_CONTROL_KEY: "${WORKER_KEY_API_WEBHOOK_TRANSFORM:-nexaflow-local-wk-api-webhook-transform}", WORKER_NAME: api-webhook-transform, LAB_MODULE: webhook_transform, WORKER_STATE_DIR: /srv/worker }
 
   # ------------------------------------------------------------------ tests (profile "test")
   web-tests:

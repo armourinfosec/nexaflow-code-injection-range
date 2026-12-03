@@ -21,7 +21,8 @@ compose() { docker compose "$@"; }
 
 WORKERS=(render-invoice render-mail render-reports render-notify render-docs render-contracts
          render-campaigns render-support rules-pricing rules-forms calc-reports rules-approvals
-         automation-runner)
+         automation-runner api-quote-notes api-partner-message api-legacy-statement api-report-fields
+         api-batch-notify api-ledger-cursor api-receipt-template api-internal-rules api-webhook-transform)
 
 # lab id -> worker container
 lab_worker() {
@@ -39,6 +40,15 @@ lab_worker() {
     ci-php-report-formula)            echo calc-reports ;;
     ci-java-approval-condition)       echo rules-approvals ;;
     ci-js-automation-script)          echo automation-runner ;;
+    api-rest-quote-notes)             echo api-quote-notes ;;
+    api-rest-partner-message)         echo api-partner-message ;;
+    api-rest-legacy-statement)        echo api-legacy-statement ;;
+    api-rest-report-fields)           echo api-report-fields ;;
+    api-rest-batch-notify)            echo api-batch-notify ;;
+    api-rest-ledger-cursor)           echo api-ledger-cursor ;;
+    api-rest-receipt-override)        echo api-receipt-template ;;
+    api-rest-internal-rules)          echo api-internal-rules ;;
+    api-rest-webhook-transform)       echo api-webhook-transform ;;
     *) return 1 ;;
   esac
 }
@@ -98,13 +108,24 @@ use_running_address() {
 is_loopback() { case "${1:-}" in 127.*|localhost|::1) return 0 ;; *) return 1 ;; esac; }
 
 ensure_env() {
+  local key added=""
   if [ ! -f .env ]; then
     cp .env.example .env
-    local key
     for key in $(grep -E '^[A-Z0-9_]+=change-me$' .env | cut -d= -f1); do
       sed -i "s/^${key}=change-me$/${key}=$(random_hex)/" .env
     done
     echo "Created .env with random internal secrets."
+  else
+    # Secrets added to .env.example after .env was created (e.g. a new lab worker's control key) are appended
+    # with a random value. Existing lines are never changed.
+    for key in $(grep -E '^[A-Z0-9_]+=change-me$' .env.example | cut -d= -f1); do
+      if ! grep -qE "^${key}=" .env; then
+        [ -n "$(tail -c 1 .env)" ] && echo >> .env
+        echo "${key}=$(random_hex)" >> .env
+        added="${added} ${key}"
+      fi
+    done
+    if [ -n "$added" ]; then echo "Added to .env:${added}"; fi
   fi
   set -a
   # shellcheck disable=SC1091
@@ -322,13 +343,13 @@ case "$cmd" in
     }
     run_suite "Launcher address switch and test summary" unittest \
       python3 -m unittest discover -s tests/launcher
-    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01)" pytest \
+    run_suite "Python worker regression (SSTI-01, SSTI-03, SSTI-04, SSTI-08, CI-01, REST-01, REST-04, REST-05, REST-07)" pytest \
       run_isolated_image nexaflow-codeinj-range/worker-python:1.0 python -m pytest -q -p no:cacheprovider /opt/worker/tests
-    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03)" php \
+    run_suite "PHP worker regression (SSTI-02, SSTI-07, CI-03, REST-02, REST-06)" php \
       run_isolated_image nexaflow-codeinj-range/worker-php:1.0 php tests/run.php
-    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04)" junit \
+    run_suite "Java worker regression (SSTI-05, SSTI-06, CI-04, REST-03, REST-08)" junit \
       run_isolated_image nexaflow-codeinj-range/worker-java:1.0 /opt/worker/run-tests
-    run_suite "Node worker regression (CI-02, CI-05)" node \
+    run_suite "Node worker regression (CI-02, CI-05, REST-09)" node \
       run_isolated_image nexaflow-codeinj-range/worker-node:1.0 -e NF_TEST_STATE_DIR=/srv/worker -e NF_EXPECT_ISOLATED=1 \
         node --test --test-concurrency=1 'test/*.test.js'
     run_suite "Validator" pytest \

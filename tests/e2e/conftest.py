@@ -29,7 +29,9 @@ ACCOUNTS = ["marcus.lindqvist", "tom.becker", "leo.martins", "priya.raman", "ais
             "dana.okafor"]
 WORKERS = ["render-invoice", "render-mail", "render-reports", "render-notify", "render-docs", "render-contracts",
            "render-campaigns", "render-support", "rules-pricing", "rules-forms", "calc-reports", "rules-approvals",
-           "automation-runner"]
+           "automation-runner", "api-quote-notes", "api-partner-message", "api-legacy-statement", "api-report-fields",
+           "api-batch-notify", "api-ledger-cursor", "api-receipt-template", "api-internal-rules",
+           "api-webhook-transform"]
 
 TOKEN_RE = re.compile(r"\b[0-9a-f]{32}\b")
 ERP_KEY_RE = re.compile(r"\berp-[0-9a-f]{24}\b")

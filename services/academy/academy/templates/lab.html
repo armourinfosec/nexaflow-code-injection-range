@@ -12,6 +12,7 @@
   <div class="row">
     <span class="badge b-{{ display_status }}" id="progress-badge">{{ status_labels[display_status] }}</span>
     <span class="badge b-cat">{{ lab.category_title }}</span>
+    {% if lab.technique_title %}<span class="badge b-technique">{{ lab.technique_title }}</span>{% endif %}
     <span class="badge b-{{ lab.difficulty }}">{{ lab.difficulty | capitalize }}</span>
     <span class="badge b-cwe">{{ lab.cwe.primary }}</span>
     {% for r in lab.cwe.related or [] %}<span class="badge b-cwe">{{ r }}</span>{% endfor %}
@@ -31,6 +32,8 @@
     <section class="card card-pad">
       <h2>Lab details</h2>
       <dl class="facts">
+        {% if lab.api_title %}<dt>API</dt><dd>{{ lab.api_title }} <span class="muted">· entry point</span> <code>{{ lab.entry_point }}</code></dd>
+        <dt>Technique</dt><dd>{{ lab.technique_title }}</dd>{% endif %}
         <dt>Application route</dt><dd><code>{{ lab.application.route }}</code></dd>
         <dt>Request</dt><dd><code>{{ lab.application.endpoint }}</code></dd>
         <dt>Feature</dt><dd>{{ lab.application.feature }}</dd>
@@ -133,7 +136,7 @@
           <dl class="facts">
             <dt>Lab identifier</dt><dd><code>{{ lab.id }}</code></dd>
             <dt>Manifest</dt><dd><code>labs/{{ lab.id }}/lab-manifest.yaml</code></dd>
-            <dt>Category</dt><dd>{{ lab.category_title }}</dd>
+            <dt>Category</dt><dd>{{ lab.category_title }}{% if lab.technique_title %} <span class="muted">· technique: {{ lab.technique_title }}</span>{% endif %}</dd>
             <dt>CWE</dt><dd>{{ lab.cwe.primary }}{% for r in lab.cwe.related or [] %}, {{ r }}{% endfor %}</dd>
             <dt>Completion type</dt><dd><code>{{ lab.completion.type }}</code> on <code>{{ lab.completion.operation }}</code></dd>
             <dt>NexaFlow data restored</dt><dd>{% for d in lab.reset.web_datasets %}<code>{{ d }}</code>{{ ', ' if not loop.last }}{% else %}—{% endfor %}</dd>

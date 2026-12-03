@@ -86,6 +86,28 @@ class ServiceStub:
             return {"valid": True}
         if op == "automation.run":
             return {"status": "succeeded", "log": ["Payment received"], "actions": [{"type": "tag", "name": "paid-in-full"}]}
+        # REST API operations
+        if op == "quote.preview":
+            notes = "".join(f"<p>{html.escape(n['text'])}</p>" for n in params["notes"] if n["audience"] == "customer")
+            return {"html": f"<h1>Quote {params['quote']['number']}</h1>{notes}"}
+        if op == "partner_message.preview":
+            return {"format": params["format"], "subject": params["subject"], "html": f"<div>{html.escape(params['body'])}</div>"}
+        if op == "statement.render":
+            return {"html": f"<h1>Statement {params['statement']['customer']['account_number']}</h1>"
+                            f"<p>{html.escape(params['footer'])}</p>"}
+        if op == "report.render":
+            return {"header_html": f"<h1>{html.escape(params['report']['name'])}</h1>"}
+        if op == "notification.check":
+            return {"deliverable": bool(params["body"].strip())}
+        if op == "ledger.compute":
+            return {"values": [{name: 1.5 for name in params["columns"]} for _ in params["rows"]]}
+        if op == "receipt.render":
+            return {"source": "draft" if params["template"] else "published", "html": "<h1>Receipt</h1>"}
+        if op == "rule.evaluate":
+            return {"value": True, "matched": True}
+        if op == "webhook.test":
+            return {"request": {"method": "POST", "url": params["webhook"]["url"], "headers": {},
+                                "body": {"event": params["event"]}}, "delivered": False}
         raise AssertionError(f"unexpected operation {op}")
 
     def __call__(self, url: str, body: dict, headers: dict, timeout: float):

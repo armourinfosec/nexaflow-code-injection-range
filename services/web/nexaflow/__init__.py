@@ -35,12 +35,14 @@ def create_app(test_config: dict | None = None) -> Flask:
                                  app_build=APP_BUILD)
     app.config.setdefault("_LAB_PASSWORDS_SET", False)
 
-    from .views import (admin, approvals, auth as auth_views, customers, documents, internal, invoices, main,
-                        mail, pricing, reports, support, workflows)
+    from . import api
+    from .views import (admin, approvals, auth as auth_views, customers, developers, documents, internal, invoices,
+                        main, mail, pricing, reports, support, workflows)
 
     for module in (auth_views, main, customers, invoices, documents, mail, reports, workflows, approvals, pricing,
-                   support, admin, internal):
+                   support, admin, developers, internal):
         app.register_blueprint(module.bp)
+    api.register(app)
 
     def _ensure_passwords():
         if app.config["_LAB_PASSWORDS_SET"]:
@@ -66,6 +68,8 @@ def create_app(test_config: dict | None = None) -> Flask:
         g.perms = frozenset()
         if internal or request.path.startswith("/static/") or request.path == "/healthz":
             return None
+        if api.is_api_path(request.path):
+            return None          # the API authenticates every request with its key (nexaflow.api)
         _ensure_passwords()
         auth.load_user()
         return auth.check_csrf()
@@ -112,6 +116,10 @@ def create_app(test_config: dict | None = None) -> Flask:
     def _error(code: int, title: str, text: str):
         if request.path.startswith("/internal/"):
             return jsonify({"ok": False, "error": title}), code
+        if api.is_api_path(request.path):
+            codes = {403: "forbidden", 404: "not_found", 405: "method_not_allowed", 413: "too_large",
+                     500: "server_error"}
+            return jsonify({"error": {"code": codes.get(code, "error"), "message": text}}), code
         return render_template("error.html", code=code, title=title, text=text), code
 
     app.register_error_handler(403, lambda e: _error(403, "Access denied",

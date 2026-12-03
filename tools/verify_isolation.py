@@ -20,7 +20,8 @@ import sys
 WORKERS = {
     "render-invoice", "render-mail", "render-reports", "render-notify", "render-docs", "render-contracts",
     "render-campaigns", "render-support", "rules-pricing", "rules-forms", "calc-reports", "rules-approvals",
-    "automation-runner",
+    "automation-runner", "api-quote-notes", "api-partner-message", "api-legacy-statement", "api-report-fields",
+    "api-batch-notify", "api-ledger-cursor", "api-receipt-template", "api-internal-rules", "api-webhook-transform",
 }
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 

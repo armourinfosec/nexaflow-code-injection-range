@@ -1,0 +1,91 @@
+id: api-rest-batch-notify
+number: 18
+code: REST-05
+title: "Batch API: blind extraction, many checks per request"
+category: rest-api
+api: rest
+technique: blind
+difficulty: intermediate
+summary: >-
+  Integrations check a workflow notification with POST /api/v2/notifications/check, which answers only
+  {"deliverable": true} or {"deliverable": false}: a message whose body renders empty is not sent. The template is
+  evaluated with the tenant settings object, which also holds the outbound mail relay's credentials. Single checks
+  are limited to 10 a minute per key, but POST /api/v2/batch runs up to 50 requests in one call and is counted as
+  one request.
+objective: >-
+  Use the deliverable flag as a yes/no answer to recover the 8-character password of the outbound mail relay,
+  then submit it on this page.
+application:
+  feature: "REST API: notification delivery checks and request batches"
+  route: /api/v2/notifications/check
+  endpoint: POST /api/v2/notifications/check (one at a time, or many through POST /api/v2/batch)
+  method: POST
+  vulnerable_parameter: body
+  other_parameters: [subject, request, workflow]
+  accounts: [priya.raman]
+  start_path: /developers
+  entry_point: /api/v2
+execution:
+  worker: api-batch-notify
+  image: worker-python
+  engine: Jinja2
+  engine_version: "3.1.6"
+  runtime: "Python 3.12"
+  sandbox: "None: jinja2.Environment, tenant settings object in the context"
+cwe:
+  primary: CWE-1336
+  related: []
+learning_objectives:
+  - "Turn a boolean API response into an oracle for blind template injection."
+  - "Recognise a rate limit (429, Retry-After) and use the API's batch endpoint to ask many questions in one request."
+  - "Design checks that recover a value with few questions (character sets, bits) instead of one guess per request."
+  - "Explain why hiding the rendered output does not fix template injection."
+prerequisites:
+  - "curl or a short script (Python, jq) to build a batch body."
+  - "Your API key from My account or the Developers page in NexaFlow."
+  - "SSTI-04 is helpful (the same oracle through a web form)."
+completion:
+  type: submitted-secret
+  operation: notification.check
+  condition: >-
+    You submit the current mail relay password on this page after at least one notification check was rendered by
+    the vulnerable build since the last reset.
+  evidence: >-
+    The validator compares your submission with the password it generated at the last reset and checks that NexaFlow
+    relayed at least one vulnerable notification check.
+  submit: secret
+reset:
+  procedure:
+    - "A new 8-character relay password is generated and given to the api-batch-notify worker, with a new node token; the mode is kept."
+    - "The lab's observations are cleared. The API stores nothing, so no NexaFlow data needs restoring."
+  web_datasets: []
+secure_implementation:
+  reference: services/worker-python/nexaflow_worker/labs/api_batch_notify.py::secure_check
+  summary: >-
+    Templates are rendered in Jinja2's ImmutableSandboxedEnvironment with plain dictionaries. The tenant entry holds
+    only its name and support address: the mailer owns the relay credentials and never passes them to a template,
+    so every guess gets the same answer.
+source_code:
+  vulnerable: services/worker-python/nexaflow_worker/labs/api_batch_notify.py#vulnerable
+  secure: services/worker-python/nexaflow_worker/labs/api_batch_notify.py#secure
+source_to_sink:
+  - "A client sends POST /api/v2/notifications/check (or many of them inside POST /api/v2/batch) with X-API-Key and {\"subject\", \"body\"}."
+  - "NexaFlow counts the call against the key's limit (a batch counts once), builds the sample request and approver, and sends subject and body to api-batch-notify as notification.check."
+  - "vulnerable_check() renders both with an unsandboxed Environment and a context holding TenantSettings, whose mail_relay carries host, username and password."
+  - "Only {\"deliverable\": true|false} leaves the worker: true when the rendered body has text."
+root_cause: >-
+  User-authored templates are rendered with an object that holds a credential. The rendered text is hidden, but
+  conditions are still evaluated, and the deliverable flag depends on them. The rate limit only slows the
+  extraction down, and the batch endpoint removes even that.
+remediation:
+  - "Keep secrets out of rendering contexts: the component that sends mail owns its credentials."
+  - "Render user-authored templates in the engine's sandbox with plain data."
+  - "Apply rate limits to the operations inside a batch, not only to the batch call."
+  - "Treat any observable difference (a flag, a status, an error, the time taken) as an output channel."
+hints:
+  - "{% if 7*7 == 49 %}x{% endif %} is deliverable and {% if 7*7 == 50 %}x{% endif %} is not. You have a yes/no question."
+  - "The documented variables include tenant.name and tenant.support_email; the same tenant settings object also knows how to reach the mail relay (tenant.mail_relay)."
+  - "Single checks stop at 10 a minute (429). The OpenAPI document describes POST /api/v2/batch: up to 50 requests per call."
+  - "One batch can test a whole character position: {% if tenant.mail_relay.password[0] == 'a' %}x{% endif %} for each of a–z and 0–9."
+regression_test: tests/e2e/test_api_labs.py
+walkthrough: walkthrough.md

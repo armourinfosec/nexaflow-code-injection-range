@@ -33,11 +33,22 @@ SERVICES = {
     "routing.test": "rules-approvals",
     "automation.lint": "automation-runner",
     "automation.run": "automation-runner",
+    # REST API (/api/v2, /api/v1)
+    "quote.preview": "api-quote-notes",
+    "partner_message.preview": "api-partner-message",
+    "statement.render": "api-legacy-statement",
+    "report.render": "api-report-fields",
+    "notification.check": "api-batch-notify",
+    "ledger.compute": "api-ledger-cursor",
+    "receipt.render": "api-receipt-template",
+    "rule.evaluate": "api-internal-rules",
+    "webhook.test": "api-webhook-transform",
 }
 
 # Client-side timeout per operation: the service's own budget plus headroom.
 TIMEOUTS = {"document.export": 18.0, "pricing.test": 8.0, "validation.test": 8.0, "routing.test": 8.0,
-            "report.compute": 12.0, "automation.run": 10.0, "automation.lint": 8.0}
+            "report.compute": 12.0, "automation.run": 10.0, "automation.lint": 8.0, "ledger.compute": 8.0,
+            "rule.evaluate": 8.0, "webhook.test": 8.0}
 DEFAULT_TIMEOUT = 10.0
 OUTPUT_CAP = 64 * 1024
 

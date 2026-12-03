@@ -2,8 +2,8 @@
 
 NexaFlow Code Injection Range is an **intentionally vulnerable** training environment. It runs a realistic
 business process automation product, **NexaFlow**, whose template and rule features hand user input to
-deliberately unsafe template engines and expression evaluators. Every unsafe evaluation happens inside one of
-13 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
+deliberately unsafe template engines and expression evaluators, in its web pages and through its REST API.
+Every unsafe evaluation happens inside one of 22 isolated lab workers, never inside NexaFlow itself. A separate training dashboard (the Academy) and a
 validator track the labs.
 
 This document is the contract between the services. Every service, test and lab manifest follows it.
@@ -13,12 +13,12 @@ This document is the contract between the services. Every service, test and lab 
 | Service | Image | Stack | Role | Networks | Published |
 |---|---|---|---|---|---|
 | `gateway` | `gateway` (nginx 1.27, config baked in) | nginx | The only entry point: `:8080` → `web:8000` (NexaFlow), `:8090` → `academy:8100`. Returns 404 for `/internal/`. | `edge`, `front` | `127.0.0.1:8580→8080`, `127.0.0.1:8590→8090` |
-| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
+| `web` | `web` | Python 3.12, Flask, gunicorn, psycopg 3 | NexaFlow. Public site and REST API (`/api`) on `:8000`, internal fixture API on `:9000` (never proxied). Calls workers over HTTP; relays observations to the validator. | `front`, `core`, `labnet` | – |
 | `jobs` | `web` (`python -m nexaflow.jobs`) | Python | Queue runner: document exports (SSTI-05) and triggered automation runs (CI-05). | `core`, `labnet` | – |
 | `db` | `db` (PostgreSQL 16 + init scripts) | SQL | NexaFlow data, plus the read-only `pristine` schema used for resets. | `core` | – |
 | `academy` | `academy` | Python, Flask | Training dashboard. Talks only to the validator. | `front`, `core` | – |
 | `validator` | `validator` | Python, Flask, SQLite | Lab state, challenge values, seeding and mode of workers, completion rules, resets. | `core`, `labnet` | – |
-| 13 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
+| 22 lab workers | `worker-python`, `worker-php`, `worker-java`, `worker-node` | see the lab table | Evaluate one lab's templates or expressions, vulnerable or secure. | `labnet` | – |
 
 ### Lab table
 
@@ -37,9 +37,22 @@ This document is the contract between the services. Every service, test and lab 
 | 11 | CI-03 | `ci-php-report-formula` | `calc-reports` | worker-php | `ReportFormula` | `report.compute` |
 | 12 | CI-04 | `ci-java-approval-condition` | `rules-approvals` | worker-java | `ApprovalCondition` | `routing.test` |
 | 13 | CI-05 | `ci-js-automation-script` | `automation-runner` | worker-node | `automation_script` | `automation.lint`, `automation.run` |
+| 14 | REST-01 | `api-rest-quote-notes` | `api-quote-notes` | worker-python | `api_quote_notes` | `quote.preview` |
+| 15 | REST-02 | `api-rest-partner-message` | `api-partner-message` | worker-php | `PartnerMessage` | `partner_message.preview` |
+| 16 | REST-03 | `api-rest-legacy-statement` | `api-legacy-statement` | worker-java | `LegacyStatement` | `statement.render` |
+| 17 | REST-04 | `api-rest-report-fields` | `api-report-fields` | worker-python | `api_report_fields` | `report.render` |
+| 18 | REST-05 | `api-rest-batch-notify` | `api-batch-notify` | worker-python | `api_batch_notify` | `notification.check` |
+| 19 | REST-06 | `api-rest-ledger-cursor` | `api-ledger-cursor` | worker-php | `LedgerCursor` | `ledger.compute` |
+| 20 | REST-07 | `api-rest-receipt-override` | `api-receipt-template` | worker-python | `api_receipt_template` | `receipt.render` |
+| 21 | REST-08 | `api-rest-internal-rules` | `api-internal-rules` | worker-java | `InternalRules` | `rule.evaluate` |
+| 22 | REST-09 | `api-rest-webhook-transform` | `api-webhook-transform` | worker-node | `webhook_transform` | `webhook.test` |
 
-Difficulty: SSTI-01, SSTI-02 Beginner · SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03 Intermediate · SSTI-06, SSTI-07,
-SSTI-08, CI-01, CI-04, CI-05 Advanced.
+Difficulty: SSTI-01, SSTI-02, REST-01, REST-02, REST-03 Beginner · SSTI-03, SSTI-04, SSTI-05, CI-02, CI-03, REST-04,
+REST-05, REST-06 Intermediate · SSTI-06, SSTI-07, SSTI-08, CI-01, CI-04, CI-05, REST-07, REST-08, REST-09 Advanced.
+
+The REST labs (category `rest-api`) reach the same kinds of flaw through NexaFlow's REST API; each one names the
+injection category it teaches as its `technique` (REST-01–03 basic, REST-04 context, REST-05 blind, REST-06 and
+REST-08 expression, REST-07 advanced, REST-09 scripting).
 
 ## Networks
 
@@ -57,6 +70,7 @@ SSTI-08, CI-01, CI-04, CI-05 Advanced.
    └───────────────────┬───────────────────────┬──────────┘
    ┌──── labnet (internal, gateway_mode_ipv4: isolated) ──┴───────────────────────────┐
    │   web   jobs   validator   (e2e)   render-*   rules-*   calc-reports   automation-runner │
+   │   api-* (the REST API labs' workers)                                              │
    └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -68,12 +82,12 @@ project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172
 | Variable | Held by | Header | Purpose |
 |---|---|---|---|
 | `SERVICE_KEY` | web, jobs, every worker | `X-NexaFlow-Service-Key` | Calls to `POST /v1/ops/<op>` |
-| `WORKER_KEY_<NAME>` (13, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
+| `WORKER_KEY_<NAME>` (22, e.g. `WORKER_KEY_RENDER_INVOICE`) | validator; worker `<name>` as `WORKER_CONTROL_KEY` | `X-Worker-Control-Key` | A worker's control API. Each worker accepts only its own key. |
 | `OBSERVER_TOKEN` | web, jobs, validator | `X-Observer-Token` | `POST /v1/observations` |
 | `ACADEMY_TOKEN` | academy, validator | `X-Academy-Token` | Validator lab API |
 | `LAB_CONTROL_TOKEN` | validator, web | `X-Lab-Control-Token` | `web:9000/internal/fixtures/restore` |
 | `DB_ADMIN_PASSWORD`, `DB_APP_PASSWORD` | db; web and jobs (app role only) | – | PostgreSQL |
-| `WEB_SECRET_KEY`, `ACADEMY_SECRET_KEY` | web, academy | – | Session signing |
+| `WEB_SECRET_KEY`, `ACADEMY_SECRET_KEY` | web, academy | – | Session signing; `WEB_SECRET_KEY` also derives every account's API key |
 | `LAB_ACCOUNT_PASSWORD` | web, academy | – | Password of the seven published accounts (default `NexaFlow!2026`) |
 
 Workers never receive the observer, academy, lab-control or database secrets.
@@ -164,6 +178,15 @@ template context, the database or the environment.
 | `routing.test` | `condition`, `request` {amount, currency, department, costCenter, vendor, category, requester} | `{"value", "matched"}` |
 | `automation.lint` | `script` | `{"valid": true}` (422 with the parser message otherwise) |
 | `automation.run` | `script`, `event`, `record` {invoice_number, customer, amount, currency, paid_at, method} | `{"status": "succeeded" \| "failed", "log": [str], "actions": [{...}]}` |
+| `quote.preview` | `quote` {number, issue_date, valid_until, currency, subtotal, tax_total, total, customer {...}, lines [{sku, description, quantity, unit_price, line_total}]}, `notes` [{audience, text}], `org` {...} | `{"html"}` (customer-audience notes under the totals) |
+| `partner_message.preview` | `format` (`json` \| `form` \| `xml`), `subject`, `body` (merge tags), `sample` (as `email.preview`) | `{"format", "subject", "html"}` |
+| `statement.render` | `statement` {customer {...}, period {from, to}, currency, invoices [{number, issue_date, due_date, status, total, paid, balance}], totals {invoiced, paid, balance}, org {...}}, `footer` (str, v1 only; v2 sends "") | `{"html"}` |
+| `report.render` | `header` (Django template), `report` {id, name, description, dataset, period, row_count, generated_at, owner} | `{"header_html"}` |
+| `notification.check` | `subject`, `body`, `sample` (as `notification.test`) | `{"deliverable": bool}` (rendered text is never returned) |
+| `ledger.compute` | `rows` [{invoice_number, customer, issue_date, due_date, status, currency, amount, paid, balance, days_overdue}], `columns` {name: formula} (placeholders `{amount}`) | `{"values": [{name: cell}, ...]}` (one object per row) |
+| `receipt.render` | `payment` {id, reference, amount, currency, method, paid_at, invoice_number, customer {...}}, `org` {...}, `template` (draft; empty renders the published receipt) | `{"source": "published" \| "draft", "html"}` |
+| `rule.evaluate` | `condition`, `request` {number, amount, currency, department, costCenter, category, vendor, requester} | `{"value", "matched"}` |
+| `webhook.test` | `webhook` {name, url}, `event`, `payload` {...}, `transform` (name or object) | `{"request": {"method", "url", "headers", "body"}, "delivered": false}` |
 
 ## Observations (web and jobs → validator)
 
@@ -212,10 +235,10 @@ challenge values, and a mode mismatch is corrected.
 
 | Labs | Values |
 |---|---|
-| SSTI-01, SSTI-02 | `operands` [a, b], random integers 1000–9999 |
-| SSTI-03 | `values.erp_api_key` = `erp-` + 24 hex |
-| SSTI-04 | `values.relay_password` = 8 characters from `[a-z0-9]` |
-| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08 and CI-01..05) |
+| SSTI-01, SSTI-02, REST-01, REST-02, REST-03 | `operands` [a, b], random integers 1000–9999 |
+| SSTI-03, REST-04 | `values.erp_api_key` = `erp-` + 24 hex |
+| SSTI-04, REST-05 | `values.relay_password` = 8 characters from `[a-z0-9]` |
+| every lab | `node_token` = 32 hex (written by every worker; the objective for SSTI-06/07/08, CI-01..05 and REST-06..09) |
 
 ### Completion rules
 
@@ -231,6 +254,42 @@ joined together.
 | `node-token-event` | as `node-token`, with `trigger == "event"`. |
 | `submitted-secret` | the submitted secret equals `values.relay_password`, and at least one vulnerable `notification.test` observation exists since the last reset. |
 | `timing` | `operation == "document.export"`, `trigger == "queue"`, `worker_status == "ok"`, `threshold_ms` (4000) ≤ `elapsed_ms` ≤ 14000. |
+
+## REST API (`/api`, on NexaFlow's port through the gateway)
+
+NexaFlow's partner and mobile API (`services/web/nexaflow/api/`). It uses the same data, accounts and permissions as
+the web pages. The handlers only check the request, load NexaFlow records and call the lab's worker operation through
+`workers.call()` (which relays the observation, `actor` = the key's username); nothing is evaluated in NexaFlow.
+
+* **Keys.** Every account has one: `nfk_` + the first 32 hex characters of HMAC-SHA256(`WEB_SECRET_KEY`, username),
+  computed on demand (nothing stored). Shown on `/account` (**API access**) and `/developers`. Sent as `X-API-Key` or
+  `Authorization: Bearer <key>`; otherwise `401` with `WWW-Authenticate: Bearer`. Sessions and CSRF tokens play no part.
+* **Base URLs and documents.** `/api/v2` (current; OpenAPI 3 at `/api/openapi.json`), `/api/v1` (retired, still
+  answering; `/api/v1/openapi.json`). JavaScript client: `/static/js/api-client.js`. `POST /api/v2/internal/rules/evaluate`
+  is deliberately absent from the OpenAPI document (REST-08) and is named only in the client.
+* **Errors** are JSON: `{"error": {"code", "message", "field"?}}` (400, 401, 403, 404, 405, 415, 422, 429, 503, 504).
+* **Methods.** The API answers GET and POST; PUT, PATCH and DELETE sent directly get `405` (`Allow: GET, POST`). A POST
+  with `X-HTTP-Method-Override: PUT|PATCH|DELETE` is dispatched as that method (REST-07).
+* **Bodies.** JSON everywhere; `POST /api/v2/messages/preview` also takes a form post and `application/xml`
+  (`<message>` with `<template>`, `<subject>`, `<body>`, `<customer>`; REST-02), parsed with defusedxml: DTDs, entities
+  and external references are refused with `400 invalid_xml`, character references and CDATA work.
+* **Rate limit and batch.** `POST /api/v2/notifications/check` and `POST /api/v2/batch`: 10 requests a minute per key
+  each (`429`, `Retry-After`, `X-RateLimit-*`; counters in a lock-protected file shared by the gunicorn workers). A
+  batch runs up to 50 GET or POST sub-requests to `/api/v2` and counts once (REST-05).
+
+| Lab | Requests | Worker operation |
+|---|---|---|
+| REST-01 | `POST /api/v2/quotes/preview` (`notes` = array of {audience, text}) | `quote.preview` |
+| REST-02 | `POST /api/v2/messages/preview` (JSON, form or XML) | `partner_message.preview` |
+| REST-03 | `GET /api/v2/customers/{account}/statement`, `GET /api/v1/customers/{account}/statement?footer=` | `statement.render` |
+| REST-04 | `POST /api/v2/reports/{id}/render?fields=` (`header_html` rendered only when requested) | `report.render` |
+| REST-05 | `POST /api/v2/notifications/check`, `POST /api/v2/batch` | `notification.check` |
+| REST-06 | `GET /api/v2/ledger?limit=&cursor=` (cursor = base64url JSON {after, columns}) | `ledger.compute` |
+| REST-07 | `GET /api/v2/receipts/{payment}`, `PATCH` via `X-HTTP-Method-Override` | `receipt.render` |
+| REST-08 | `POST /api/v2/internal/rules/evaluate` (undocumented) | `rule.evaluate` |
+| REST-09 | `GET /api/v2/webhooks`, `POST /api/v2/webhooks/{name}/test` (`transform` = name or object) | `webhook.test` |
+
+Read-only helpers: `GET /api/v2/me`, `/customers`, `/products`, `/messages/templates`, `/reports`, `/payments`.
 
 ## Web internal API (port 9000, never proxied)
 
@@ -262,6 +321,9 @@ number: 1
 code: SSTI-01
 title: "Invoice notes: basic template injection"
 category: basic                      # basic | context | blind | advanced | expression | scripting
+                                     # API labs: rest-api | soap-api | graphql-api, plus:
+# api: rest                          #   rest | soap | graphql (matches the category)
+# technique: basic                   #   the injection category the API lab teaches (one of the six above)
 difficulty: beginner                 # beginner | intermediate | advanced
 summary: >-
   One paragraph, as shown on the lab card and page.
@@ -276,6 +338,7 @@ application:
   other_parameters: []
   accounts: [marcus.lindqvist]
   start_path: /invoices/INV-2026-0142   # where "Open NexaFlow" lands
+  # entry_point: /api/v2             # API labs: base URL, WSDL or GraphQL endpoint (shown on the lab page)
 execution:
   worker: render-invoice
   image: worker-python
@@ -313,7 +376,10 @@ walkthrough: walkthrough.md          # same folder; markdown, payloads that were
 ```
 
 Category names shown to learners: `basic` Basic SSTI · `context` Template context · `blind` Blind SSTI ·
-`advanced` Advanced SSTI · `expression` Expression evaluation · `scripting` Scripting interfaces.
+`advanced` Advanced SSTI · `expression` Expression evaluation · `scripting` Scripting interfaces · `rest-api` REST API ·
+`soap-api` SOAP API · `graphql-api` GraphQL API. An API lab's card and page show its technique as a second category
+badge after the API badge, and its Lab details name the API and its entry point. API labs set
+`reset.web_datasets: []` (the API stores nothing).
 
 ## Solve notification (`/__solve/`)
 
@@ -354,11 +420,11 @@ untouched.
 
 | Username | Role | Labs |
 |---|---|---|
-| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment) |
-| `tom.becker` | designer | SSTI-02, SSTI-06 |
-| `leo.martins` | analyst | SSTI-03, CI-03 |
-| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation) |
-| `aisha.khan` | support | SSTI-05, SSTI-08 |
+| `marcus.lindqvist` | finance | SSTI-01, CI-01, CI-05 (records the payment), REST-01, REST-07 |
+| `tom.becker` | designer | SSTI-02, SSTI-06, REST-02 |
+| `leo.martins` | analyst | SSTI-03, CI-03, REST-04, REST-06 |
+| `priya.raman` | operations | SSTI-04, CI-02, CI-04, CI-05 (writes the automation), REST-05, REST-08, REST-09 |
+| `aisha.khan` | support | SSTI-05, SSTI-08, REST-03 |
 | `elena.rossi` | marketing | SSTI-07 |
 | `dana.okafor` | admin | CI-05 (approves the automation) |
 

@@ -33,7 +33,10 @@ Common ways it happens in real products:
 
 * splicing user text into a template before rendering it (SSTI-01, SSTI-05);
 * home-grown "merge tag" features built on top of a full template engine (SSTI-02);
-* letting users author templates without restricting the engine or the context (SSTI-03, 04, 06, 07, 08).
+* letting users author templates without restricting the engine or the context (SSTI-03, 04, 06, 07, 08);
+* the same mistakes behind an API, where the way in is an API feature: a nested JSON array, another content
+  type, a retired version, an optional field, a batch endpoint or a method override (REST-01 to REST-05,
+  REST-07).
 
 Output autoescaping does **not** help. It encodes the *results* of expressions, but injected template code
 is evaluated before any output is produced.

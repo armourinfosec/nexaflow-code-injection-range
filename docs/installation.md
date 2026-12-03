@@ -10,7 +10,7 @@
 |---|---|
 | Linux, macOS or Windows with WSL 2 | Docker containers (Linux images only) |
 | **Docker Engine 28 or newer** with the Compose plugin (`docker compose`) | The lab network uses `com.docker.network.bridge.gateway_mode_ipv4: isolated`, added in Engine 28. It removes the host from the lab network. |
-| About 3 GB of free RAM (about 1 GB is used when idle) | 13 lab workers (three of them JVMs) plus NexaFlow, PostgreSQL, the Academy and the validator |
+| About 4 GB of free RAM (about 1.5 GB is used when idle) | 22 lab workers (five of them JVMs) plus NexaFlow, PostgreSQL, the Academy and the validator |
 | About 3 GB of disk | Images (Python, PHP, Java, Node, PostgreSQL, nginx) |
 | Internet access **while building** only | Base images and pinned packages (pip, Composer, Maven) are downloaded during `./nexaflow up`. The running range needs no internet. |
 | Free ports `8580` and `8590` on 127.0.0.1 | NexaFlow and the Academy (change them in `.env`) |
@@ -23,7 +23,8 @@
 ```
 
 The first start copies `.env.example` to `.env` and fills every `change-me` with a random value, builds the
-images and starts the range. It prints:
+images and starts the range. When a later version adds an internal secret (for example a new lab worker's
+control key), the launcher appends it to the existing `.env` with a random value and changes nothing else. It prints:
 
 ```
   NexaFlow (business application):   http://127.0.0.1:8580
@@ -68,7 +69,7 @@ this machine's own IPv4 addresses instead (list them with `ip -4 -o addr show`):
 | `./nexaflow status` | Container status and the URLs the range is actually running on. |
 | `./nexaflow logs [service]` | Follow logs, for example `./nexaflow logs render-invoice`. |
 | `./nexaflow reset <lab-id>` | Recreate the lab's worker, rotate its secrets and restore its NexaFlow data. |
-| `./nexaflow reset all` | The same for all 13 labs, plus a full restore of the NexaFlow data. |
+| `./nexaflow reset all` | The same for all 22 labs, plus a full restore of the NexaFlow data. |
 | `./nexaflow stop` | Stop the containers and keep their data (progress, NexaFlow data). |
 | `./nexaflow down` | **Remove** containers, networks, volumes and the range's images. |
 | `./nexaflow test` | Run every test suite in a separate, throwaway copy of the range (see below). |
