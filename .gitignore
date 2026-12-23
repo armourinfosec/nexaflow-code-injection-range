@@ -34,5 +34,6 @@ vendor/
 services/worker-java/target/
 # Screenshots, reports and captures written by main.py and tools/
 shots/
-reports/
+# Root only: unanchored, it also hid services/web/nexaflow/templates/reports/ (tests/launcher/test_repo_files.py)
+/reports/
 **/.shots/

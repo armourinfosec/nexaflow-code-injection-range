@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}Generate report{% endblock %}
+{% block header %}{{ page_head("Generate report", crumbs=[("Reports", url_for('reports.index'))], sub=definition.name ~ " · " ~ dataset|capitalize ~ " data") }}{% endblock %}
+{% block content %}
+<section class="card"><form class="form" method="post" action="{{ url_for('reports.generate') }}" id="report-form">{{ csrf() }}
+  <div class="form-row">
+    <label>Report<select name="report" data-autosubmit>{% for d in definitions %}<option value="{{ d.id }}"{% if d.id == definition.id %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></label>
+    <label>Layout<select name="layout_id">{% for l in layouts %}<option value="{{ l.id }}"{% if l.id == layout.id %} selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></label>
+  </div>
+  {% if dataset == "invoices" %}<label>Invoices<select name="status">{% for key, label in [("open", "Open (sent and overdue)"), ("overdue", "Overdue only"), ("paid", "Paid"), ("all", "All issued")] %}<option value="{{ key }}"{% if status == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
+  <fieldset><legend>Calculated columns</legend>
+    <p class="field-help">Use fields in braces, for example <code class="code-inline">{amount} * 1.18</code> or <code class="code-inline">{days_overdue} &gt; 30 ? 'Escalate' : 'Monitor'</code>. Available: {% for f in fields %}<code class="code-inline">{{ '{' ~ f ~ '}' }}</code> {% endfor %}</p>
+    {% for i in range(slots) %}{% set c = calculated[i] if i < calculated|length else {} %}
+    <div class="form-row"><label>Column {{ i + 1 }} heading<input name="columns[{{ i }}][label]" value="{{ c.get('label', '') }}" maxlength="60"></label><label>Formula<input class="mono" name="columns[{{ i }}][formula]" value="{{ c.get('formula', '') }}" maxlength="500"></label></div>
+    {% endfor %}
+  </fieldset>
+  <div class="form-actions"><button class="btn btn-primary">{{ icon('play') }} Generate</button></div>
+</form></section>
+{% if result %}
+<section class="card" id="report-output">
+  {% for e in result.errors %}{{ alert('error', e) }}{% endfor %}
+  {% if result.header_html %}{{ doc_frame(result.header_html, "Report header", "short") }}{% endif %}
+  <div class="table-scroll mt"><table class="table compact" id="report-table"><thead><tr>{% for c in field_cols %}<th>{{ c.label }}</th>{% endfor %}{% for c in calculated %}<th class="calc">{{ c.label }}</th>{% endfor %}</tr></thead><tbody>
+  {% for row in result.rows %}{% set rowvals = result['values'][loop.index0] if loop.index0 < result['values']|length else [] %}<tr>{% for c in field_cols %}<td>{{ row[c.field] }}</td>{% endfor %}{% for c in calculated %}<td class="calc">{{ rowvals[loop.index0] if loop.index0 < rowvals|length else '' }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+  {% if result.footer_html %}{{ doc_frame(result.footer_html, "Report footer", "short") }}{% endif %}
+</section>
+{% endif %}
+{% endblock %}

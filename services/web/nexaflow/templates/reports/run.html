@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head %}
+{% block title %}{{ r.report_name }}{% endblock %}
+{% block header %}{{ page_head(r.report_name, crumbs=[("Reports", url_for('reports.index'))], sub="Report run #" ~ r.id) }}{% endblock %}
+{% block content %}
+<section class="card narrow"><dl class="kv"><dt>Status</dt><dd>{{ r.status|status }}</dd><dt>Run by</dt><dd>{{ r.run_by_name or 'Scheduler' }}</dd><dt>Started</dt><dd>{{ r.started_at|datetime(true) }}</dd><dt>Finished</dt><dd>{{ r.finished_at|datetime(true) }}</dd><dt>Rows</dt><dd>{{ r.row_count }}</dd></dl>
+{% if r.report_id %}<div class="form-actions"><a class="btn" href="{{ url_for('reports.generate', report=r.report_id) }}">Run again</a></div>{% endif %}</section>
+{% endblock %}

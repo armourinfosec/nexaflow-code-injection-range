@@ -920,8 +920,8 @@
   {
    "name": "launcher tests passing",
    "group": "tests",
-   "value": 37,
-   "source": "./nexaflow test (tests/launcher: address switch, missing secrets, validator secrets, summary counting)",
+   "value": 40,
+   "source": "./nexaflow test (tests/launcher: address switch, missing secrets, validator secrets, files in git, summary counting)",
    "unit": "tests"
   },
   {
@@ -990,7 +990,7 @@
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 2350,
+   "value": 2353,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

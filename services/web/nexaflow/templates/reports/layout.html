@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, csrf, doc_frame, alert, icon %}
+{% block title %}{{ layout.name }}{% endblock %}
+{% block header %}{{ page_head(layout.name, crumbs=[("Reports", url_for('reports.index'))], sub="Report layout") }}{% endblock %}
+{% block content %}
+<div class="grid-3-1">
+  <div class="stack">
+    <section class="card"><form class="form" method="post" action="{{ url_for('reports.layout_save', layout_id=layout.id) }}" id="layout-form">{{ csrf() }}
+      <label>Header<textarea name="header_template" rows="7" class="code short">{{ header }}</textarea></label>
+      <label>Footer<textarea name="footer_template" rows="4" class="code short">{{ footer }}</textarea></label>
+      {% if can('reports.edit') %}<div class="form-actions"><button class="btn" formaction="{{ url_for('reports.layout_preview', layout_id=layout.id) }}">{{ icon('eye') }} Preview</button><button class="btn btn-primary">Save layout</button></div>{% endif %}
+    </form></section>
+    {% if preview is not none %}
+    <section class="card preview-card" id="preview"><div class="card-head"><h2>Preview</h2><span class="muted small">With sample report data</span></div>
+      {% if preview.ok %}{% set sample %}{{ preview.result.get('header_html', '') }}<table border="1" cellpadding="6" style="border-collapse:collapse;font:13px sans-serif;margin:12px 0"><tr><th>Invoice</th><th>Customer</th><th>Balance</th></tr>{% for r in sample_rows %}<tr><td>{{ r.invoice_number }}</td><td>{{ r.customer }}</td><td>{{ r.balance }}</td></tr>{% endfor %}</table>{{ preview.result.get('footer_html', '') }}{% endset %}{{ doc_frame(sample, "Layout preview") }}{% else %}{{ alert('error', preview.message) }}{% endif %}
+    </section>
+    {% endif %}
+  </div>
+  <aside class="help"><h3>Available values</h3><ul>
+    <li><code>{% raw %}{{ report.title }}{% endraw %}</code>, <code>{% raw %}{{ report.period }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ report.generated_at }}{% endraw %}</code>, <code>{% raw %}{{ report.row_count }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ report.owner }}{% endraw %}</code>, <code>{% raw %}{{ report.dataset }}{% endraw %}</code></li>
+    <li><code>{% raw %}{{ org.name }}{% endraw %}</code>, <code>{% raw %}{{ org.legal_name }}{% endraw %}</code>, <code>{% raw %}{{ org.website }}{% endraw %}</code></li></ul>
+    <p class="muted small">Headers and footers accept HTML. They are applied to every report that uses this layout.</p></aside>
+</div>
+{% endblock %}

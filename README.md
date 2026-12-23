@@ -348,9 +348,10 @@ More: [architecture](docs/architecture.md) · [execution isolation](docs/executi
 ```
 
 This runs every suite against a separate, throwaway copy of the range and removes it afterwards:
-- the launcher's own tests (37): `up` without an address binds 127.0.0.1, bad addresses are refused before
+- the launcher's own tests (40): `up` without an address binds 127.0.0.1, bad addresses are refused before
   anything starts, `.env` never receives the address and only gains internal secrets it lacks, the validator is
-  given only the secrets it uses, and the summary below counts every runner's results correctly;
+  given only the secrets it uses, git tracks every file the range needs (so a fresh clone has every template),
+  and the summary below counts every runner's results correctly;
 - the regression suites of the four worker images: 129 Python, 98 PHP, 137 Java and 62 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
@@ -369,7 +370,7 @@ This runs every suite against a separate, throwaway copy of the range and remove
   training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 2350 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 2353 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

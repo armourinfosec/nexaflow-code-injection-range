@@ -112,7 +112,7 @@ here is estimated.
 
 | Suite | Count | Source |
 |---|---|---|
-| Launcher (address switch, missing secrets, validator secrets, test summary counting) | 37 | `tests/launcher` |
+| Launcher (address switch, missing secrets, validator secrets, files in git, test summary counting) | 40 | `tests/launcher` |
 | Python worker (SSTI-01, 03, 04, 08, CI-01, REST-01, 04, 05, 07, SOAP-01, 04, 05, 06, GQL-01, 03, 04, REST-VH-02, REST-INS-01, 02, SOAP-VH-01, 02, 04, SOAP-INS-03, GQL-VH-02, 04, GQL-INS-02) | 129 | `services/worker-python/tests` |
 | PHP worker (SSTI-02, 07, CI-03, REST-02, 06, SOAP-02, GQL-02, 05, REST-VH-01, REST-INS-03, SOAP-VH-03, GQL-VH-03, GQL-INS-01) | 98 | `services/worker-php/tests` |
 | Java worker (SSTI-05, 06, CI-04, REST-03, 08, SOAP-03, 07, GQL-06, 07, REST-VH-03, SOAP-INS-01, 02, GQL-VH-01, GQL-INS-04) | 137 | `services/worker-java/src/test` |
@@ -122,5 +122,5 @@ here is estimated.
 | NexaFlow application (incl. REST API, SOAP services and GraphQL API) | 286 | `services/web/tests` |
 | End-to-end (62 labs on both builds, Very Hard and Insane solution scripts and chain steps, REST API, SOAP (incl. XML firewall, MTOM and encodings) and GraphQL (incl. request rules, batches and schema variants) surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 422 | `tests/e2e` |
 | Host-side isolation inspection | 1093 checks across 68 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **2350 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| **Total in `./nexaflow test`** | **2353 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |

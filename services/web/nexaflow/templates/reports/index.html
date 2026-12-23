@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import page_head, icon %}
+{% block title %}Reports{% endblock %}
+{% block header %}{% call page_head("Reports", sub="Scheduled and on-demand reports with branded layouts.") %}<a class="btn btn-primary" href="{{ url_for('reports.generate') }}">{{ icon('play') }} Generate report</a>{% endcall %}{% endblock %}
+{% block content %}
+<section class="card flush"><div class="card-head pad"><h2>Report library</h2></div><div class="table-scroll"><table class="table"><thead><tr><th>Report</th><th>Data</th><th>Layout</th><th>Schedule</th><th>Owner</th><th></th></tr></thead><tbody>
+{% for r in reports %}<tr><td><b>{{ r.name }}</b><div class="muted small">{{ r.description }}</div></td><td>{{ r.dataset|capitalize }}</td><td>{{ r.layout or '–' }}</td><td>{{ r.schedule or 'On demand' }}</td><td>{{ r.owner or '–' }}</td><td class="actions"><a class="btn btn-sm" href="{{ url_for('reports.generate', report=r.id) }}">Run</a></td></tr>{% endfor %}
+</tbody></table></div></section>
+<div class="grid-2">
+  <section class="card flush"><div class="card-head pad"><h2>Layouts</h2><span class="muted small">Headers and footers applied to generated reports</span></div><table class="table"><tbody>
+  {% for l in layouts %}<tr><td><a href="{{ url_for('reports.layout', layout_id=l.id) }}">{{ l.name }}</a></td><td class="muted small">Edited {{ l.updated_at|ago }} by {{ l.editor or 'System' }}</td></tr>{% endfor %}
+  </tbody></table></section>
+  <section class="card flush"><div class="card-head pad"><h2>Recent runs</h2></div><table class="table"><tbody>
+  {% for r in runs %}<tr><td><a href="{{ url_for('reports.run', run_id=r.id) }}">{{ r.report_name }}</a><div class="muted small">{{ r.run_by_name or 'Scheduler' }} · {{ r.started_at|ago }}</div></td><td class="num">{{ r.row_count }} rows</td><td>{{ r.status|status }}</td></tr>{% endfor %}
+  </tbody></table></section>
+</div>
+{% endblock %}
