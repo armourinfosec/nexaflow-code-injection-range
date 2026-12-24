@@ -829,6 +829,13 @@ untouched.
   is the same in every replay. No token, no cookie, no CORS headers.
 * **State lives in the academy's own store** (`academy-data` volume): the range-wide `in_app` switch (starts On,
   survives `stop`, `up` and resets; `down` removes it) and the solves announced so far.
+* **Cleared progress stays cleared.** Clearing progress resets no lab, so the validator still reports a cleared
+  lab as solved until it is reset. The academy remembers each lab a clear forgot (`cleared_solves`: the lab's
+  generation at the clear and the time of its solve, or only the time of the clear when the validator could not be
+  asked) and never records, replays or announces that solve again; a solve in a later generation, or in a
+  generation that was not solved at the clear, counts as usual. Every check of those records runs in the same
+  `BEGIN IMMEDIATE` transaction as the write or read it decides, so a clear made by the other gunicorn worker
+  cannot land in between.
 * **Solves are announced without any academy request.** A poller reads `GET /v1/labs` from the validator every
   3 s (one gunicorn worker holds a file lock and polls). Every stream reads the shared store twice a second, so a
   solve recorded by one worker process reaches streams held by another; 2 workers x 32 threads keep 16 and more

@@ -209,8 +209,10 @@
       {% set sub = state.submissions or {} %}
       {% if not state.online %}
         <div class="result err" id="check-result"><span class="result-title">Not running</span>{{ state.error or 'The validator did not answer.' }}</div>
-      {% elif progress.status == 'solved' or state.solved %}
+      {% elif progress.status == 'solved' %}
         <div class="result ok" id="check-result"><span class="result-title">Lab solved</span>Now switch to the patched build and replay your payload: it should fail while the feature keeps working.</div>
+      {% elif solve_cleared %}
+        <div class="result info" id="check-result"><span class="result-title">Solve cleared</span>You cleared this solve from your progress. Reset the lab to solve it again with new values.</div>
       {% elif not state.worker_online %}
         <div class="result err" id="check-result"><span class="result-title">Worker offline</span>{{ state.worker_error or 'The lab worker did not answer.' }}</div>
       {% elif state.mode == 'secure' %}

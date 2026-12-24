@@ -15,6 +15,10 @@ timer, held by whichever worker owns a file lock; capacity, threaded workers (2 
 streams leave the academy's pages served; and /__solve/ stays outside the academy's CSRF and session handling:
 no token, no cookie, no CORS headers. A replay carries each lab's latest solve of the last 10 minutes, only while
 it is still that lab's current generation, with the solved_at recorded once.
+
+A solve the learner cleared from their progress (store.py: clearing progress resets no lab) is never stored, replayed
+or sent again. The check for it and the store or read it decides are one BEGIN IMMEDIATE transaction, so a clear made
+by the other gunicorn process cannot land in between.
 """
 from __future__ import annotations
 
@@ -24,10 +28,13 @@ import logging
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from flask import Blueprint, Response, current_app, request
+
+from . import store as progress_store
 
 log = logging.getLogger("academy.solvefeed")
 
@@ -87,13 +94,31 @@ class SolveFeed:
         self.academy_port = int(academy_port)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
-            db.executescript(_SCHEMA)
+            db.executescript(_SCHEMA + progress_store.CLEARED_SCHEMA)   # the progress store's clears (same file)
 
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA journal_mode=WAL")
         return db
+
+    @contextmanager
+    def _transaction(self):
+        """BEGIN IMMEDIATE: the check for a cleared solve and what it decides see the clears as one step."""
+        db = self._connect()
+        try:
+            db.execute("BEGIN IMMEDIATE")
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    @staticmethod
+    def _cleared(db: sqlite3.Connection, lab_id: str, generation, solved_at) -> bool:
+        return progress_store.solve_cleared(db, lab_id, generation, solved_at)
 
     # ------------------------------------------------------------------ the switch
     def in_app(self) -> bool:
@@ -115,13 +140,12 @@ class SolveFeed:
             if lab is None:
                 continue
             generation = int(state.get("generation") or 1)
-            with self._connect() as db:
+            with self._transaction() as db:
                 # each lab's current generation: only its solve is ever replayed or announced
                 db.execute("INSERT INTO solve_generations (lab_id, generation) VALUES (?, ?) "
                            "ON CONFLICT(lab_id) DO UPDATE SET generation = excluded.generation", (lab.id, generation))
-            if not state.get("solved"):
-                continue
-            with self._connect() as db:
+                if not state.get("solved") or self._cleared(db, lab.id, generation, state.get("solved_at")):
+                    continue
                 cur = db.execute("INSERT OR IGNORE INTO solve_events (lab_id, title, generation, solved_at) "
                                  "VALUES (?, ?, ?, ?)",
                                  (lab.id, lab.title, generation, _iso_z(state.get("solved_at"))))
@@ -137,25 +161,31 @@ class SolveFeed:
     _CURRENT = ("SELECT e.*, (g.generation IS NULL OR g.generation = e.generation) AS current FROM solve_events e "
                 "LEFT JOIN solve_generations g ON g.lab_id = e.lab_id")
 
-    def events_after(self, last_id: int) -> list[sqlite3.Row]:
-        """Every solve recorded after `last_id` (with a `current` flag), in order."""
-        with self._connect() as db:
-            return db.execute(self._CURRENT + " WHERE e.id > ? ORDER BY e.id", (last_id,)).fetchall()
+    def _events(self, where: str, params: tuple) -> list[dict]:
+        """Solve events with a `current` flag: still their lab's current generation, and not cleared from progress
+        since they were stored (the events and the clears are read in one transaction)."""
+        with self._transaction() as db:
+            rows = db.execute(self._CURRENT + where, params).fetchall()
+            return [{**dict(r), "current": bool(r["current"])
+                     and not self._cleared(db, r["lab_id"], r["generation"], r["solved_at"])} for r in rows]
 
-    def recent(self, up_to_id: int, now: float | None = None) -> list[sqlite3.Row]:
+    def events_after(self, last_id: int) -> list[dict]:
+        """Every solve recorded after `last_id` (with a `current` flag), in order."""
+        return self._events(" WHERE e.id > ? ORDER BY e.id", (last_id,))
+
+    def recent(self, up_to_id: int, now: float | None = None) -> list[dict]:
         """Solves of the last 10 minutes (by when the validator recorded them) that are still their lab's current
-        generation, oldest first."""
+        generation and not cleared, oldest first."""
         now = time.time() if now is None else now
-        with self._connect() as db:
-            rows = db.execute(self._CURRENT + " WHERE e.id <= ?", (up_to_id,)).fetchall()
-        rows = [r for r in rows if r["current"] and now - _epoch(r["solved_at"]) <= REPLAY_SECONDS]
+        rows = [r for r in self._events(" WHERE e.id <= ?", (up_to_id,))
+                if r["current"] and now - _epoch(r["solved_at"]) <= REPLAY_SECONDS]
         return sorted(rows, key=lambda r: (_epoch(r["solved_at"]), r["id"]))
 
     @staticmethod
-    def is_recent(row: sqlite3.Row, now: float | None = None) -> bool:
+    def is_recent(row, now: float | None = None) -> bool:
         return (time.time() if now is None else now) - _epoch(row["solved_at"]) <= REPLAY_SECONDS
 
-    def public(self, row: sqlite3.Row, academy_base: str) -> dict:
+    def public(self, row, academy_base: str) -> dict:
         return {"lab": row["lab_id"], "title": row["title"], "generation": row["generation"],
                 "solved_at": row["solved_at"], "academy_url": f"{academy_base}/labs/{row['lab_id']}"}
 

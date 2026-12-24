@@ -355,10 +355,10 @@ This runs every suite against a separate, throwaway copy of the range and remove
 - the regression suites of the four worker images: 129 Python, 98 PHP, 137 Java and 62 Node.js tests. They
   prove each exploit works on the vulnerable implementation and fails on the secure one, and that runaway
   evaluations are killed;
-- the validator (30), Academy (56, including the solve notification) and NexaFlow (286, including the REST API,
+- the validator (30), Academy (72, including the solve notification and cleared progress) and NexaFlow (286, including the REST API,
   the SOAP services and the GraphQL API) suites;
 - a host-side isolation inspection (1093 checks across 68 containers);
-- 422 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
+- 423 end-to-end tests, including four in a headless Chromium for what the learner's browser shows. They exploit
   every lab through the real NexaFlow routes, REST API, SOAP services and GraphQL API and confirm the validator
   marks it solved. They replay the same payload against the patched build (blocked, lab unsolved, feature still
   working), run each Very Hard and Insane lab's solution script against both builds (and check that the patched
@@ -370,7 +370,7 @@ This runs every suite against a separate, throwaway copy of the range and remove
   training wording.
 
 The run ends with a table of each suite's passed, failed and skipped tests and one line such as
-`TOTAL: 2353 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
+`TOTAL: 2370 passed, 0 failed, 0 skipped`. It reports `ALL TEST SUITES PASSED` (exit code 0) only when nothing
 failed or was skipped. A suite that crashed, did not run or whose counts cannot be read counts as a failure.
 
 `python3 main.py --self-test out.json` runs a shorter end-to-end check, and

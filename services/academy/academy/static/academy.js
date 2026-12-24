@@ -112,6 +112,8 @@
       result("err", "Not running", data.error || "The validator did not answer.");
     } else if (data.solved || st === "solved") {
       result("ok", "Lab solved", "Now switch to the patched build and replay your payload: it should fail while the feature keeps working.");
+    } else if (data.solve_cleared) {
+      result("info", "Solve cleared", "You cleared this solve from your progress. Reset the lab to solve it again with new values.");
     } else if (!data.worker_online) {
       result("err", "Worker offline", data.error || "The lab worker did not answer.");
     } else if (data.mode === "secure") {

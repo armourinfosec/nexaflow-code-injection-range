@@ -118,9 +118,9 @@ here is estimated.
 | Java worker (SSTI-05, 06, CI-04, REST-03, 08, SOAP-03, 07, GQL-06, 07, REST-VH-03, SOAP-INS-01, 02, GQL-VH-01, GQL-INS-04) | 137 | `services/worker-java/src/test` |
 | Node worker (CI-02, CI-05, REST-09, SOAP-08, GQL-08, REST-VH-04, REST-INS-04, SOAP-INS-04, GQL-INS-03) | 62 | `services/worker-node/test` |
 | Validator | 30 | `services/validator/tests` |
-| Academy (incl. solve notification, CWEs of the lab manifests) | 56 | `services/academy/tests` |
+| Academy (incl. solve notification, CWEs of the lab manifests, cleared progress) | 72 | `services/academy/tests` |
 | NexaFlow application (incl. REST API, SOAP services and GraphQL API) | 286 | `services/web/tests` |
-| End-to-end (62 labs on both builds, Very Hard and Insane solution scripts and chain steps, REST API, SOAP (incl. XML firewall, MTOM and encodings) and GraphQL (incl. request rules, batches and schema variants) surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 422 | `tests/e2e` |
+| End-to-end (62 labs on both builds, Very Hard and Insane solution scripts and chain steps, REST API, SOAP (incl. XML firewall, MTOM and encodings) and GraphQL (incl. request rules, batches and schema variants) surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 423 | `tests/e2e` |
 | Host-side isolation inspection | 1093 checks across 68 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **2353 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| **Total in `./nexaflow test`** | **2370 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |

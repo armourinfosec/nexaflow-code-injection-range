@@ -74,7 +74,9 @@ this machine's own IPv4 addresses instead (list them with `ip -4 -o addr show`):
 | `./nexaflow down` | **Remove** containers, networks, volumes and the range's images. |
 | `./nexaflow test` | Run every test suite in a separate, throwaway copy of the range (see below). |
 
-Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the Academy's **Progress** page.
+Academy progress (solved labs, revealed hints) survives `reset`. Clear it on the Academy's **Progress** page
+(**Reset all progress**, or **Clear** on one lab's row). Clearing progress resets no lab: a cleared lab that
+you solved since its last reset shows **Solve cleared** until you reset it, and its next solve counts as usual.
 
 ## Settings (`.env`)
 

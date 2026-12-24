@@ -962,7 +962,7 @@
   {
    "name": "academy tests passing",
    "group": "tests",
-   "value": 56,
+   "value": 72,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -976,7 +976,7 @@
   {
    "name": "end-to-end tests passing",
    "group": "tests",
-   "value": 422,
+   "value": 423,
    "source": "./nexaflow test",
    "unit": "tests"
   },
@@ -990,7 +990,7 @@
   {
    "name": "full test run total passed",
    "group": "tests",
-   "value": 2353,
+   "value": 2370,
    "unit": "tests",
    "source": "./nexaflow test summary (tools/test_counts.py)"
   },

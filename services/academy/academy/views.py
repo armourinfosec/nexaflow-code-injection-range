@@ -134,14 +134,20 @@ def validator_labs() -> dict[str, dict] | None:
     return {lab["lab_id"]: lab for lab in labs}
 
 
+def _record_solve(lab_id: str, state: dict) -> bool:
+    """Record the validator's solve in the progress store, identified by its generation and time, so that a solve the
+    learner cleared from their progress is never recorded again (clearing progress resets no lab)."""
+    return _store().mark_solved(lab_id, (state.get("evidence") or [])[-3:], state.get("generation"),
+                                state.get("solved_at"))
+
+
 def _sync_solved(states: dict[str, dict] | None) -> None:
     """Record first solves reported by the validator in the academy's own progress store."""
     if not states:
         return
-    store = _store()
     for lab_id, state in states.items():
         if state.get("solved"):
-            store.mark_solved(lab_id, state.get("evidence", [])[-3:])
+            _record_solve(lab_id, state)
 
 
 def _display_status(progress: dict) -> str:
@@ -246,8 +252,14 @@ def _lab_state(lab) -> dict:
 
 def _record_if_solved(lab, state: dict) -> bool:
     if state.get("online") and state.get("solved"):
-        return _store().mark_solved(lab.id, (state.get("evidence") or [])[-3:])
+        return _record_solve(lab.id, state)
     return False
+
+
+def _solve_cleared(lab, state: dict) -> bool:
+    """The validator still reports a solve of this lab that the learner cleared from their progress."""
+    return bool(state.get("online") and state.get("solved")
+                and _store().is_cleared(lab.id, state.get("generation"), state.get("solved_at")))
 
 
 @bp.get("/labs/<lab_id>")
@@ -257,6 +269,7 @@ def lab_detail(lab_id: str):
     state = _lab_state(lab)
     _record_if_solved(lab, state)
     progress = store.progress(lab.id)
+    solve_cleared = _solve_cleared(lab, state)
     sources = _settings().sources_dir
     code = {"vulnerable": render_region(sources, lab.source.get("vulnerable", "")),
             "secure": render_region(sources, lab.source.get("secure", ""), mark_sinks=False)}
@@ -264,7 +277,8 @@ def lab_detail(lab_id: str):
     labs = _catalog().labs
     index = labs.index(lab)
     return render_template(
-        "lab.html", lab=lab, state=state, progress=progress, code=code, revealed_hints=revealed,
+        "lab.html", lab=lab, state=state, progress=progress, solve_cleared=solve_cleared, code=code,
+        revealed_hints=revealed,
         display_status=_display_status(progress), status_labels=STATUS_LABELS,
         completion_label=COMPLETION_LABELS.get(lab.completion["type"], lab.completion["type"]),
         objective=objective_text(lab, state.get("challenge")), engine_choices=ENGINE_CHOICES,
@@ -360,7 +374,7 @@ def lab_submit(lab_id: str):
     _store().log(lab.id, "submitted", ("accepted" if accepted else "rejected") + f" ({kind})")
     state = result.get("lab") or {}
     if state.get("solved"):
-        _store().mark_solved(lab.id, (state.get("evidence") or [])[-3:])
+        _record_solve(lab.id, state)
     flash(result.get("message") or ("Accepted." if accepted else "Not accepted."), "success" if accepted else "warning")
     return redirect(url_for("academy.lab_detail", lab_id=lab.id) + "#status")
 
@@ -371,6 +385,7 @@ def api_status(lab_id: str):
     state = _lab_state(lab)
     newly_solved = _record_if_solved(lab, state)
     progress = _store().progress(lab.id)
+    solve_cleared = _solve_cleared(lab, state)
     activity = [{"at": a.get("at"), "operation": a.get("operation"), "outcome": a.get("outcome"),
                  "mode": a.get("mode"), "elapsed_ms": a.get("elapsed_ms"), "summary": a.get("summary")}
                 for a in (state.get("activity") or [])[:5]]
@@ -380,7 +395,9 @@ def api_status(lab_id: str):
         "error": state.get("error") or state.get("worker_error"),
         "worker_online": state.get("worker_online", False),
         "mode": state.get("mode"),
-        "solved": bool(state.get("solved")),
+        # solved in the lab's current generation, unless the learner cleared that solve from their progress
+        "solved": bool(state.get("solved")) and not solve_cleared,
+        "solve_cleared": solve_cleared,
         "evidence": state.get("evidence") or [],
         # what the objective shows the learner (operands only; the validator never sends secrets)
         "challenge": state.get("challenge") or {},
@@ -416,7 +433,12 @@ def progress_reset():
     lab_id = request.form.get("lab_id") or None
     if lab_id and _catalog().get(lab_id) is None:
         abort(404)
-    _store().reset_progress(lab_id)
+    try:   # what the validator reports now identifies the solves this clear forgets (asked afresh, not cached)
+        states = _validator().labs()
+    except ServiceError:
+        states = None
+    _store().reset_progress(lab_id, states)   # resets no lab
+    _invalidate()
     flash("Progress cleared." if not lab_id else "Progress for this lab cleared.", "success")
     return redirect(url_for("academy.progress_page"))
 
