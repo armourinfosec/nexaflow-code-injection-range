@@ -4,6 +4,10 @@ templates/solve-notification.md: in a fresh browser, NexaFlow's "Solve messages 
 page of the first tab that opens the app (a reload, another page) and not in a tab opened after it, where a
 solve with the switch On still shows the toast and the banner. Picking On or Off in the pill sets the switch and
 removes the pill, which stays gone after a reload of that tab.
+
+A solve whose progress was cleared on the Academy does not show in an app tab opened after the clear, even while
+another app tab is open (the shared worker asks the server again instead of repeating its own memory), and a new
+solve after a reset still reaches both tabs.
 """
 from __future__ import annotations
 
@@ -15,6 +19,7 @@ from playwright.sync_api import sync_playwright
 
 import payloads as P
 from conftest import ACADEMY, APP, PASSWORD, TIMEOUT, App, manifests, srcdoc
+from test_progress_clear import Academy, solve_invoice_note
 
 LAB = "ssti-basic-invoice-note"
 
@@ -194,3 +199,48 @@ def test_picking_on_in_the_pill_removes_it_and_a_solve_still_shows(context, vali
         assert page.evaluate(PILL) is None
     finally:
         validator.reset(LAB)
+
+
+def test_a_tab_opened_after_progress_was_cleared_shows_no_cleared_solve(context, validator):
+    academy = Academy()
+    title = manifests()[LAB]["title"]
+    validator.fresh(LAB)
+    try:
+        first = context.new_page()                                         # one app tab, open throughout
+        sign_in(first)
+        open_app(first, f"/invoices/{P.INVOICE}")
+        solve_invoice_note(validator)
+        assert poll(first, BANNER, timeout=20), "no banner in the open tab"
+        assert title in first.evaluate(BANNER)
+        assert poll(first, TOAST_FOR, arg=title, timeout=10), "no toast in the open tab"
+        assert academy.wait_recorded(LAB)
+        academy.clear(LAB)                                                 # the Progress page: Clear of that lab
+        assert academy.status(LAB)["solve_cleared"] is True
+
+        second = context.new_page()                                        # a new app tab in the same browser
+        open_app(second, f"/invoices/{P.INVOICE}")
+        shown = []
+        end = time.time() + 6                                              # ample for the stream and its replay
+        while time.time() < end:
+            shown.append((second.evaluate(BANNER), second.evaluate(TOAST_FOR, title)))
+            time.sleep(0.25)
+        assert not any(banner for banner, _ in shown), "the cleared solve's banner showed in the new tab"
+        assert not any(toast for _, toast in shown), "the cleared solve's toast showed in the new tab"
+
+        # a new solve after a reset reaches both tabs
+        validator.reset(LAB)
+        deadline = time.time() + 15                                        # the first solve's toast has gone
+        while first.evaluate(TOAST_FOR, title) and time.time() < deadline:
+            time.sleep(0.25)
+        assert not first.evaluate(TOAST_FOR, title)
+        generation = solve_invoice_note(validator)
+        for page in (first, second):
+            assert poll(page, TOAST_FOR, arg=title, timeout=20), "the new solve did not reach every tab"
+        assert poll(second, BANNER, timeout=5), "no banner for the new solve in the new tab"
+        assert title in second.evaluate(BANNER)
+        seen = first.evaluate("() => localStorage.getItem('solve-notify:seen')")
+        assert f'"{LAB}:{generation}:' in seen
+        assert academy.wait_recorded(LAB), "the new solve was not recorded"
+    finally:
+        validator.reset(LAB)
+        academy.clear(LAB)

@@ -120,7 +120,7 @@ here is estimated.
 | Validator | 30 | `services/validator/tests` |
 | Academy (incl. solve notification, CWEs of the lab manifests, cleared progress) | 72 | `services/academy/tests` |
 | NexaFlow application (incl. REST API, SOAP services and GraphQL API) | 286 | `services/web/tests` |
-| End-to-end (62 labs on both builds, Very Hard and Insane solution scripts and chain steps, REST API, SOAP (incl. XML firewall, MTOM and encodings) and GraphQL (incl. request rules, batches and schema variants) surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 423 | `tests/e2e` |
+| End-to-end (62 labs on both builds, Very Hard and Insane solution scripts and chain steps, REST API, SOAP (incl. XML firewall, MTOM and encodings) and GraphQL (incl. request rules, batches and schema variants) surface, isolation, business, branding, Academy, solve notification, headless Chromium) | 424 | `tests/e2e` |
 | Host-side isolation inspection | 1093 checks across 68 containers | `tools/verify_isolation.py` |
-| **Total in `./nexaflow test`** | **2370 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
+| **Total in `./nexaflow test`** | **2371 passed, 0 failed, 0 skipped** | `tools/test_counts.py` summary |
 | Self-test (`main.py --self-test`) | 6 steps | `main.py` |
