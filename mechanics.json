@@ -621,7 +621,7 @@
   {
    "name": "self-test subnets",
    "group": "isolation",
-   "value": "172.30.70.0/24-172.30.73.0/24",
+   "value": "172.30.90.0/24-172.30.93.0/24",
    "source": "main.py (--self-test)"
   },
   {

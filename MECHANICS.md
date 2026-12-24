@@ -75,7 +75,7 @@ here is estimated.
 | Worker limits | 0.5 CPU; 192 MB memory (PHP 160 MB, Java 384 MB); 64 processes (Java 128); 256 open files | `docker-compose.yml` |
 | Worker storage | tmpfs only: `/srv/worker` 16 MB, `/tmp` 16 MB; no volumes, no bind mounts, no Docker socket | `docker-compose.yml` |
 | Lab network | internal, isolated gateway: no internet, no host, no cloud metadata, no external DNS, no database | `docker-compose.yml`, `tests/e2e/test_isolation.py` |
-| Networks and subnets | `edge` 172.30.50.0/24 (gateway only), `front` .51 (internal: gateway, NexaFlow, Academy), `core` .52 (internal: NexaFlow, queue runner, database, Academy, validator), `labnet` .53 (internal, isolated gateway: the 62 workers, NexaFlow, queue runner, validator); test copy 172.30.56–59.0/24, self-test 172.30.70–73.0/24 | `docker-compose.yml`, `.env.example`, `nexaflow` (`test`), `main.py` (`--self-test`) |
+| Networks and subnets | `edge` 172.30.50.0/24 (gateway only), `front` .51 (internal: gateway, NexaFlow, Academy), `core` .52 (internal: NexaFlow, queue runner, database, Academy, validator), `labnet` .53 (internal, isolated gateway: the 62 workers, NexaFlow, queue runner, validator); test copy 172.30.56–59.0/24, self-test 172.30.90–93.0/24 | `docker-compose.yml`, `.env.example`, `nexaflow` (`test`), `main.py` (`--self-test`) |
 | Published ports | 2, both on the gateway: NexaFlow 8580, Academy 8590, on 127.0.0.1 (or the one address given to `./nexaflow up <address>` for that run) | `docker-compose.yml`, `nexaflow` |
 | Docker Engine | 28 or newer | `nexaflow` |
 | Containers | 68: 62 lab workers, gateway, web, jobs, db, academy, validator (plus `web-tests` and `e2e` in the `test` profile) | `docker-compose.yml` |

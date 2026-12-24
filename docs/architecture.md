@@ -146,7 +146,7 @@ scripting, GQL-INS-04 blind then expression).
 ```
 
 Subnets are pinned (`.env`): edge `172.30.50.0/24`, front `.51`, core `.52`, labnet `.53`. The isolated test
-project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172.30.70–73.0/24`.
+project uses `172.30.56–59.0/24`, and the `main.py --self-test` copy uses `172.30.90–93.0/24`.
 
 ## Secrets and keys (in `.env`, which `./nexaflow` creates from `.env.example`: every `change-me` becomes random hex)
 
